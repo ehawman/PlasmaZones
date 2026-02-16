@@ -142,8 +142,15 @@ ShortcutManager::ShortcutManager(Settings* settings, LayoutManager* layoutManage
     // Snap All Windows shortcut
     connect(m_settings, &Settings::snapAllWindowsShortcutChanged, this, &ShortcutManager::updateSnapAllWindowsShortcut);
 
-    // Layout Picker shortcut
-    connect(m_settings, &Settings::layoutPickerShortcutChanged, this, &ShortcutManager::updateLayoutPickerShortcut);
+    // Autotile shortcut settings connections
+    connect(m_settings, &Settings::autotileToggleShortcutChanged, this, &ShortcutManager::updateToggleAutotileShortcut);
+    connect(m_settings, &Settings::autotileFocusMasterShortcutChanged, this, &ShortcutManager::updateFocusMasterShortcut);
+    connect(m_settings, &Settings::autotileSwapMasterShortcutChanged, this, &ShortcutManager::updateSwapMasterShortcut);
+    connect(m_settings, &Settings::autotileIncMasterRatioShortcutChanged, this, &ShortcutManager::updateIncMasterRatioShortcut);
+    connect(m_settings, &Settings::autotileDecMasterRatioShortcutChanged, this, &ShortcutManager::updateDecMasterRatioShortcut);
+    connect(m_settings, &Settings::autotileIncMasterCountShortcutChanged, this, &ShortcutManager::updateIncMasterCountShortcut);
+    connect(m_settings, &Settings::autotileDecMasterCountShortcutChanged, this, &ShortcutManager::updateDecMasterCountShortcut);
+    connect(m_settings, &Settings::autotileRetileShortcutChanged, this, &ShortcutManager::updateRetileShortcut);
 
     // Connect to general settingsChanged signal to handle KCM reload
     // This is necessary because Settings::load() only emits settingsChanged(),
@@ -183,126 +190,7 @@ void ShortcutManager::registerShortcuts()
     setupCycleWindowsShortcuts();
     setupResnapToNewLayoutShortcut();
     setupSnapAllWindowsShortcut();
-    setupLayoutPickerShortcut();
-
-    qCInfo(lcShortcuts) << "Defaults registered," << m_deferredQueue.size() << "key grabs queued";
-
-    // Now activate key grabs asynchronously via raw D-Bus calls.
-    // setDefaultShortcut already called doRegister + setShortcutKeys(IsDefault);
-    // we only need to send SetPresent to trigger the actual grabs. Using
-    // asyncCall avoids the ~490ms block per shortcut that
-    // KGlobalAccel::setGlobalShortcut() causes (it calls waitForFinished
-    // internally). Cache consistency is handled by the yourShortcutsChanged
-    // D-Bus signal that KGlobalAccel already subscribes to.
-    if (m_deferredQueue.isEmpty()) {
-        m_registrationInProgress = false;
-        Q_EMIT shortcutsRegistered();
-    } else {
-        activateKeyGrabs();
-    }
-}
-
-void ShortcutManager::queueGlobalShortcut(QAction* action, const QKeySequence& shortcut)
-{
-    // Queue for async key-grab activation. setDefaultShortcut already stored
-    // defaults in kglobalacceld (no grab). activateKeyGrabs sends SetPresent
-    // via async D-Bus to trigger the actual grabs without blocking.
-    m_deferredQueue.enqueue({action, shortcut});
-}
-
-void ShortcutManager::activateKeyGrabs()
-{
-    // KGlobalAccel::setShortcut() (the C++ API) does two things:
-    //   1. Sends setShortcutKeys(SetPresent) D-Bus call → triggers key grab
-    //   2. Calls getComponent(componentUnique, true) → connects to the
-    //      component's globalShortcutPressed D-Bus signal
-    //
-    // Step 2 is per-component, not per-action — once connected, ALL actions
-    // of the same component receive press notifications. So we only need ONE
-    // synchronous KGlobalAccel::setShortcut() call to establish the signal
-    // connection; the remaining key grabs can use async D-Bus.
-    //
-    // This adds ~490ms for one blocking call instead of ~25s for all 51.
-
-    // First pass: one synchronous call to bootstrap the component connection.
-    bool componentConnected = false;
-    while (!componentConnected && !m_deferredQueue.isEmpty()) {
-        const DeferredShortcut entry = m_deferredQueue.dequeue();
-        if (!entry.action) {
-            continue;
-        }
-        KGlobalAccel::self()->setShortcut(entry.action, {entry.shortcut});
-        componentConnected = true;
-        qCInfo(lcShortcuts) << "Component signal connected via" << entry.action->objectName();
-    }
-
-    // Remaining actions: async D-Bus for key grabs only (signal routing
-    // is already established by the synchronous call above).
-    const QString appName = QCoreApplication::applicationName();
-    const QString appDisplayName = QGuiApplication::applicationDisplayName();
-    m_pendingAsyncCalls = 0;
-
-    while (!m_deferredQueue.isEmpty()) {
-        const DeferredShortcut entry = m_deferredQueue.dequeue();
-        if (!entry.action) {
-            continue;
-        }
-
-        const QStringList actionId = {
-            appName,
-            entry.action->objectName(),
-            appDisplayName,
-            entry.action->text().remove(QLatin1Char('&')),
-        };
-
-        QList<int> keys;
-        for (int i = 0; i < entry.shortcut.count(); ++i) {
-            keys.append(entry.shortcut[i].toCombined());
-        }
-
-        constexpr uint SetPresent = 2;
-
-        QDBusMessage msg = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.kglobalaccel"),
-            QStringLiteral("/kglobalaccel"),
-            QStringLiteral("org.kde.KGlobalAccel"),
-            QStringLiteral("setShortcut"));
-        msg.setArguments({
-            QVariant::fromValue(actionId),
-            QVariant::fromValue(keys),
-            QVariant::fromValue(SetPresent),
-        });
-
-        QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg);
-        ++m_pendingAsyncCalls;
-
-        auto* watcher = new QDBusPendingCallWatcher(pending, this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* w) {
-            w->deleteLater();
-            onKeyGrabReply();
-        });
-    }
-
-    if (m_pendingAsyncCalls == 0) {
-        m_registrationInProgress = false;
-        Q_EMIT shortcutsRegistered();
-    }
-}
-
-void ShortcutManager::onKeyGrabReply()
-{
-    if (--m_pendingAsyncCalls > 0) {
-        return;
-    }
-
-    m_registrationInProgress = false;
-    qCInfo(lcShortcuts) << "All key grabs activated";
-    Q_EMIT shortcutsRegistered();
-
-    if (m_settingsDirty) {
-        m_settingsDirty = false;
-        updateShortcuts();
-    }
+    setupAutotileShortcuts();
 }
 
 void ShortcutManager::updateShortcuts()
@@ -367,8 +255,15 @@ void ShortcutManager::updateShortcuts()
     // Snap All Windows shortcut
     updateSnapAllWindowsShortcut();
 
-    // Layout Picker shortcut
-    updateLayoutPickerShortcut();
+    // Autotile shortcuts
+    updateToggleAutotileShortcut();
+    updateFocusMasterShortcut();
+    updateSwapMasterShortcut();
+    updateIncMasterRatioShortcut();
+    updateDecMasterRatioShortcut();
+    updateIncMasterCountShortcut();
+    updateDecMasterCountShortcut();
+    updateRetileShortcut();
 }
 
 void ShortcutManager::unregisterShortcuts()
@@ -429,8 +324,15 @@ void ShortcutManager::unregisterShortcuts()
     // Snap All Windows action
     DELETE_SHORTCUT(m_snapAllWindowsAction);
 
-    // Layout Picker action
-    DELETE_SHORTCUT(m_layoutPickerAction);
+    // Autotile actions
+    DELETE_SHORTCUT(m_toggleAutotileAction);
+    DELETE_SHORTCUT(m_focusMasterAction);
+    DELETE_SHORTCUT(m_swapMasterAction);
+    DELETE_SHORTCUT(m_incMasterRatioAction);
+    DELETE_SHORTCUT(m_decMasterRatioAction);
+    DELETE_SHORTCUT(m_incMasterCountAction);
+    DELETE_SHORTCUT(m_decMasterCountAction);
+    DELETE_SHORTCUT(m_retileAction);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -928,10 +830,57 @@ void ShortcutManager::updateSnapAllWindowsShortcut()
     UPDATE_SHORTCUT(m_snapAllWindowsAction, snapAllWindowsShortcut);
 }
 
-void ShortcutManager::updateLayoutPickerShortcut()
+// ═══════════════════════════════════════════════════════════════════════════════
+// Autotile Shortcut Setup
+// ═══════════════════════════════════════════════════════════════════════════════
+
+void ShortcutManager::setupAutotileShortcuts()
 {
-    UPDATE_SHORTCUT(m_layoutPickerAction, layoutPickerShortcut);
+    SETUP_SHORTCUT(m_toggleAutotileAction, "Toggle Autotile", "PlasmaZones Toggle Autotile",
+                   autotileToggleShortcut, &ShortcutManager::onToggleAutotile);
+    SETUP_SHORTCUT(m_focusMasterAction, "Focus Master Window", "PlasmaZones Focus Master",
+                   autotileFocusMasterShortcut, &ShortcutManager::onFocusMaster);
+    SETUP_SHORTCUT(m_swapMasterAction, "Swap with Master", "PlasmaZones Swap Master",
+                   autotileSwapMasterShortcut, &ShortcutManager::onSwapWithMaster);
+    SETUP_SHORTCUT(m_incMasterRatioAction, "Increase Master Ratio", "PlasmaZones Inc Master Ratio",
+                   autotileIncMasterRatioShortcut, &ShortcutManager::onIncreaseMasterRatio);
+    SETUP_SHORTCUT(m_decMasterRatioAction, "Decrease Master Ratio", "PlasmaZones Dec Master Ratio",
+                   autotileDecMasterRatioShortcut, &ShortcutManager::onDecreaseMasterRatio);
+    SETUP_SHORTCUT(m_incMasterCountAction, "Increase Master Count", "PlasmaZones Inc Master Count",
+                   autotileIncMasterCountShortcut, &ShortcutManager::onIncreaseMasterCount);
+    SETUP_SHORTCUT(m_decMasterCountAction, "Decrease Master Count", "PlasmaZones Dec Master Count",
+                   autotileDecMasterCountShortcut, &ShortcutManager::onDecreaseMasterCount);
+    SETUP_SHORTCUT(m_retileAction, "Retile Windows", "PlasmaZones Retile",
+                   autotileRetileShortcut, &ShortcutManager::onRetile);
+
+    qCInfo(lcShortcuts) << "Autotile shortcuts registered";
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Autotile Slot Handlers
+// ═══════════════════════════════════════════════════════════════════════════════
+
+void ShortcutManager::onToggleAutotile() { Q_EMIT toggleAutotileRequested(); }
+void ShortcutManager::onFocusMaster() { Q_EMIT focusMasterRequested(); }
+void ShortcutManager::onSwapWithMaster() { Q_EMIT swapWithMasterRequested(); }
+void ShortcutManager::onIncreaseMasterRatio() { Q_EMIT increaseMasterRatioRequested(); }
+void ShortcutManager::onDecreaseMasterRatio() { Q_EMIT decreaseMasterRatioRequested(); }
+void ShortcutManager::onIncreaseMasterCount() { Q_EMIT increaseMasterCountRequested(); }
+void ShortcutManager::onDecreaseMasterCount() { Q_EMIT decreaseMasterCountRequested(); }
+void ShortcutManager::onRetile() { Q_EMIT retileRequested(); }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Autotile Update Shortcut Methods
+// ═══════════════════════════════════════════════════════════════════════════════
+
+void ShortcutManager::updateToggleAutotileShortcut() { UPDATE_SHORTCUT(m_toggleAutotileAction, autotileToggleShortcut); }
+void ShortcutManager::updateFocusMasterShortcut() { UPDATE_SHORTCUT(m_focusMasterAction, autotileFocusMasterShortcut); }
+void ShortcutManager::updateSwapMasterShortcut() { UPDATE_SHORTCUT(m_swapMasterAction, autotileSwapMasterShortcut); }
+void ShortcutManager::updateIncMasterRatioShortcut() { UPDATE_SHORTCUT(m_incMasterRatioAction, autotileIncMasterRatioShortcut); }
+void ShortcutManager::updateDecMasterRatioShortcut() { UPDATE_SHORTCUT(m_decMasterRatioAction, autotileDecMasterRatioShortcut); }
+void ShortcutManager::updateIncMasterCountShortcut() { UPDATE_SHORTCUT(m_incMasterCountAction, autotileIncMasterCountShortcut); }
+void ShortcutManager::updateDecMasterCountShortcut() { UPDATE_SHORTCUT(m_decMasterCountAction, autotileDecMasterCountShortcut); }
+void ShortcutManager::updateRetileShortcut() { UPDATE_SHORTCUT(m_retileAction, autotileRetileShortcut); }
 
 // Undefine macros to keep them local to this file
 #undef SETUP_SHORTCUT

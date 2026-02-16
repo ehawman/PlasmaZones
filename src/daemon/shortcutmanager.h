@@ -143,17 +143,18 @@ Q_SIGNALS:
      */
     void snapAllWindowsRequested();
 
-    /**
-     * @brief Emitted when layout picker shortcut is triggered
-     *
-     * Opens the layout picker overlay to browse and switch layouts interactively.
-     */
-    void layoutPickerRequested();
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Autotile Shortcuts
+    // ═══════════════════════════════════════════════════════════════════════════
 
-    /**
-     * @brief Emitted when deferred shortcut registration completes
-     */
-    void shortcutsRegistered();
+    void toggleAutotileRequested();
+    void focusMasterRequested();
+    void swapWithMasterRequested();
+    void increaseMasterRatioRequested();
+    void decreaseMasterRatioRequested();
+    void increaseMasterCountRequested();
+    void decreaseMasterCountRequested();
+    void retileRequested();
 
 private Q_SLOTS:
     void onOpenEditor();
@@ -227,9 +228,25 @@ private Q_SLOTS:
     void onSnapAllWindows();
     void updateSnapAllWindowsShortcut();
 
-    // Layout Picker
-    void onLayoutPicker();
-    void updateLayoutPickerShortcut();
+    // Autotile shortcuts
+    void onToggleAutotile();
+    void onFocusMaster();
+    void onSwapWithMaster();
+    void onIncreaseMasterRatio();
+    void onDecreaseMasterRatio();
+    void onIncreaseMasterCount();
+    void onDecreaseMasterCount();
+    void onRetile();
+
+    // Update autotile shortcuts from settings
+    void updateToggleAutotileShortcut();
+    void updateFocusMasterShortcut();
+    void updateSwapMasterShortcut();
+    void updateIncMasterRatioShortcut();
+    void updateDecMasterRatioShortcut();
+    void updateIncMasterCountShortcut();
+    void updateDecMasterCountShortcut();
+    void updateRetileShortcut();
 
 private:
     void setupEditorShortcut();
@@ -242,10 +259,7 @@ private:
     void setupCycleWindowsShortcuts();
     void setupResnapToNewLayoutShortcut();
     void setupSnapAllWindowsShortcut();
-    void setupLayoutPickerShortcut();
-    void queueGlobalShortcut(QAction* action, const QKeySequence& shortcut);
-    void activateKeyGrabs();
-    void onKeyGrabReply();
+    void setupAutotileShortcuts();
 
     Settings* m_settings = nullptr;
     LayoutManager* m_layoutManager = nullptr;
@@ -291,18 +305,15 @@ private:
     // Snap All Windows action
     QAction* m_snapAllWindowsAction = nullptr;
 
-    // Layout Picker action
-    QAction* m_layoutPickerAction = nullptr;
-
-    // Deferred registration state
-    struct DeferredShortcut {
-        QPointer<QAction> action;
-        QKeySequence shortcut;
-    };
-    QQueue<DeferredShortcut> m_deferredQueue;
-    int m_pendingAsyncCalls = 0;
-    bool m_registrationInProgress = false;
-    bool m_settingsDirty = false;
+    // Autotile actions
+    QAction* m_toggleAutotileAction = nullptr;
+    QAction* m_focusMasterAction = nullptr;
+    QAction* m_swapMasterAction = nullptr;
+    QAction* m_incMasterRatioAction = nullptr;
+    QAction* m_decMasterRatioAction = nullptr;
+    QAction* m_incMasterCountAction = nullptr;
+    QAction* m_decMasterCountAction = nullptr;
+    QAction* m_retileAction = nullptr;
 };
 
 } // namespace PlasmaZones
