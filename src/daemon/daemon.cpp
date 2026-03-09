@@ -413,6 +413,11 @@ void Daemon::start()
 
     connectScreenSignals();
     connectDesktopActivity();
+
+    // Register global shortcuts via ShortcutManager.
+    // setDefaultShortcut stores defaults synchronously (fast, no key grabbing),
+    // then key grabs are activated via async D-Bus calls so the event loop
+    // stays responsive for Wayland protocol events during login.
     m_shortcutManager->registerShortcuts();
     connectShortcutSignals();
     initializeAutotile();

@@ -260,6 +260,9 @@ private:
     void setupResnapToNewLayoutShortcut();
     void setupSnapAllWindowsShortcut();
     void setupAutotileShortcuts();
+    void queueGlobalShortcut(QAction* action, const QKeySequence& shortcut);
+    void activateKeyGrabs();
+    void onKeyGrabReply();
 
     Settings* m_settings = nullptr;
     LayoutManager* m_layoutManager = nullptr;
@@ -314,6 +317,17 @@ private:
     QAction* m_incMasterCountAction = nullptr;
     QAction* m_decMasterCountAction = nullptr;
     QAction* m_retileAction = nullptr;
+
+    // Deferred registration state
+    struct DeferredShortcut
+    {
+        QPointer<QAction> action;
+        QKeySequence shortcut;
+    };
+    QQueue<DeferredShortcut> m_deferredQueue;
+    int m_pendingAsyncCalls = 0;
+    bool m_registrationInProgress = false;
+    bool m_settingsDirty = false;
 };
 
 } // namespace PlasmaZones

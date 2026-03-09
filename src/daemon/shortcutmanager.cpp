@@ -23,7 +23,9 @@ namespace PlasmaZones {
 // Helper Macros
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// Setup a global shortcut: ConfigDefaults for default, m_settings for current
+// Setup a global shortcut: ConfigDefaults for default, m_settings for current.
+// setDefaultShortcut registers the action without key grabbing (fast).
+// queueGlobalShortcut defers the key grab to an async D-Bus batch.
 #define SETUP_SHORTCUT(actionMember, i18nName, objectName, getterName, slot)                                           \
     do {                                                                                                               \
         if (!actionMember) {                                                                                           \
@@ -216,6 +218,107 @@ void ShortcutManager::registerShortcuts()
     setupResnapToNewLayoutShortcut();
     setupSnapAllWindowsShortcut();
     setupAutotileShortcuts();
+
+    qCInfo(lcShortcuts) << "Defaults registered," << m_deferredQueue.size() << "key grabs queued";
+
+    // Now activate key grabs asynchronously via raw D-Bus calls.
+    // setDefaultShortcut already called doRegister + setShortcutKeys(IsDefault);
+    // we only need to send SetPresent to trigger the actual grabs. Using
+    // asyncCall avoids the ~490ms block per shortcut that
+    // KGlobalAccel::setGlobalShortcut() causes (it calls waitForFinished
+    // internally). Cache consistency is handled by the yourShortcutsChanged
+    // D-Bus signal that KGlobalAccel already subscribes to.
+    if (m_deferredQueue.isEmpty()) {
+        m_registrationInProgress = false;
+        Q_EMIT shortcutsRegistered();
+    } else {
+        activateKeyGrabs();
+    }
+}
+
+void ShortcutManager::queueGlobalShortcut(QAction* action, const QKeySequence& shortcut)
+{
+    // Queue for async key-grab activation. setDefaultShortcut already stored
+    // defaults in kglobalacceld (no grab). activateKeyGrabs sends SetPresent
+    // via async D-Bus to trigger the actual grabs without blocking.
+    m_deferredQueue.enqueue({action, shortcut});
+}
+
+void ShortcutManager::activateKeyGrabs()
+{
+    const QString appName = QCoreApplication::applicationName();
+    const QString appDisplayName = QGuiApplication::applicationDisplayName();
+
+    m_pendingAsyncCalls = 0;
+
+    while (!m_deferredQueue.isEmpty()) {
+        const DeferredShortcut entry = m_deferredQueue.dequeue();
+        if (!entry.action) {
+            continue;
+        }
+
+        // Build actionId the same way KGlobalAccelPrivate::makeActionId does:
+        //   [componentUnique, actionUnique, componentFriendly, actionFriendly]
+        const QStringList actionId = {
+            appName,
+            entry.action->objectName(),
+            appDisplayName,
+            entry.action->text().remove(QLatin1Char('&')),
+        };
+
+        // Serialize shortcut as QList<int> for the v1 setShortcut method.
+        // Each QKeySequence key combination becomes one int entry.
+        QList<int> keys;
+        for (int i = 0; i < entry.shortcut.count(); ++i) {
+            keys.append(entry.shortcut[i].toCombined());
+        }
+
+        // SetPresent = 2: activates the shortcut (triggers key grab).
+        // The Autoloading behavior is the default on the daemon side when
+        // SetPresent is used without NoAutoloading — kglobalacceld loads the
+        // user's saved shortcut if one exists, falling back to what we send.
+        constexpr uint SetPresent = 2;
+
+        QDBusMessage msg =
+            QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"),
+                                           QStringLiteral("org.kde.KGlobalAccel"), QStringLiteral("setShortcut"));
+        msg.setArguments({
+            QVariant::fromValue(actionId),
+            QVariant::fromValue(keys),
+            QVariant::fromValue(SetPresent),
+        });
+
+        QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg);
+        ++m_pendingAsyncCalls;
+
+        auto* watcher = new QDBusPendingCallWatcher(pending, this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* w) {
+            w->deleteLater();
+            onKeyGrabReply();
+        });
+    }
+
+    if (m_pendingAsyncCalls == 0) {
+        // All entries had null actions
+        m_registrationInProgress = false;
+        Q_EMIT shortcutsRegistered();
+    }
+}
+
+void ShortcutManager::onKeyGrabReply()
+{
+    if (--m_pendingAsyncCalls > 0) {
+        return;
+    }
+
+    m_registrationInProgress = false;
+    qCInfo(lcShortcuts) << "All key grabs activated";
+    Q_EMIT shortcutsRegistered();
+
+    if (m_settingsDirty) {
+        m_settingsDirty = false;
+        updateShortcuts();
+    }
 }
 
 void ShortcutManager::updateShortcuts()
