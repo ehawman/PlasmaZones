@@ -697,7 +697,8 @@ void PlasmaZonesEffect::slotMouseChanged(const QPointF& pos, const QPointF& oldp
             // Gating: same logic as dragMoved lambda — skip if no activation
             // detected and no reason to send (avoids D-Bus traffic for non-zone drags).
             if (!m_dragBypassedForAutotile) {
-                if (detectActivationAndGrab() || m_cachedZoneSelectorEnabled) {
+                // When triggers haven't loaded yet, stay permissive (#175).
+                if (detectActivationAndGrab() || m_cachedZoneSelectorEnabled || !m_triggersLoaded) {
                     sendDeferredDragStarted();
                     callDragMoved(m_dragTracker->draggedWindowId(), pos, m_currentModifiers,
                                   static_cast<int>(m_currentMouseButtons));

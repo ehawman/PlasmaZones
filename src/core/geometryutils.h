@@ -39,21 +39,6 @@ namespace GeometryUtils {
 PLASMAZONES_EXPORT QRectF availableAreaToOverlayCoordinates(const QRectF& geometry, QScreen* screen);
 
 /**
- * @brief Get zone geometry with differentiated inner/outer gaps
- * @param zone Zone to get geometry for
- * @param screen Screen to calculate relative to
- * @param innerGap Gap between adjacent zones (zonePadding)
- * @param outerGap Gap at screen boundaries
- * @param useAvailableGeometry If true, calculate relative to available area (excluding panels/taskbars)
- * @return Geometry with appropriate gaps applied
- *
- * This version applies outerGap to zone edges that touch screen boundaries
- * (relative position 0 or 1), and innerGap/2 to edges between zones.
- */
-PLASMAZONES_EXPORT QRectF getZoneGeometryWithGaps(Zone* zone, QScreen* screen, int innerGap, int outerGap,
-                                                  bool useAvailableGeometry = true);
-
-/**
  * @brief Get zone geometry with per-side outer gaps
  * @param zone Zone to get geometry for
  * @param screen Screen to calculate relative to
@@ -75,21 +60,6 @@ PLASMAZONES_EXPORT QRectF getZoneGeometryWithGaps(Zone* zone, QScreen* screen, i
  * Resolution cascade: per-screen override → layout override → global settings → default (8px)
  */
 PLASMAZONES_EXPORT int getEffectiveZonePadding(Layout* layout, ISettings* settings, const QString& screenName = {});
-
-/**
- * @brief Get effective outer gap for a layout
- * @param layout Layout to get outer gap for (may have per-layout override)
- * @param settings Global settings (used if layout has no override)
- * @return Effective outer gap in pixels
- *
- * Returns layout-specific outerGap if set (>= 0), otherwise falls back
- * to global settings->outerGap(), or default of 8.
- *
- * Outer gap is applied to zone edges at screen boundaries (positions 0 or 1),
- * while zonePadding is applied between adjacent zones. Use getZoneGeometryWithGaps()
- * to apply differentiated gaps.
- */
-PLASMAZONES_EXPORT int getEffectiveOuterGap(Layout* layout, ISettings* settings);
 
 /**
  * @brief Convert QRectF to QRect with edge-consistent rounding

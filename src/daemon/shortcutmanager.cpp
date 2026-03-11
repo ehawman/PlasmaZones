@@ -34,7 +34,7 @@ namespace PlasmaZones {
             const QKeySequence defaultShortcut(ConfigDefaults::getterName());                                          \
             const QKeySequence shortcut(m_settings->getterName());                                                     \
             KGlobalAccel::self()->setDefaultShortcut(actionMember, {defaultShortcut});                                 \
-            KGlobalAccel::setGlobalShortcut(actionMember, shortcut);                                                   \
+            queueGlobalShortcut(actionMember, shortcut);                                                               \
             connect(actionMember, &QAction::triggered, this, slot);                                                    \
         }                                                                                                              \
     } while (0)
@@ -164,6 +164,9 @@ ShortcutManager::ShortcutManager(Settings* settings, LayoutManager* layoutManage
     // Snap All Windows shortcut
     connect(m_settings, &Settings::snapAllWindowsShortcutChanged, this, &ShortcutManager::updateSnapAllWindowsShortcut);
 
+    // Layout Picker shortcut
+    connect(m_settings, &Settings::layoutPickerShortcutChanged, this, &ShortcutManager::updateLayoutPickerShortcut);
+
     // Autotile shortcut settings connections
     connect(m_settings, &Settings::autotileToggleShortcutChanged, this, &ShortcutManager::updateToggleAutotileShortcut);
     connect(m_settings, &Settings::autotileFocusMasterShortcutChanged, this,
@@ -217,6 +220,7 @@ void ShortcutManager::registerShortcuts()
     setupCycleWindowsShortcuts();
     setupResnapToNewLayoutShortcut();
     setupSnapAllWindowsShortcut();
+    setupLayoutPickerShortcut();
     setupAutotileShortcuts();
 
     qCInfo(lcShortcuts) << "Defaults registered," << m_deferredQueue.size() << "key grabs queued";
@@ -399,6 +403,9 @@ void ShortcutManager::updateShortcuts()
     // Snap All Windows shortcut
     updateSnapAllWindowsShortcut();
 
+    // Layout Picker shortcut
+    updateLayoutPickerShortcut();
+
     // Autotile shortcuts
     updateToggleAutotileShortcut();
     updateFocusMasterShortcut();
@@ -467,6 +474,9 @@ void ShortcutManager::unregisterShortcuts()
 
     // Snap All Windows action
     DELETE_SHORTCUT(m_snapAllWindowsAction);
+
+    // Layout Picker action
+    DELETE_SHORTCUT(m_layoutPickerAction);
 
     // Autotile actions
     DELETE_SHORTCUT(m_toggleAutotileAction);

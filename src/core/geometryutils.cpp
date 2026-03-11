@@ -147,20 +147,6 @@ int getEffectiveZonePadding(Layout* layout, ISettings* settings, const QString& 
     return Defaults::ZonePadding;
 }
 
-int getEffectiveOuterGap(Layout* layout, ISettings* settings)
-{
-    // Check for layout-specific override first
-    if (layout && layout->hasOuterGapOverride()) {
-        return layout->outerGap();
-    }
-    // Fall back to global outerGap setting
-    if (settings) {
-        return settings->outerGap();
-    }
-    // Last resort: use default constant
-    return Defaults::OuterGap;
-}
-
 QRect snapToRect(const QRectF& rf)
 {
     // Round each edge independently, then derive width/height from the

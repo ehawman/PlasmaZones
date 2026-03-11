@@ -143,6 +143,13 @@ Q_SIGNALS:
      */
     void snapAllWindowsRequested();
 
+    /**
+     * @brief Emitted when layout picker shortcut is triggered
+     *
+     * Opens the layout picker overlay to browse and switch layouts interactively.
+     */
+    void layoutPickerRequested();
+
     // ═══════════════════════════════════════════════════════════════════════════
     // Autotile Shortcuts
     // ═══════════════════════════════════════════════════════════════════════════
@@ -155,6 +162,11 @@ Q_SIGNALS:
     void increaseMasterCountRequested();
     void decreaseMasterCountRequested();
     void retileRequested();
+
+    /**
+     * @brief Emitted when deferred shortcut registration completes
+     */
+    void shortcutsRegistered();
 
 private Q_SLOTS:
     void onOpenEditor();
@@ -228,6 +240,10 @@ private Q_SLOTS:
     void onSnapAllWindows();
     void updateSnapAllWindowsShortcut();
 
+    // Layout Picker
+    void onLayoutPicker();
+    void updateLayoutPickerShortcut();
+
     // Autotile shortcuts
     void onToggleAutotile();
     void onFocusMaster();
@@ -259,6 +275,7 @@ private:
     void setupCycleWindowsShortcuts();
     void setupResnapToNewLayoutShortcut();
     void setupSnapAllWindowsShortcut();
+    void setupLayoutPickerShortcut();
     void setupAutotileShortcuts();
     void queueGlobalShortcut(QAction* action, const QKeySequence& shortcut);
     void activateKeyGrabs();
@@ -307,6 +324,9 @@ private:
 
     // Snap All Windows action
     QAction* m_snapAllWindowsAction = nullptr;
+
+    // Layout Picker action
+    QAction* m_layoutPickerAction = nullptr;
 
     // Autotile actions
     QAction* m_toggleAutotileAction = nullptr;

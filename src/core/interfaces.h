@@ -226,6 +226,9 @@ Q_SIGNALS:
     // Snap All Windows Shortcut
     void snapAllWindowsShortcutChanged();
 
+    // Layout Picker Shortcut
+    void layoutPickerShortcutChanged();
+
     // Autotile settings
     void autotileEnabledChanged();
     void autotileAlgorithmChanged();
@@ -520,6 +523,12 @@ Q_SIGNALS:
      * WindowDragAdaptor subscribes to unregister the KGlobalAccel Escape shortcut.
      */
     void snapAssistDismissed();
+
+    /**
+     * @brief Emitted when a layout is selected from the layout picker overlay
+     * @param layoutId The UUID of the selected layout
+     */
+    void layoutPickerSelected(const QString& layoutId);
 
     /**
      * @brief Emitted when an autotile algorithm layout is selected from the zone selector

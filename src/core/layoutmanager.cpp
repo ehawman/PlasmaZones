@@ -248,7 +248,7 @@ void LayoutManager::removeLayout(Layout* layout)
     } else {
         // Truly deleted — clean up assignments and shortcuts referencing this layout
         for (auto it = m_assignments.begin(); it != m_assignments.end();) {
-            if (it.value() == layoutId) {
+            if (it.value() == layoutIdStr) {
                 it = m_assignments.erase(it);
             } else {
                 ++it;
@@ -256,7 +256,7 @@ void LayoutManager::removeLayout(Layout* layout)
         }
 
         for (auto it = m_quickLayoutShortcuts.begin(); it != m_quickLayoutShortcuts.end();) {
-            if (it.value() == layoutId) {
+            if (it.value() == layoutIdStr) {
                 it = m_quickLayoutShortcuts.erase(it);
             } else {
                 ++it;
