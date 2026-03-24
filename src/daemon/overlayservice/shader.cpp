@@ -339,25 +339,11 @@ void OverlayService::showShaderPreview(int x, int y, int width, int height, cons
     m_shaderPreviewScreen = screen;
     m_shaderPreviewShaderId = shaderId;
 
-    auto* layerSurface = LayerSurface::find(m_shaderPreviewWindow);
-    if (!layerSurface) {
-        qCWarning(lcOverlay) << "showShaderPreview: no LayerSurface for preview window"
-                             << "— layer-shell may have been lost (compositor restart?)."
-                             << "Destroying and recreating the window.";
-        destroyShaderPreviewWindow();
-        createShaderPreviewWindow(screen);
-        if (!m_shaderPreviewWindow) {
-            return;
-        }
-        layerSurface = LayerSurface::find(m_shaderPreviewWindow);
-        if (!layerSurface) {
-            qCWarning(lcOverlay) << "showShaderPreview: recreated window still has no LayerSurface — aborting";
-            return;
-        }
-    }
-
-    {
-        const QRect screenGeom = screen->geometry();
+    if (auto* layerWindow = LayerShellQt::Window::get(m_shaderPreviewWindow)) {
+        // Use ScreenManager geometry (virtual screen aware) with physical fallback
+        auto* mgr = ScreenManager::instance();
+        QRect vsGeom = mgr ? mgr->screenGeometry(screenId) : QRect();
+        const QRect screenGeom = vsGeom.isValid() ? vsGeom : screen->geometry();
         const int localX = x - screenGeom.x();
         const int localY = y - screenGeom.y();
         // Batch anchors + margins into a single propertiesChanged() emission
@@ -409,11 +395,13 @@ void OverlayService::updateShaderPreview(int x, int y, int width, int height, co
     if (width > 0 && height > 0) {
         QScreen* screen = m_shaderPreviewWindow->screen();
         if (screen) {
-            // Size only — position is controlled by layer-surface anchors + margins.
-            m_shaderPreviewWindow->setWidth(width);
-            m_shaderPreviewWindow->setHeight(height);
-            if (auto* layerSurface = LayerSurface::find(m_shaderPreviewWindow)) {
-                const QRect screenGeom = screen->geometry();
+            m_shaderPreviewWindow->setGeometry(x, y, width, height);
+            if (auto* layerWindow = LayerShellQt::Window::get(m_shaderPreviewWindow)) {
+                // Use ScreenManager geometry (virtual screen aware) with physical fallback
+                auto* mgr = ScreenManager::instance();
+                const QString sid = Utils::screenIdentifier(screen);
+                QRect vsGeom = mgr ? mgr->screenGeometry(sid) : QRect();
+                const QRect screenGeom = vsGeom.isValid() ? vsGeom : screen->geometry();
                 const int localX = x - screenGeom.x();
                 const int localY = y - screenGeom.y();
                 layerSurface->setMargins(QMargins(localX, localY, 0, 0));
