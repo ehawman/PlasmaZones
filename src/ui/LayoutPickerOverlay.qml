@@ -42,6 +42,7 @@ Window {
     property bool fontUnderline: false
     property bool fontStrikeout: false
     property bool locked: false
+    property bool showBackdrop: true
     // Current keyboard selection index — binding is intentionally broken on first
     // keyboard/mouse interaction; the picker is recreated each time so this is safe.
     property int selectedIndex: {
@@ -235,9 +236,15 @@ Window {
         // Backdrop — click outside to dismiss (transparent, no dim)
         MouseArea {
             anchors.fill: parent
-            onClicked: root.hide()
-            Accessible.name: i18n("Dismiss layout picker")
-            Accessible.role: Accessible.Button
+            color: root.showBackdrop ? Qt.rgba(0, 0, 0, metrics.backdropAlpha) : "transparent"
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.hide()
+                Accessible.name: i18n("Dismiss layout picker")
+                Accessible.role: Accessible.Button
+            }
+
         }
 
         // Main container card
