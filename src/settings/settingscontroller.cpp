@@ -3074,137 +3074,137 @@ int SettingsController::importKZonesLayouts(const QJsonArray& kzonesArray)
     return imported;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Ordering helpers
-// ═══════════════════════════════════════════════════════════════════════════════
+// ── Virtual screen configuration ──────────────────────────────────────────
 
-// Shared helper: apply custom order to a set of items, appending unordered items alphabetically
-static QVariantList applyCustomOrder(const QStringList& customOrder, const QHash<QString, QVariantMap>& itemMap)
+QStringList SettingsController::getPhysicalScreens() const
 {
-    QVariantList result;
-    QSet<QString> added;
+    QDBusMessage reply = DaemonDBus::callDaemon(QString(DBus::Interface::Screen), QStringLiteral("getPhysicalScreens"));
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        return reply.arguments().first().toStringList();
+    }
+    return {};
+}
 
-    // First: items in custom order (skip stale IDs)
-    for (const QString& id : customOrder) {
-        if (itemMap.contains(id)) {
-            result.append(itemMap.value(id));
-            added.insert(id);
+QVariantList SettingsController::getVirtualScreenConfig(const QString& physicalScreenId) const
+{
+    QDBusMessage reply = DaemonDBus::callDaemon(QString(DBus::Interface::Screen),
+                                                QStringLiteral("getVirtualScreenConfig"), {physicalScreenId});
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        QString json = reply.arguments().first().toString();
+        QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+        if (doc.isObject()) {
+            QJsonObject root = doc.object();
+            QJsonArray screensArr = root.value(QStringLiteral("screens")).toArray();
+            QVariantList result;
+            for (const auto& entry : screensArr) {
+                QJsonObject screenObj = entry.toObject();
+                QJsonObject regionObj = screenObj.value(QLatin1String("region")).toObject();
+                QVariantMap screen;
+                screen[QStringLiteral("displayName")] = screenObj.value(QLatin1String("displayName")).toString();
+                screen[QStringLiteral("x")] = regionObj.value(JsonKeys::X).toDouble();
+                screen[QStringLiteral("y")] = regionObj.value(JsonKeys::Y).toDouble();
+                screen[QStringLiteral("width")] = regionObj.value(JsonKeys::Width).toDouble();
+                screen[QStringLiteral("height")] = regionObj.value(JsonKeys::Height).toDouble();
+                screen[QStringLiteral("index")] = screenObj.value(QLatin1String("index")).toInt();
+                result.append(screen);
+            }
+            return result;
         }
     }
+    return {};
+}
 
-    // Then: remaining items in default order (name-alphabetical)
-    QVector<QPair<QString, QVariantMap>> remaining;
-    for (auto it = itemMap.cbegin(); it != itemMap.cend(); ++it) {
-        if (!added.contains(it.key())) {
-            remaining.append({it.key(), it.value()});
-        }
+void SettingsController::applyVirtualScreenConfig(const QString& physicalScreenId, const QVariantList& screens)
+{
+    QJsonObject root;
+    root[QLatin1String("physicalScreenId")] = physicalScreenId;
+
+    QJsonArray screensArr;
+    for (int i = 0; i < screens.size(); ++i) {
+        QVariantMap screenData = screens[i].toMap();
+        QJsonObject screenObj;
+        screenObj[QLatin1String("index")] = i;
+        screenObj[QLatin1String("displayName")] = screenData.value(QStringLiteral("displayName")).toString();
+        screenObj[QLatin1String("region")] =
+            QJsonObject{{JsonKeys::X, screenData.value(QStringLiteral("x")).toDouble()},
+                        {JsonKeys::Y, screenData.value(QStringLiteral("y")).toDouble()},
+                        {JsonKeys::Width, screenData.value(QStringLiteral("width")).toDouble()},
+                        {JsonKeys::Height, screenData.value(QStringLiteral("height")).toDouble()}};
+        screensArr.append(screenObj);
     }
-    std::sort(remaining.begin(), remaining.end(), [](const auto& a, const auto& b) {
-        return a.second.value(QStringLiteral("name"))
-                   .toString()
-                   .compare(b.second.value(QStringLiteral("name")).toString(), Qt::CaseInsensitive)
-            < 0;
-    });
-    for (const auto& pair : remaining) {
-        result.append(pair.second);
+    root[QLatin1String("screens")] = screensArr;
+
+    QString json = QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    DaemonDBus::callDaemon(QString(DBus::Interface::Screen), QStringLiteral("setVirtualScreenConfig"),
+                           {physicalScreenId, json});
+}
+
+void SettingsController::removeVirtualScreenConfig(const QString& physicalScreenId)
+{
+    applyVirtualScreenConfig(physicalScreenId, {});
+}
+
+void SettingsController::applyVirtualScreenPreset(const QString& physicalScreenId, const QString& preset)
+{
+    QVariantList screens;
+    if (preset == QLatin1String("50-50")) {
+        screens = {QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Left")},
+                               {QStringLiteral("x"), 0.0},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.5},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Right")},
+                               {QStringLiteral("x"), 0.5},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.5},
+                               {QStringLiteral("height"), 1.0}}};
+    } else if (preset == QLatin1String("60-40")) {
+        screens = {QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Left")},
+                               {QStringLiteral("x"), 0.0},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.6},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Right")},
+                               {QStringLiteral("x"), 0.6},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.4},
+                               {QStringLiteral("height"), 1.0}}};
+    } else if (preset == QLatin1String("33-33-33")) {
+        screens = {QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Left")},
+                               {QStringLiteral("x"), 0.0},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.333},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Center")},
+                               {QStringLiteral("x"), 0.333},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.334},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Right")},
+                               {QStringLiteral("x"), 0.667},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.333},
+                               {QStringLiteral("height"), 1.0}}};
+    } else if (preset == QLatin1String("40-20-40")) {
+        screens = {QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Left")},
+                               {QStringLiteral("x"), 0.0},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.4},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Center")},
+                               {QStringLiteral("x"), 0.4},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.2},
+                               {QStringLiteral("height"), 1.0}},
+                   QVariantMap{{QStringLiteral("displayName"), QStringLiteral("Right")},
+                               {QStringLiteral("x"), 0.6},
+                               {QStringLiteral("y"), 0.0},
+                               {QStringLiteral("width"), 0.4},
+                               {QStringLiteral("height"), 1.0}}};
     }
-
-    return result;
-}
-
-QStringList SettingsController::effectiveSnappingOrder() const
-{
-    return m_stagedSnappingOrder.value_or(m_settings.snappingLayoutOrder());
-}
-
-QStringList SettingsController::effectiveTilingOrder() const
-{
-    return m_stagedTilingOrder.value_or(m_settings.tilingAlgorithmOrder());
-}
-
-bool SettingsController::hasCustomSnappingOrder() const
-{
-    return !effectiveSnappingOrder().isEmpty();
-}
-
-bool SettingsController::hasCustomTilingOrder() const
-{
-    return !effectiveTilingOrder().isEmpty();
-}
-
-QVariantList SettingsController::resolvedSnappingOrder() const
-{
-    QHash<QString, QVariantMap> layoutMap;
-    for (const QVariant& v : m_layouts) {
-        QVariantMap map = v.toMap();
-        QString id = map.value(QStringLiteral("id")).toString();
-        if (!id.isEmpty() && !map.value(QStringLiteral("isAutotile"), false).toBool()) {
-            layoutMap.insert(id, map);
-        }
+    if (!screens.isEmpty()) {
+        applyVirtualScreenConfig(physicalScreenId, screens);
     }
-    return applyCustomOrder(effectiveSnappingOrder(), layoutMap);
-}
-
-QVariantList SettingsController::resolvedTilingOrder() const
-{
-    QHash<QString, QVariantMap> algoMap;
-    for (const QVariant& v : availableAlgorithms()) {
-        QVariantMap map = v.toMap();
-        QString id = map.value(QStringLiteral("id")).toString();
-        if (!id.isEmpty()) {
-            algoMap.insert(id, map);
-        }
-    }
-    return applyCustomOrder(effectiveTilingOrder(), algoMap);
-}
-
-// Shared helper: move an item within a resolved order list and stage the result
-static bool moveOrderedItem(const QVariantList& resolved, int fromIndex, int toIndex,
-                            std::optional<QStringList>& staged)
-{
-    if (fromIndex < 0 || fromIndex >= resolved.size() || toIndex < 0 || toIndex >= resolved.size()
-        || fromIndex == toIndex) {
-        return false;
-    }
-
-    QStringList ids;
-    ids.reserve(resolved.size());
-    for (const QVariant& v : resolved) {
-        ids.append(v.toMap().value(QStringLiteral("id")).toString());
-    }
-    ids.move(fromIndex, toIndex);
-    staged = ids;
-    return true;
-}
-
-void SettingsController::moveSnappingLayout(int fromIndex, int toIndex)
-{
-    if (moveOrderedItem(resolvedSnappingOrder(), fromIndex, toIndex, m_stagedSnappingOrder)) {
-        Q_EMIT stagedSnappingOrderChanged();
-        setNeedsSave(true);
-    }
-}
-
-void SettingsController::moveTilingAlgorithm(int fromIndex, int toIndex)
-{
-    if (moveOrderedItem(resolvedTilingOrder(), fromIndex, toIndex, m_stagedTilingOrder)) {
-        Q_EMIT stagedTilingOrderChanged();
-        setNeedsSave(true);
-    }
-}
-
-void SettingsController::resetSnappingOrder()
-{
-    m_stagedSnappingOrder = QStringList{};
-    Q_EMIT stagedSnappingOrderChanged();
-    setNeedsSave(true);
-}
-
-void SettingsController::resetTilingOrder()
-{
-    m_stagedTilingOrder = QStringList{};
-    Q_EMIT stagedTilingOrderChanged();
-    setNeedsSave(true);
 }
 
 } // namespace PlasmaZones
