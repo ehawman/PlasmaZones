@@ -86,6 +86,13 @@ void ScreenChangeHandler::applyScreenGeometryChange()
     }
 
     m_lastVirtualScreenGeometry = currentGeometry;
+
+    // Refresh virtual screen definitions — physical screen geometry changed, so
+    // virtual screen absolute coordinates need recalculation from the daemon.
+    if (m_effect->m_daemonServiceRegistered) {
+        m_effect->fetchAllVirtualScreenConfigs();
+    }
+
     if (m_reapplyInProgress) {
         m_reapplyPending = true;
         return;

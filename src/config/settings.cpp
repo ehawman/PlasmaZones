@@ -167,6 +167,25 @@ void Settings::load()
         m_renderingBackend = ConfigDefaults::normalizeRenderingBackend(
             rendering->readString(ConfigDefaults::backendKey(), ConfigDefaults::renderingBackend()));
     }
+    {
+        auto display = m_configBackend->group(QStringLiteral("Display"));
+        loadDisplayConfig(*display);
+    }
+    {
+        auto appearance = m_configBackend->group(QStringLiteral("Appearance"));
+        loadAppearanceConfig(*appearance);
+    }
+    {
+        auto zones = m_configBackend->group(QStringLiteral("Zones"));
+        loadZoneGeometryConfig(*zones);
+    }
+    loadBehaviorConfig(m_configBackend.get());
+    {
+        auto zoneSelector = m_configBackend->group(QStringLiteral("ZoneSelector"));
+        loadZoneSelectorConfig(*zoneSelector);
+    }
+    loadPerScreenOverrides(m_configBackend.get());
+    loadVirtualScreenConfigs(m_configBackend.get());
 
     // Shaders (small enough to stay inline)
     {
@@ -339,8 +358,32 @@ void Settings::save()
 
     // Rendering backend
     {
-        auto rendering = m_configBackend->group(ConfigDefaults::renderingGroup());
-        rendering->writeString(ConfigDefaults::backendKey(), m_renderingBackend);
+        auto display = m_configBackend->group(QStringLiteral("Display"));
+        saveDisplayConfig(*display);
+    }
+    {
+        auto appearance = m_configBackend->group(QStringLiteral("Appearance"));
+        saveAppearanceConfig(*appearance);
+    }
+    {
+        auto zones = m_configBackend->group(QStringLiteral("Zones"));
+        saveZoneGeometryConfig(*zones);
+    }
+    saveBehaviorConfig(m_configBackend.get());
+    {
+        auto zoneSelector = m_configBackend->group(QStringLiteral("ZoneSelector"));
+        saveZoneSelectorConfig(*zoneSelector);
+    }
+    saveAllPerScreenOverrides(m_configBackend.get());
+    saveVirtualScreenConfigs(m_configBackend.get());
+    {
+        auto globalShortcuts = m_configBackend->group(QStringLiteral("GlobalShortcuts"));
+        saveShortcutConfig(*globalShortcuts);
+    }
+    saveAutotilingConfig(m_configBackend.get());
+    {
+        auto editor = m_configBackend->group(QStringLiteral("Editor"));
+        saveEditorConfig(*editor);
     }
 
     // Shader Effects
@@ -363,10 +406,15 @@ void Settings::reset()
     for (const QString& groupName : managedGroupNames()) {
         m_configBackend->deleteGroup(groupName);
     }
-    m_configBackend->deleteGroup(ConfigDefaults::updatesGroup());
-    m_configBackend->deleteGroup(ConfigDefaults::tilingQuickLayoutSlotsGroup());
-    if (!QFile::remove(ConfigDefaults::sessionFilePath()) && QFile::exists(ConfigDefaults::sessionFilePath())) {
-        qCWarning(lcConfig) << "Failed to remove session file:" << ConfigDefaults::sessionFilePath();
+    // Also delete per-screen override groups
+    const QStringList allGroups = m_configBackend->groupList();
+    for (const QString& groupName : allGroups) {
+        if (groupName.startsWith(QLatin1String("ZoneSelector:"))
+            || groupName.startsWith(QLatin1String("AutotileScreen:"))
+            || groupName.startsWith(QLatin1String("SnappingScreen:"))
+            || groupName.startsWith(QLatin1String("VirtualScreen:"))) {
+            m_configBackend->deleteGroup(groupName);
+        }
     }
     deletePerScreenGroups(m_configBackend);
     m_configBackend->sync();

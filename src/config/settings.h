@@ -5,8 +5,8 @@
 
 #include "../core/interfaces.h"
 #include "../core/constants.h"
-#include "configdefaults.h"
-#include "iconfigbackend.h"
+#include "../core/virtualscreen.h"
+#include "configbackend_qsettings.h"
 #include <memory>
 #include <optional>
 #include <QFont>
@@ -1137,12 +1137,11 @@ public:
     void setContextLocked(const QString& screenIdOrName, int virtualDesktop, const QString& activity,
                           bool locked) override;
 
-    // Rendering (ISettings)
-    QString renderingBackend() const override
-    {
-        return m_renderingBackend;
-    }
-    void setRenderingBackend(const QString& backend) override;
+    // Virtual screen configuration
+    QHash<QString, VirtualScreenConfig> virtualScreenConfigs() const;
+    void setVirtualScreenConfigs(const QHash<QString, VirtualScreenConfig>& configs);
+    void setVirtualScreenConfig(const QString& physicalScreenId, const VirtualScreenConfig& config);
+    VirtualScreenConfig virtualScreenConfig(const QString& physicalScreenId) const;
 
     // Shader Effects
     bool enableShaderEffects() const override
@@ -1503,6 +1502,7 @@ Q_SIGNALS:
     void fillOnDropEnabledChanged();
     void fillOnDropModifierChanged();
     void filterLayoutsByAspectRatioChanged();
+    void virtualScreenConfigsChanged();
 
 private:
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1564,28 +1564,30 @@ private:
                             const ShortcutSignalFn (&signals)[9]);
 
     // ─── load() helpers (decomposed for SRP) ─────────────────────────────
-    void loadActivationConfig(IConfigBackend* backend);
-    void loadDisplayConfig(IConfigBackend* backend);
-    void loadAppearanceConfig(IConfigBackend* backend);
-    void loadZoneGeometryConfig(IConfigBackend* backend);
-    void loadBehaviorConfig(IConfigBackend* backend);
-    void loadZoneSelectorConfig(IConfigBackend* backend);
-    void loadPerScreenOverrides(IConfigBackend* backend);
-    void loadShortcutConfig(IConfigBackend* backend);
-    void loadAutotilingConfig(IConfigBackend* backend);
-    void loadEditorConfig(IConfigBackend* backend);
+    void loadActivationConfig(QSettingsConfigGroup& activation);
+    void loadDisplayConfig(QSettingsConfigGroup& display);
+    void loadAppearanceConfig(QSettingsConfigGroup& appearance);
+    void loadZoneGeometryConfig(QSettingsConfigGroup& zones);
+    void loadBehaviorConfig(QSettingsConfigBackend* backend);
+    void loadZoneSelectorConfig(QSettingsConfigGroup& zoneSelector);
+    void loadPerScreenOverrides(QSettingsConfigBackend* backend);
+    void loadShortcutConfig(QSettingsConfigGroup& globalShortcuts);
+    void loadAutotilingConfig(QSettingsConfigBackend* backend);
+    void loadEditorConfig(QSettingsConfigGroup& editor);
+    void loadVirtualScreenConfigs(QSettingsConfigBackend* backend);
 
     // ─── save() helpers (decomposed for SRP) ────────────────────────────
-    void saveActivationConfig(IConfigBackend* backend);
-    void saveDisplayConfig(IConfigBackend* backend);
-    void saveAppearanceConfig(IConfigBackend* backend);
-    void saveZoneGeometryConfig(IConfigBackend* backend);
-    void saveBehaviorConfig(IConfigBackend* backend);
-    void saveZoneSelectorConfig(IConfigBackend* backend);
-    void saveAllPerScreenOverrides(IConfigBackend* backend);
-    void saveShortcutConfig(IConfigBackend* backend);
-    void saveAutotilingConfig(IConfigBackend* backend);
-    void saveEditorConfig(IConfigBackend* backend);
+    void saveActivationConfig(QSettingsConfigGroup& activation);
+    void saveDisplayConfig(QSettingsConfigGroup& display);
+    void saveAppearanceConfig(QSettingsConfigGroup& appearance);
+    void saveZoneGeometryConfig(QSettingsConfigGroup& zones);
+    void saveBehaviorConfig(QSettingsConfigBackend* backend);
+    void saveZoneSelectorConfig(QSettingsConfigGroup& zoneSelector);
+    void saveAllPerScreenOverrides(QSettingsConfigBackend* backend);
+    void saveShortcutConfig(QSettingsConfigGroup& globalShortcuts);
+    void saveAutotilingConfig(QSettingsConfigBackend* backend);
+    void saveEditorConfig(QSettingsConfigGroup& editor);
+    void saveVirtualScreenConfigs(QSettingsConfigBackend* backend);
 
     // Groups that save() writes exhaustively (excludes unmanaged groups).
     static QStringList managedGroupNames();
@@ -1690,6 +1692,9 @@ private:
     int m_zoneSelectorPreviewHeight = ConfigDefaults::previewHeight();
     bool m_zoneSelectorPreviewLockAspect = ConfigDefaults::previewLockAspect();
     int m_zoneSelectorGridColumns = ConfigDefaults::gridColumns();
+
+    // Virtual screen configurations (physicalScreenId -> config)
+    QHash<QString, VirtualScreenConfig> m_virtualScreenConfigs;
 
     // Per-screen zone selector overrides (screenIdOrName -> settings map)
     QHash<QString, QVariantMap> m_perScreenZoneSelectorSettings;

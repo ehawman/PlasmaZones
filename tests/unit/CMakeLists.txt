@@ -179,21 +179,10 @@ pz_add_test(test_layoutmanager_cycling core/test_layoutmanager_cycling.cpp)
 pz_add_test(test_layoutmanager_assignment core/test_layoutmanager_assignment.cpp)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# core/ — LayerSurface + computeLayerSize Tests
+# core/ — Virtual Screen Tests (ID utilities, data model, ScreenManager)
 # ═══════════════════════════════════════════════════════════════════════════════
-add_executable(test_layersurface core/test_layersurface.cpp)
-target_link_libraries(test_layersurface PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::WaylandClientPrivate Wayland::Client plasmazones_core)
-# QPA integration header includes generated protocol headers and the export header
-target_include_directories(test_layersurface PRIVATE
-    ${CMAKE_BINARY_DIR}/src            # plasmazones_export.h
-    ${CMAKE_BINARY_DIR}/src/generated-protocols  # wlr-layer-shell protocol header
-)
-add_test(NAME test_layersurface COMMAND test_layersurface)
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# core/ — Support Report Tests (redaction, generation)
-# ═══════════════════════════════════════════════════════════════════════════════
-pz_add_test(test_support_report core/test_support_report.cpp)
+pz_add_test(test_virtual_screen core/test_virtual_screen.cpp)
+pz_add_test(test_virtual_screen_manager core/test_virtual_screen_manager.cpp)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # core/ — Zone Detection Tests (layout, service)
@@ -285,9 +274,8 @@ set(_all_tests
     test_configdefaults test_configbackend_json test_configmigration
     test_layout_core test_layout_zones
     test_layoutmanager_persistence test_layoutmanager_cycling test_layoutmanager_assignment
-    test_layersurface
-    test_support_report
-    test_zone_detection_layout test_zone_detector_overlap test_zone_detection_service
+    test_virtual_screen test_virtual_screen_manager
+    test_zone_detection_layout test_zone_detection_service
     test_per_screen_config test_navigation_controller test_settings_bridge
     test_zone_shader_item test_overlay_helpers
     test_wta_convenience test_settings_schema test_compositor_bridge

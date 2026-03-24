@@ -361,7 +361,9 @@ PlasmaZonesEffect::PlasmaZonesEffect()
     // In KWin 6, use virtualScreenGeometryChanged (not per-screen signal)
     connect(KWin::effects, &KWin::EffectsHandler::virtualScreenGeometryChanged, m_screenChangeHandler.get(),
             &ScreenChangeHandler::slotScreenGeometryChanged);
-    // Invalidate screen ID cache on screen changes (connector names may be reassigned)
+    // Invalidate screen ID cache and refresh virtual screen definitions on screen changes
+    // (connector names may be reassigned, physical screen geometry changes invalidate
+    // virtual screen absolute geometry)
     connect(KWin::effects, &KWin::EffectsHandler::virtualScreenGeometryChanged, this, [this]() {
         m_screenIdCache.clear();
     });
@@ -370,6 +372,12 @@ PlasmaZonesEffect::PlasmaZonesEffect()
     QDBusConnection::sessionBus().connect(DBus::ServiceName, DBus::ObjectPath, DBus::Interface::Settings,
                                           QStringLiteral("settingsChanged"), this, SLOT(slotSettingsChanged()));
     qCInfo(lcEffect) << "Connected to daemon settingsChanged D-Bus signal";
+
+    // Connect to virtual screen changes — daemon emits this when a physical screen's
+    // virtual subdivisions are added, removed, or modified.
+    QDBusConnection::sessionBus().connect(DBus::ServiceName, DBus::ObjectPath, DBus::Interface::Screen,
+                                          QStringLiteral("virtualScreensChanged"), this,
+                                          SLOT(onVirtualScreensChanged(QString)));
 
     // Connect to keyboard navigation D-Bus signals
     connectNavigationSignals();
@@ -841,25 +849,29 @@ void PlasmaZonesEffect::slotMouseChanged(const QPointF& pos, const QPointF& oldp
     }
 
     // Track which screen the cursor is on for shortcut screen detection.
-    // Only send a D-Bus call when the cursor actually crosses to a different monitor,
-    // not on every pixel move. This gives the daemon accurate cursor-based screen info
-    // on Wayland where QCursor::pos() is unreliable for background processes.
+    // Only send a D-Bus call when the cursor actually crosses to a different monitor
+    // (or virtual screen), not on every pixel move. This gives the daemon accurate
+    // cursor-based screen info on Wayland where QCursor::pos() is unreliable for
+    // background processes.
     auto* output = KWin::effects->screenAt(pos.toPoint());
     QString connectorName;
     if (output) {
         connectorName = output->name();
-        if (connectorName != m_lastCursorOutput) {
+        // Resolve to virtual screen ID if subdivisions exist
+        const QString effectiveScreenId = resolveEffectiveScreenId(pos.toPoint(), output);
+        if (effectiveScreenId != m_lastEffectiveScreenId) {
+            m_lastEffectiveScreenId = effectiveScreenId;
             m_lastCursorOutput = connectorName;
             if (m_daemonServiceRegistered) {
                 fireAndForgetDBusCall(DBus::Interface::WindowTracking, QStringLiteral("cursorScreenChanged"),
-                                      {outputScreenId(output)});
+                                      {effectiveScreenId});
             }
         }
     }
 
     // Focus follows mouse: activate autotile window under cursor when not dragging.
     if (!m_dragTracker->isDragging() && output) {
-        m_autotileHandler->handleCursorMoved(pos, outputScreenId(output));
+        m_autotileHandler->handleCursorMoved(pos, resolveEffectiveScreenId(pos.toPoint(), output));
     }
 }
 
@@ -947,6 +959,11 @@ void PlasmaZonesEffect::slotDaemonReady()
     if (activeWindow) {
         notifyWindowActivated(activeWindow);
     }
+
+    // Fetch virtual screen definitions from daemon — needed before any screen ID
+    // resolution so that getWindowScreenId() and cursor tracking return virtual
+    // screen IDs when subdivisions are configured.
+    fetchAllVirtualScreenConfigs();
 
     // Re-sync floating windows (async, no QDBusInterface needed).
     // MUST clear the local set first — after daemon restart, the daemon's float state
@@ -1865,8 +1882,120 @@ QString PlasmaZonesEffect::getWindowScreenId(KWin::EffectWindow* w) const
     if (!w) {
         return QString();
     }
-    auto* output = w->screen();
-    return outputScreenId(output);
+    return resolveEffectiveScreenId(w->frameGeometry().center().toPoint(), w->screen());
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Virtual Screen Support
+// ═══════════════════════════════════════════════════════════════════════════════
+
+QString PlasmaZonesEffect::resolveEffectiveScreenId(const QPoint& pos, const KWin::LogicalOutput* output) const
+{
+    const QString physId = outputScreenId(output);
+    if (physId.isEmpty()) {
+        return physId;
+    }
+
+    // Check if this physical screen has virtual subdivisions
+    auto it = m_virtualScreenDefs.constFind(physId);
+    if (it == m_virtualScreenDefs.constEnd() || it->isEmpty()) {
+        return physId; // No subdivisions, return physical ID
+    }
+
+    // Find which virtual screen contains the point
+    for (const auto& vs : *it) {
+        if (vs.geometry.contains(pos)) {
+            return vs.id;
+        }
+    }
+
+    // Fallback: point not in any virtual screen — return physical ID
+    // (defensive: stale geometry or rounding gaps)
+    return physId;
+}
+
+void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(DBus::ServiceName, DBus::ObjectPath, DBus::Interface::Screen,
+                                                      QStringLiteral("getVirtualScreenConfig"));
+    msg << physicalScreenId;
+
+    QDBusPendingCall call = QDBusConnection::sessionBus().asyncCall(msg);
+    auto* watcher = new QDBusPendingCallWatcher(call, this);
+    QPointer<PlasmaZonesEffect> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, physicalScreenId](QDBusPendingCallWatcher* w) {
+        w->deleteLater();
+        if (!self)
+            return;
+        QDBusPendingReply<QString> reply = *w;
+        if (reply.isError()) {
+            qCDebug(lcEffect) << "fetchVirtualScreenConfig: no virtual screens for" << physicalScreenId
+                              << reply.error().message();
+            self->m_virtualScreenDefs.remove(physicalScreenId);
+            return;
+        }
+
+        const QString json = reply.value();
+        QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+        if (!doc.isObject()) {
+            self->m_virtualScreenDefs.remove(physicalScreenId);
+            return;
+        }
+
+        QJsonArray screens = doc.object().value(QStringLiteral("screens")).toArray();
+        QVector<VirtualScreenDef> defs;
+        for (const QJsonValue& val : screens) {
+            QJsonObject obj = val.toObject();
+            QJsonObject region = obj.value(QStringLiteral("region")).toObject();
+
+            VirtualScreenDef def;
+            def.id = obj.value(QStringLiteral("id")).toString();
+
+            // Compute absolute geometry from fractional region within physical screen
+            const auto outputs = KWin::effects->screens();
+            for (const auto* out : outputs) {
+                if (self->outputScreenId(out) == physicalScreenId) {
+                    const QRect physGeom = out->geometry();
+                    qreal rx = region.value(QStringLiteral("x")).toDouble();
+                    qreal ry = region.value(QStringLiteral("y")).toDouble();
+                    qreal rw = region.value(QStringLiteral("width")).toDouble();
+                    qreal rh = region.value(QStringLiteral("height")).toDouble();
+                    def.geometry = QRect(physGeom.x() + qRound(rx * physGeom.width()),
+                                         physGeom.y() + qRound(ry * physGeom.height()), qRound(rw * physGeom.width()),
+                                         qRound(rh * physGeom.height()));
+                    break;
+                }
+            }
+
+            if (def.geometry.isValid() && !def.id.isEmpty()) {
+                defs.append(def);
+            }
+        }
+
+        if (defs.isEmpty()) {
+            self->m_virtualScreenDefs.remove(physicalScreenId);
+        } else {
+            qCInfo(lcEffect) << "Loaded" << defs.size() << "virtual screens for" << physicalScreenId;
+            self->m_virtualScreenDefs.insert(physicalScreenId, defs);
+        }
+    });
+}
+
+void PlasmaZonesEffect::fetchAllVirtualScreenConfigs()
+{
+    const auto outputs = KWin::effects->screens();
+    for (const auto* output : outputs) {
+        const QString physId = outputScreenId(output);
+        if (!physId.isEmpty()) {
+            fetchVirtualScreenConfig(physId);
+        }
+    }
+}
+
+void PlasmaZonesEffect::onVirtualScreensChanged(const QString& physicalScreenId)
+{
+    qCInfo(lcEffect) << "Virtual screens changed for" << physicalScreenId;
+    fetchVirtualScreenConfig(physicalScreenId);
 }
 
 void PlasmaZonesEffect::emitNavigationFeedback(bool success, const QString& action, const QString& reason,

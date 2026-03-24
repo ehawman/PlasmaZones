@@ -9,7 +9,10 @@
 #include <QQuickWindow>
 #include <QScreen>
 
-#include "overlay_helpers.h"
+#include <LayerShellQt/Window>
+
+#include "../../core/logging.h"
+#include "../../core/screenmanager.h"
 #include "../../core/settings_interfaces.h"
 #include "../../core/shaderregistry.h"
 #include "../../core/utils.h"
@@ -126,6 +129,24 @@ inline QScreen* resolveTargetScreen(const QString& screenId)
         screen = Utils::primaryScreen();
     }
     return screen;
+}
+
+/// Resolve target screen geometry for a screen ID (virtual or physical).
+/// For virtual screens (format "physicalId/vs:N"), returns the virtual screen
+/// geometry from ScreenManager. For physical screens, falls back to QScreen::geometry().
+/// Returns the geometry the overlay window should cover.
+inline QRect resolveScreenGeometry(const QString& screenId)
+{
+    auto* mgr = ScreenManager::instance();
+    if (mgr) {
+        QRect geom = mgr->screenGeometry(screenId);
+        if (geom.isValid()) {
+            return geom;
+        }
+    }
+    // Fallback: try as physical screen
+    QScreen* screen = resolveTargetScreen(screenId);
+    return screen ? screen->geometry() : QRect();
 }
 
 // Write shader properties (shaderSource, bufferShaderPath, bufferShaderPaths,
