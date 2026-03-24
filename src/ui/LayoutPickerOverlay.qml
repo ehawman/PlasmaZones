@@ -42,7 +42,6 @@ Window {
     property bool fontUnderline: false
     property bool fontStrikeout: false
     property bool locked: false
-    property bool showBackdrop: true
     // Current keyboard selection index — binding is intentionally broken on first
     // keyboard/mouse interaction; the picker is recreated each time so this is safe.
     property int selectedIndex: {
@@ -236,7 +235,7 @@ Window {
         // Backdrop — click outside to dismiss (transparent, no dim)
         MouseArea {
             anchors.fill: parent
-            color: root.showBackdrop ? Qt.rgba(0, 0, 0, metrics.backdropAlpha) : "transparent"
+            color: "transparent"
 
             MouseArea {
                 anchors.fill: parent
