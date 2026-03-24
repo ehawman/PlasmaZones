@@ -39,46 +39,12 @@ void OverlayService::showSnapAssist(const QString& screenId, const QString& empt
         return;
     }
 
-    // Parse JSON early — needed for both stale-request check and QML property push.
-    const QVariantList zonesList = parseZonesJson(emptyZonesJson, "showSnapAssist:");
-    QVariantList candidatesList = parseZonesJson(candidatesJson, "showSnapAssist:");
-
-    // Guard against stale snap assist requests from a previous layout.
-    // The KWin effect computes empty zones asynchronously; by the time the D-Bus
-    // request arrives, the layout may have been switched and the zone IDs are no
-    // longer valid. Verify that at least one requested zone exists in the current
-    // layout for the target screen.
-    Layout* currentLayout = resolveScreenLayout(screen);
-    if (currentLayout) {
-        bool anyValid = false;
-        for (const QVariant& z : zonesList) {
-            const QString zoneId = z.toMap().value(QLatin1String("zoneId")).toString();
-            if (!zoneId.isEmpty() && currentLayout->zoneById(QUuid::fromString(zoneId))) {
-                anyValid = true;
-                break;
-            }
-        }
-        if (!anyValid) {
-            qCInfo(lcOverlay) << "showSnapAssist: stale request — zone IDs do not match current layout"
-                              << currentLayout->name();
-            Q_EMIT snapAssistDismissed();
-            return;
-        }
-    }
-
-    // Reuse existing visible window when on the same screen (avoids QML compilation +
-    // Wayland surface create/destroy churn during snap assist continuation).
-    // Recreate when the target screen changes, window was closed, or doesn't exist.
-    // Visibility check avoids re-showing a window whose Vulkan swapchain was torn
-    // down by close() — only reuse windows that are still on-screen.
-    const bool reuseWindow = m_snapAssistWindow && m_snapAssistWindow->isVisible() && m_snapAssistScreen == screen;
-    if (!reuseWindow) {
-        destroySnapAssistWindow();
-        createSnapAssistWindow();
-        if (!m_snapAssistWindow) {
-            Q_EMIT snapAssistDismissed();
-            return;
-        }
+    // Always destroy and recreate to avoid stale QML state (zone sizes wrong after continuation)
+    destroySnapAssistWindow();
+    createSnapAssistWindow(screenId, screen, screen->geometry());
+    if (!m_snapAssistWindow) {
+        Q_EMIT snapAssistDismissed();
+        return;
     }
 
     m_snapAssistScreen = screen;
@@ -248,13 +214,15 @@ bool OverlayService::isSnapAssistVisible() const
     return m_snapAssistWindow && m_snapAssistWindow->isVisible();
 }
 
-void OverlayService::createSnapAssistWindow()
+void OverlayService::createSnapAssistWindow(const QString& screenId, QScreen* physScreen, const QRect& geom)
 {
+    Q_UNUSED(screenId)
+    Q_UNUSED(geom)
     if (m_snapAssistWindow) {
         return;
     }
 
-    QScreen* screen = Utils::primaryScreen();
+    QScreen* screen = physScreen ? physScreen : Utils::primaryScreen();
     if (!screen) {
         qCWarning(lcOverlay) << "createSnapAssistWindow: no screen";
         return;
@@ -352,7 +320,8 @@ void OverlayService::showLayoutPicker(const QString& screenId)
 
     // Always destroy and recreate for fresh state
     destroyLayoutPickerWindow();
-    createLayoutPickerWindow(screen);
+    const QString resolvedId = screenId.isEmpty() ? Utils::screenIdentifier(screen) : screenId;
+    createLayoutPickerWindow(resolvedId, screen, screen->geometry());
     if (!m_layoutPickerWindow) {
         return;
     }
@@ -443,12 +412,15 @@ bool OverlayService::isLayoutPickerVisible() const
     return m_layoutPickerWindow && m_layoutPickerWindow->isVisible();
 }
 
-void OverlayService::createLayoutPickerWindow(QScreen* screen)
+void OverlayService::createLayoutPickerWindow(const QString& screenId, QScreen* physScreen, const QRect& geom)
 {
+    Q_UNUSED(screenId)
+    Q_UNUSED(geom)
     if (m_layoutPickerWindow) {
         return;
     }
 
+    QScreen* screen = physScreen ? physScreen : Utils::primaryScreen();
     auto* window = createQmlWindow(QUrl(QStringLiteral("qrc:/ui/LayoutPickerOverlay.qml")), screen, "layout picker");
     if (!window) {
         qCWarning(lcOverlay) << "Failed to create layout picker overlay";

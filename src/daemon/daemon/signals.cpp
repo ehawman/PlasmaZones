@@ -51,9 +51,7 @@ void Daemon::initializeAutotile()
                 QString screenId =
                     m_unifiedLayoutController ? m_unifiedLayoutController->currentScreenName() : QString();
                 if (screenId.isEmpty() && m_windowTrackingAdaptor) {
-                    if (QScreen* screen = resolveShortcutScreen(m_windowTrackingAdaptor)) {
-                        screenId = Utils::screenIdentifier(screen);
-                    }
+                    screenId = resolveShortcutScreenId(m_windowTrackingAdaptor);
                 }
                 showAlgorithmOsdDeferred(algorithmId, displayName, screenId);
             }
@@ -190,11 +188,10 @@ void Daemon::initializeAutotile()
             }
 
             // Resolve focused screen
-            QScreen* screen = resolveShortcutScreen(m_windowTrackingAdaptor);
-            if (!screen) {
+            const QString screenId = resolveShortcutScreenId(m_windowTrackingAdaptor);
+            if (screenId.isEmpty()) {
                 return;
             }
-            QString screenId = Utils::screenIdentifier(screen);
             int desktop = currentDesktop();
             QString activity = currentActivity();
 

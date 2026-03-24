@@ -147,66 +147,6 @@ void Daemon::showLockedPreviewOsd(const QString& screenId)
     showLockedOsd(screenId);
 }
 
-void Daemon::showContextDisabledOsd(const QString& screenId, int desktop, const QString& activity,
-                                    DisabledReason reason)
-{
-    OsdStyle style = m_settings ? m_settings->osdStyle() : OsdStyle::Preview;
-    if (style == OsdStyle::None) {
-        return;
-    }
-
-    if (reason == DisabledReason::NotDisabled) {
-        qCWarning(lcDaemon) << "showContextDisabledOsd called but context is not disabled"
-                            << "screen=" << screenId << "desktop=" << desktop;
-        return;
-    }
-
-    QString reasonText;
-    switch (reason) {
-    case DisabledReason::MonitorDisabled:
-        reasonText = PzI18n::tr("Disabled on this monitor");
-        break;
-    case DisabledReason::DesktopDisabled: {
-        QString desktopLabel;
-        if (m_virtualDesktopManager) {
-            const QStringList names = m_virtualDesktopManager->desktopNames();
-            if (desktop > 0 && desktop <= names.size()) {
-                desktopLabel = names[desktop - 1];
-            }
-        }
-        if (desktopLabel.isEmpty()) {
-            desktopLabel = PzI18n::tr("Desktop %1").arg(desktop);
-        }
-        reasonText = PzI18n::tr("Disabled on %1").arg(desktopLabel);
-        break;
-    }
-    case DisabledReason::ActivityDisabled: {
-        QString activityLabel;
-        if (m_activityManager && !activity.isEmpty()) {
-            activityLabel = m_activityManager->activityName(activity);
-        }
-        if (activityLabel.isEmpty()) {
-            reasonText = PzI18n::tr("Disabled on this activity");
-        } else {
-            reasonText = PzI18n::tr("Disabled on %1").arg(activityLabel);
-        }
-        break;
-    }
-    case DisabledReason::NotDisabled:
-        Q_UNREACHABLE();
-    }
-
-    if (style == OsdStyle::Preview && m_overlayService) {
-        m_overlayService->showDisabledOsd(reasonText, screenId);
-        qCInfo(lcDaemon) << "Showing disabled preview OSD:" << reasonText << "screen=" << screenId;
-        return;
-    }
-
-    // Fall back to text OSD
-    showKdeTextOsd(QStringLiteral("dialog-cancel"), reasonText);
-    qCInfo(lcDaemon) << "Showing disabled text OSD:" << reasonText << "screen=" << screenId;
-}
-
 void Daemon::showLayoutOsdForAlgorithm(const QString& algorithmId, const QString& displayName, const QString& screenId)
 {
     auto* algo = AlgorithmRegistry::instance()->algorithm(algorithmId);
@@ -347,12 +287,12 @@ void Daemon::syncModeFromAssignments()
     // Sync UnifiedLayoutController's current layout ID to match this desktop.
     // Without this, layout cycling uses the old desktop's current index.
     if (m_unifiedLayoutController) {
-        QScreen* focusedScreen = m_windowTrackingAdaptor ? resolveShortcutScreen(m_windowTrackingAdaptor) : nullptr;
-        if (!focusedScreen && !m_screenManager->screens().isEmpty()) {
-            focusedScreen = m_screenManager->screens().first();
+        QString focusedScreenId =
+            m_windowTrackingAdaptor ? resolveShortcutScreenId(m_windowTrackingAdaptor) : QString();
+        if (focusedScreenId.isEmpty() && !m_screenManager->screens().isEmpty()) {
+            focusedScreenId = Utils::screenIdentifier(m_screenManager->screens().first());
         }
-        if (focusedScreen) {
-            const QString focusedScreenId = Utils::screenIdentifier(focusedScreen);
+        if (!focusedScreenId.isEmpty()) {
             const QString focusedAssignmentId =
                 m_layoutManager->assignmentIdForScreen(focusedScreenId, desktop, activity);
             m_unifiedLayoutController->setCurrentScreenName(focusedScreenId);
@@ -380,8 +320,8 @@ void Daemon::syncModeFromAssignments()
         }
 
         // Update ModeTracker context to reflect this desktop
-        if (m_modeTracker && focusedScreen) {
-            m_modeTracker->setContext(Utils::screenIdentifier(focusedScreen), desktop, activity);
+        if (m_modeTracker && !focusedScreenId.isEmpty()) {
+            m_modeTracker->setContext(focusedScreenId, desktop, activity);
         }
     }
 
