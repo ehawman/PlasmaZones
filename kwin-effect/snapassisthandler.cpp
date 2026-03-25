@@ -128,11 +128,24 @@ QJsonArray SnapAssistHandler::buildCandidates(const QString& excludeWindowId, co
             }
         }
 
-        // Always use EDID-based screen ID for comparison
+        // Filter candidates to same screen. For virtual screens, include windows
+        // from any virtual screen on the same physical monitor (user may want to
+        // snap a window from the other half of their ultrawide).
         if (!screenId.isEmpty()) {
             QString winScreen = m_effect->getWindowScreenId(w);
             if (winScreen != screenId) {
-                continue;
+                // Check if they share the same physical screen
+                QString physA = screenId;
+                QString physB = winScreen;
+                int vsA = physA.indexOf(QLatin1String("/vs:"));
+                int vsB = physB.indexOf(QLatin1String("/vs:"));
+                if (vsA >= 0)
+                    physA = physA.left(vsA);
+                if (vsB >= 0)
+                    physB = physB.left(vsB);
+                if (physA != physB) {
+                    continue;
+                }
             }
         }
 
