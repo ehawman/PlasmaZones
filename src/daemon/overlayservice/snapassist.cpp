@@ -60,6 +60,12 @@ void OverlayService::showSnapAssist(const QString& screenId, const QString& empt
     }
 
     m_snapAssistScreen = screen;
+    m_snapAssistScreenId = screenId;
+    m_snapAssistWindow->setScreen(screen);
+
+    // Parse JSON using shared helper (same format: array of objects)
+    const QVariantList zonesList = parseZonesJson(emptyZonesJson, "showSnapAssist:");
+    QVariantList candidatesList = parseZonesJson(candidatesJson, "showSnapAssist:");
 
     // Start async thumbnail capture via KWin ScreenShot2. Overlay shows icons immediately.
     // Requires KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 when desktop matching fails (local install).
@@ -252,6 +258,7 @@ void OverlayService::createSnapAssistWindow(const QString& screenId, QScreen* ph
     connect(window, &QObject::destroyed, this, [this]() {
         m_snapAssistWindow = nullptr;
         m_snapAssistScreen = nullptr;
+        m_snapAssistScreenId.clear();
     });
 
     // Emit snapAssistDismissed when the window is closed by QML (backdrop click, Escape)
@@ -292,6 +299,7 @@ void OverlayService::destroySnapAssistWindow()
         m_snapAssistWindow = nullptr;
     }
     m_snapAssistScreen = nullptr;
+    m_snapAssistScreenId.clear();
 }
 
 void OverlayService::onSnapAssistWindowSelected(const QString& windowId, const QString& zoneId,
