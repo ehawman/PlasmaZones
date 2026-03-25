@@ -21,7 +21,9 @@
 #include <QScreen>
 #include <QQmlEngine>
 #include <QQmlContext>
+#include <QQuickGraphicsConfiguration>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QMutexLocker>
 
@@ -266,39 +268,15 @@ QQuickWindow* OverlayService::createQmlWindow(const QUrl& qmlUrl, QScreen* scree
     // Take C++ ownership so QML's GC doesn't delete the window
     QQmlEngine::setObjectOwnership(window, QQmlEngine::CppOwnership);
 
-    // When the Vulkan backend is active, each QQuickWindow needs a QVulkanInstance
-    // set before it can create a Vulkan surface. The instance is stored as a dynamic
-    // property on QGuiApplication by main.cpp.
-    // IMPORTANT: setVulkanInstance() must be called before the window is shown or
-    // the scene graph is initialized. This is safe here because the window starts
-    // with visible: false and show() is called separately after createQmlWindow().
-#if QT_CONFIG(vulkan)
-    auto* vulkanInstance = qApp->property(PlasmaZones::PzVulkanInstanceProperty).value<QVulkanInstance*>();
-    if (vulkanInstance) {
-        window->setVulkanInstance(vulkanInstance);
-    } else if (QQuickWindow::graphicsApi() == QSGRendererInterface::Vulkan) {
-        // This can happen when backend is 'auto' and Qt chose Vulkan at runtime.
-        // Create a QVulkanInstance on-the-fly so overlays still work.
-        if (!m_fallbackVulkanInstance) {
-            m_fallbackVulkanInstance = std::make_unique<QVulkanInstance>();
-            m_fallbackVulkanInstance->setApiVersion(PlasmaZones::PzVulkanApiVersion);
-            if (m_fallbackVulkanInstance->create()) {
-                qCInfo(lcOverlay) << "Created fallback QVulkanInstance for 'auto' backend (Qt chose Vulkan).";
-                qApp->setProperty(PlasmaZones::PzVulkanInstanceProperty,
-                                  QVariant::fromValue(m_fallbackVulkanInstance.get()));
-            } else {
-                qCCritical(lcOverlay) << "Failed to create fallback QVulkanInstance."
-                                      << "Overlay windows will not render correctly.";
-                m_fallbackVulkanInstance.reset();
-                window->deleteLater();
-                return nullptr;
-            }
-        }
-        window->setVulkanInstance(m_fallbackVulkanInstance.get());
-    }
-#endif
+    // Enable persistent RHI pipeline cache — compiled GPU programs survive across sessions.
+    // This eliminates shader recompilation on subsequent daemon starts.
+    // Must be called before the window is shown (before scene graph initialization).
+    QQuickGraphicsConfiguration config = window->graphicsConfiguration();
+    config.setPipelineCacheSaveFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+                                    + QStringLiteral("/plasmazones-pipeline.cache"));
+    window->setGraphicsConfiguration(config);
 
-    // Set the screen before the QPA plugin creates the LayerSurface
+    // Set the screen before configuring LayerShellQt
     window->setScreen(screen);
 
     return window;
