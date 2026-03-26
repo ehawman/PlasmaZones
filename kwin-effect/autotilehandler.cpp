@@ -196,26 +196,12 @@ void AutotileHandler::handleCursorMoved(const QPointF& pos, const QString& scree
         if (!w || w->isMinimized() || !w->isOnCurrentDesktop() || !w->isOnCurrentActivity()) {
             continue;
         }
+        // Geometry check first (cheap QRectF::contains) before shouldHandleWindow (allocates via windowClass())
         if (!w->frameGeometry().contains(pos)) {
             continue;
         }
-        // A non-autotile window (excluded app, keep-above overlay, popup, dialog,
-        // Spectacle, etc.) occludes the cursor — don't look through it to focus a
-        // tiled window beneath. This prevents focus-stealing from emoji pickers,
-        // screenshot tools, and other excluded/overlay windows.
-        if (!m_effect->isTileableWindow(w) || !m_effect->shouldHandleWindow(w)) {
-            return;
-        }
-        // Also block focus for windows below the minimum size threshold.
-        // These are normal windows (pass isTileableWindow) but too small
-        // for autotile — e.g., emoji picker, small utilities. Without this,
-        // hovering over them triggers auto-focus even though they're not tiled.
-        {
-            const QRectF frame = w->frameGeometry();
-            if ((m_effect->m_cachedMinWindowWidth > 0 && frame.width() < m_effect->m_cachedMinWindowWidth)
-                || (m_effect->m_cachedMinWindowHeight > 0 && frame.height() < m_effect->m_cachedMinWindowHeight)) {
-                return;
-            }
+        if (!m_effect->shouldHandleWindow(w)) {
+            continue;
         }
         const QString windowId = m_effect->getWindowId(w);
         if (windowId == m_lastFocusFollowsMouseWindowId) {
