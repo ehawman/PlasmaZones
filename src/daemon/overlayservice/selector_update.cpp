@@ -341,11 +341,21 @@ void OverlayService::updateZoneSelectorWindow(const QString& screenId)
             margins = QMargins(hMargin, 0, hMargin, std::max(0, screenH - layout.barHeight));
             break;
         }
-        // Batch anchors + margins into a single propertiesChanged() emission
-        // to avoid a one-frame glitch with new anchors but old margins.
-        LayerSurface::BatchGuard batch(layerSurface);
-        layerSurface->setAnchors(anchors);
-        layerSurface->setMargins(margins);
+        // Clamp margins to prevent negative window dimensions
+        int totalHMargin = margins.left() + margins.right();
+        if (totalHMargin >= physGeom.width()) {
+            // Fall back to centering within the virtual screen
+            margins.setLeft(vsLeftOff);
+            margins.setRight(vsRightOff);
+        }
+        int totalVMargin = margins.top() + margins.bottom();
+        if (totalVMargin >= physGeom.height()) {
+            margins.setTop(vsTopOff);
+            margins.setBottom(vsBottomOff);
+        }
+
+        layerWindow->setAnchors(anchors);
+        layerWindow->setMargins(margins);
     }
     applyZoneSelectorGeometry(window, screenGeom, layout, pos);
 
