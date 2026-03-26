@@ -233,4 +233,71 @@ inline QQuickItem* findQmlItemByName(QQuickItem* item, const QString& objectName
     return nullptr;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// Overlay helpers shared across overlayservice_overlay*.cpp TUs
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// The zone model doesn't know about overlay highlights (keyboard/hover),
+// so we patch isHighlighted here before passing to shaders
+inline QVariantList patchZonesWithHighlight(const QVariantList& zones, QQuickWindow* window)
+{
+    if (!window) {
+        return zones;
+    }
+    const QString hid = window->property("highlightedZoneId").toString();
+    const QVariantList hids = window->property("highlightedZoneIds").toList();
+
+    // Build a QSet for O(1) lookups instead of linear scan per zone
+    QSet<QString> highlightSet;
+    if (!hid.isEmpty()) {
+        highlightSet.insert(hid);
+    }
+    for (const QVariant& v : hids) {
+        const QString s = v.toString();
+        if (!s.isEmpty()) {
+            highlightSet.insert(s);
+        }
+    }
+
+    QVariantList out;
+    for (const QVariant& z : zones) {
+        QVariantMap m = z.toMap();
+        const QString id = m.value(QLatin1String("id")).toString();
+        m[QLatin1String("isHighlighted")] = !id.isEmpty() && highlightSet.contains(id);
+        out.append(m);
+    }
+    return out;
+}
+
+// Parse zones from JSON array. Returns empty list on parse error or invalid format.
+// Shared by overlayservice_shader.cpp and overlayservice_snapassist.cpp.
+inline QVariantList parseZonesJson(const QString& json, const char* context)
+{
+    QVariantList zones;
+    if (json.isEmpty()) {
+        return zones;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        qCWarning(lcOverlay) << context << "invalid zones JSON:" << parseError.errorString();
+        return zones;
+    }
+    if (!doc.isArray()) {
+        qCWarning(lcOverlay) << context << "zones JSON is not an array";
+        return zones;
+    }
+    for (const QJsonValue& v : doc.array()) {
+        if (v.isObject()) {
+            QVariantMap m;
+            const QJsonObject o = v.toObject();
+            for (auto it = o.begin(); it != o.end(); ++it) {
+                m.insert(it.key(), it.value().toVariant());
+            }
+            zones.append(m);
+        }
+    }
+    return zones;
+}
+
 } // namespace PlasmaZones
