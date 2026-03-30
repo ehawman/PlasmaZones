@@ -158,7 +158,7 @@ ZoneShaderNodeRhi::ZoneShaderNodeRhi(QQuickItem* item)
     m_customParams4 = QVector4D(-1.0f, -1.0f, -1.0f, -1.0f);
 
     // 1×1 transparent fallback for when labels are disabled
-    m_transparentFallbackImage = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
+    m_transparentFallbackImage = QImage(1, 1, QImage::Format_RGBA8888);
     m_transparentFallbackImage.fill(Qt::transparent);
 }
 

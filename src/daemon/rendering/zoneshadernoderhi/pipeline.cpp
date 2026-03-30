@@ -71,8 +71,8 @@ bool ZoneShaderNodeRhi::ensureBufferTarget()
         return false;
     }
     const bool multiBufferMode = m_bufferPaths.size() > 1;
-    const int bufferW = qMax(1, static_cast<int>(m_width * m_bufferScale));
-    const int bufferH = qMax(1, static_cast<int>(m_height * m_bufferScale));
+    const int bufferW = qMax(1, qRound(m_width * m_bufferScale));
+    const int bufferH = qMax(1, qRound(m_height * m_bufferScale));
     const QSize bufferSize(bufferW, bufferH);
     // Create or resize depth texture before render targets that reference it
     if (m_useDepthBuffer && (!m_depthTexture || m_depthTexture->pixelSize() != bufferSize)) {
@@ -141,6 +141,21 @@ bool ZoneShaderNodeRhi::ensureBufferTarget()
         return rt->create();
     };
 
+    // Create buffer sampler once if needed (shared by all buffer paths below)
+    if (!m_bufferSampler) {
+        const QRhiSampler::AddressMode addr =
+            (m_bufferWrap == QLatin1String("repeat")) ? QRhiSampler::Repeat : QRhiSampler::ClampToEdge;
+        m_bufferSampler.reset(rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None, addr, addr));
+        if (!m_bufferSampler->create()) {
+            qCWarning(lcOverlay) << "Failed to create buffer sampler";
+            return false;
+        }
+        m_bufferSrb.reset();
+        m_bufferSrbB.reset();
+        m_srb.reset();
+        m_srbB.reset();
+    }
+
     if (multiBufferMode) {
         const int n = qMin(m_bufferPaths.size(), kMaxBufferPasses);
         bool needCreate = false;
@@ -169,20 +184,12 @@ bool ZoneShaderNodeRhi::ensureBufferTarget()
             m_srb.reset();
             m_srbB.reset();
         }
-        for (int i = 0; i < n; ++i) {
-            if (!ensureBufferSampler(rhi, i)) {
-                return false;
-            }
-        }
         return true;
     }
 
     if (!m_bufferTexture) {
         if (!createTextureAndRT(m_bufferTexture, m_bufferRenderTarget, m_bufferRenderPassDescriptor)) {
             qCWarning(lcOverlay) << "Failed to create buffer texture";
-            return false;
-        }
-        if (!ensureBufferSampler(rhi, 0)) {
             return false;
         }
         if (m_bufferFeedback
@@ -216,15 +223,6 @@ bool ZoneShaderNodeRhi::ensureBufferTarget()
         }
         m_bufferPipeline.reset();
         m_bufferSrb.reset();
-        m_srb.reset();
-        m_srbB.reset();
-    }
-    if (m_bufferTexture && !m_bufferSamplers[0]) {
-        if (!ensureBufferSampler(rhi, 0)) {
-            return false;
-        }
-        m_bufferSrb.reset();
-        m_bufferSrbB.reset();
         m_srb.reset();
         m_srbB.reset();
     }
