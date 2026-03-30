@@ -367,18 +367,13 @@ void OverlayService::createOverlayWindow(const QString& screenId, QScreen* physS
 
     // Configure LayerShellQt for overlay
     // For virtual screens, the window is parented to the physical QScreen but sized
-    // to the virtual screen geometry. LayerShellQt anchors are NOT set to all-edges
-    // for virtual screens since the window doesn't cover the full physical screen.
-    if (auto* layerWindow = LayerShellQt::Window::get(window)) {
-        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
-        applyLayerShellScreenPosition(window, physScreen, geometry);
-        layerWindow->setExclusiveZone(-1);
-        layerWindow->setScope(QStringLiteral("plasmazones-overlay-%1").arg(screenId));
-    }
-
-    if (!Platform::isSupported()) {
-        qCWarning(lcOverlay) << "Platform: not supported, requires Wayland";
+    // to the virtual screen geometry. Anchors are NOT set to all-edges for virtual
+    // screens since the window doesn't cover the full physical screen.
+    if (!configureLayerSurface(window, physScreen, LayerSurface::LayerOverlay, LayerSurface::KeyboardInteractivityNone,
+                               QStringLiteral("plasmazones-overlay-%1").arg(screenId))) {
+        qCWarning(lcOverlay) << "Failed to configure layer surface for overlay on" << screenId;
+        window->deleteLater();
+        return;
     }
 
     window->setVisible(false);

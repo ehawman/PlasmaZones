@@ -41,9 +41,6 @@ static QHash<QString, QStringList> parseZoneListMap(const QString& json)
             if (!zones.isEmpty()) {
                 result[it.key()] = zones;
             }
-        } else if (it.value().isString() && !it.value().toString().isEmpty()) {
-            // Backward compat: old format stored single zone ID string
-            result[it.key()] = QStringList{it.value().toString()};
         }
     }
     return result;
@@ -106,15 +103,6 @@ void WindowTrackingAdaptor::saveState()
     }
     tracking->writeString(ConfigKeys::pendingRestoreQueuesKey(),
                           QString::fromUtf8(QJsonDocument(pendingQueuesObj).toJson(QJsonDocument::Compact)));
-
-    // Clean up obsolete keys from old formats
-    tracking->deleteKey(ConfigKeys::obsoletePendingWindowScreenAssignmentsKey());
-    tracking->deleteKey(ConfigKeys::obsoletePendingWindowDesktopAssignmentsKey());
-    tracking->deleteKey(ConfigKeys::obsoletePendingWindowLayoutAssignmentsKey());
-    tracking->deleteKey(ConfigKeys::obsoletePendingWindowZoneNumbersKey());
-    tracking->deleteKey(ConfigKeys::obsoleteWindowZoneAssignmentsKey());
-    tracking->deleteKey(ConfigKeys::obsoleteWindowScreenAssignmentsKey());
-    tracking->deleteKey(ConfigKeys::obsoleteWindowDesktopAssignmentsKey());
 
     // Save pre-tile geometries so float-toggle restores to the correct position
     // even after daemon restart (windows stay at their zone positions across restarts).
