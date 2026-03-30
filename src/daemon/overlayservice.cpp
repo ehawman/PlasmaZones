@@ -426,48 +426,9 @@ void OverlayService::updateSettings(ISettings* settings)
     // the current configuration.
     syncCavaState();
 
-    // Hide overlay and zone selector on monitors that are now disabled
-    if (m_settings) {
-        for (const QString& screenId : m_overlayWindows.keys()) {
-            if (m_settings->isMonitorDisabled(screenId)) {
-                if (auto* window = m_overlayWindows.value(screenId)) {
-                    window->hide();
-                }
-            }
-        }
-        for (const QString& selectorScreenId : m_zoneSelectorWindows.keys()) {
-            if (m_settings->isMonitorDisabled(selectorScreenId)) {
-                if (auto* window = m_zoneSelectorWindows.value(selectorScreenId)) {
-                    window->hide();
-                }
-            }
-        }
-    }
-
-    if (m_visible) {
-        for (const QString& screenId : m_overlayWindows.keys()) {
-            if (m_settings && m_settings->isMonitorDisabled(screenId)) {
-                continue;
-            }
-            QScreen* physScreen = m_overlayPhysScreens.value(screenId);
-            if (physScreen) {
-                updateOverlayWindow(screenId, physScreen);
-            }
-        }
-    }
-
-    // Keep zone selector windows in sync with settings changes (position, layout, sizing).
-    // Without this, changing settings while the selector is visible can leave stale geometry
-    // and anchors, causing corrupted rendering or incorrect window sizing.
-    // Skip disabled screens/desktops/activities.
-    if (!m_zoneSelectorWindows.isEmpty()) {
-        for (const QString& selectorScreenId : m_zoneSelectorWindows.keys()) {
-            if (m_settings && m_settings->isMonitorDisabled(selectorScreenId)) {
-                continue;
-            }
-            updateZoneSelectorWindow(selectorScreenId);
-        }
-    }
+    // Hide overlay and zone selector on disabled screens/desktops/activities,
+    // then refresh remaining (non-disabled) windows with the new settings.
+    hideDisabledAndRefresh();
 
     // If the selector was visible but got disabled via settings, hide it immediately.
     if (m_zoneSelectorVisible && m_settings && !m_settings->zoneSelectorEnabled()) {
