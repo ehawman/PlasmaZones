@@ -296,13 +296,20 @@ const QSet<QString>& SettingsController::validPageNames()
 
 void SettingsController::setActivePage(const QString& page)
 {
-    if (m_activePage != page) {
+    // Resolve parent category names (e.g. "snapping" → "snapping-appearance")
+    const QString resolved = parentPageRedirects().value(page, page);
+
+    if (!validPageNames().contains(resolved)) {
+        qCWarning(PlasmaZones::lcCore) << "Unknown settings page:" << page;
+        return;
+    }
+    if (m_activePage != resolved) {
         // Capture dirty state BEFORE emitting, because the QML Loader
         // reacts synchronously to activePageChanged — new page creation
         // may trigger NOTIFY signals that set needsSave before we return.
         const bool wasDirty = m_needsSave;
         m_loading = true;
-        m_activePage = page;
+        m_activePage = resolved;
         Q_EMIT activePageChanged();
         m_loading = false;
         // Restore the dirty state that existed before page navigation.
