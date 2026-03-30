@@ -201,9 +201,11 @@ inline void applyLayerShellScreenPosition(QWindow* window, QScreen* physScreen, 
         layerWindow->setAnchors(
             LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft));
         const QRect physGeom = physScreen->geometry();
-        layerWindow->setMargins(QMargins(screenGeom.x() - physGeom.x(), screenGeom.y() - physGeom.y(), 0, 0));
-        // Explicit resize required — with only two anchors, LayerShellQt won't auto-size
-        window->resize(screenGeom.size());
+        // Clamp virtual screen geometry to physical screen bounds to prevent overlay escape
+        const QRect clampedGeom = screenGeom.intersected(physGeom);
+        layerSurface->setMargins(QMargins(clampedGeom.x() - physGeom.x(), clampedGeom.y() - physGeom.y(), 0, 0));
+        // Explicit resize required — with only two anchors, LayerSurface won't auto-size
+        window->resize(clampedGeom.size());
     } else {
         layerWindow->setAnchors(
             LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorBottom

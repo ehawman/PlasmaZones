@@ -546,11 +546,10 @@ void OverlayService::hideNavigationOsd()
             }
         }
     }
-    // Fallback: no sender (direct call) — destroy all
-    const QList<QScreen*> screens = m_navigationOsdWindows.keys();
-    for (auto* screen : screens) {
-        destroyNavigationOsdWindow(screen);
-    }
+    // Clear dedup state so the next show isn't spuriously suppressed within 200ms
+    m_lastNavigationAction.clear();
+    m_lastNavigationReason.clear();
+    m_lastNavigationScreenId.clear();
 }
 
 void OverlayService::createNavigationOsdWindow(const QString& screenId, QScreen* physScreen)
