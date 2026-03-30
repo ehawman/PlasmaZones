@@ -309,7 +309,7 @@ void OverlayService::showShaderPreview(int x, int y, int width, int height, cons
 
     if (!m_shaderPreviewWindow || m_shaderPreviewScreen != screen) {
         destroyShaderPreviewWindow();
-        createShaderPreviewWindow(screen);
+        createShaderPreviewWindow(screen, screenId);
     }
 
     if (!m_shaderPreviewWindow) {
@@ -326,13 +326,21 @@ void OverlayService::showShaderPreview(int x, int y, int width, int height, cons
     QRect vsGeom = mgr ? mgr->screenGeometry(screenId) : QRect();
     const QRect previewScreenGeom = vsGeom.isValid() ? vsGeom : screen->geometry();
 
-    // Only use setGeometry for physical screens; virtual screens are positioned
-    // by LayerShellQt margins and setGeometry would cause double-offset rendering.
-    if (previewScreenGeom == screen->geometry()) {
-        m_shaderPreviewWindow->setGeometry(x, y, width, height);
-    } else {
-        m_shaderPreviewWindow->setWidth(width);
-        m_shaderPreviewWindow->setHeight(height);
+    auto* layerSurface = LayerSurface::find(m_shaderPreviewWindow);
+    if (!layerSurface) {
+        qCWarning(lcOverlay) << "showShaderPreview: no LayerSurface for preview window"
+                             << "— layer-shell may have been lost (compositor restart?)."
+                             << "Destroying and recreating the window.";
+        destroyShaderPreviewWindow();
+        createShaderPreviewWindow(screen, screenId);
+        if (!m_shaderPreviewWindow) {
+            return;
+        }
+        layerSurface = LayerSurface::find(m_shaderPreviewWindow);
+        if (!layerSurface) {
+            qCWarning(lcOverlay) << "showShaderPreview: recreated window still has no LayerSurface — aborting";
+            return;
+        }
     }
 
     if (auto* layerWindow = LayerShellQt::Window::get(m_shaderPreviewWindow)) {
@@ -433,7 +441,7 @@ void OverlayService::hideShaderPreview()
     destroyShaderPreviewWindow();
 }
 
-void OverlayService::createShaderPreviewWindow(QScreen* screen)
+void OverlayService::createShaderPreviewWindow(QScreen* screen, const QString& screenId)
 {
     if (m_shaderPreviewWindow) {
         return;
@@ -455,11 +463,10 @@ void OverlayService::createShaderPreviewWindow(QScreen* screen)
 
     window->setProperty("isShaderOverlay", true);
 
+    const QString scopeId = screenId.isEmpty() ? Utils::screenIdentifier(screen) : screenId;
     if (!configureLayerSurface(window, screen, LayerSurface::LayerOverlay, LayerSurface::KeyboardInteractivityNone,
-                               QStringLiteral("plasmazones-shader-preview-%1-%2")
-                                   .arg(Utils::screenIdentifier(screen))
-                                   .arg(++m_scopeGeneration))) {
-        qCWarning(lcOverlay) << "Failed to configure layer surface for shader preview on" << screen->name();
+                               QStringLiteral("plasmazones-shader-preview-%1").arg(scopeId))) {
+        qCWarning(lcOverlay) << "Failed to configure layer surface for shader preview on" << scopeId;
         delete window;
         return;
     }
