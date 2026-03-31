@@ -364,15 +364,14 @@ void OverlayService::createLayoutOsdWindow(const QString& screenId, QScreen* phy
         return;
     }
 
-    // Configure LayerShellQt for Wayland overlay (prevents window from appearing in taskbar)
-    if (auto* layerWindow = LayerShellQt::Window::get(window)) {
-        layerWindow->setScreen(physScreen);
-        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
-        // Anchors will be set dynamically in showLayoutOsd() based on window size
-        // Use screenId in scope to make it unique per virtual screen
-        layerWindow->setScope(QStringLiteral("plasmazones-layout-osd-%1").arg(screenId));
-        layerWindow->setExclusiveZone(-1);
+    // Configure layer surface for Wayland overlay (prevents window from appearing in taskbar)
+    // Anchors will be set dynamically in showLayoutOsd() based on window size
+    // Use screenId in scope to make it unique per virtual screen
+    if (!configureLayerSurface(window, physScreen, LayerSurface::LayerOverlay, LayerSurface::KeyboardInteractivityNone,
+                               QStringLiteral("plasmazones-layout-osd-%1").arg(screenId))) {
+        qCWarning(lcOverlay) << "Failed to configure layer surface for layout OSD on" << screenId;
+        window->deleteLater();
+        return;
     }
 
     auto layoutOsdConn = connect(window, SIGNAL(dismissed()), this, SLOT(hideLayoutOsd()));
@@ -561,13 +560,13 @@ void OverlayService::createNavigationOsdWindow(const QString& screenId, QScreen*
         return;
     }
 
-    // Configure LayerShellQt for Wayland overlay
-    if (auto* layerWindow = LayerShellQt::Window::get(window)) {
-        layerWindow->setScreen(physScreen);
-        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
-        layerWindow->setScope(QStringLiteral("plasmazones-navigation-osd-%1").arg(screenId));
-        layerWindow->setExclusiveZone(-1);
+    // Configure layer surface for Wayland overlay
+    if (!configureLayerSurface(window, physScreen, LayerSurface::LayerOverlay, LayerSurface::KeyboardInteractivityNone,
+                               QStringLiteral("plasmazones-navigation-osd-%1").arg(screenId))) {
+        qCWarning(lcOverlay) << "Failed to configure layer surface for navigation OSD on" << screenId;
+        m_navigationOsdCreationFailed.insert(screenId, true);
+        window->deleteLater();
+        return;
     }
 
     auto navOsdConn = connect(window, SIGNAL(dismissed()), this, SLOT(hideNavigationOsd()));

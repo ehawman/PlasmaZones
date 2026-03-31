@@ -48,7 +48,7 @@ void OverlayService::showSnapAssist(const QString& screenId, const QString& empt
 
     // Always destroy and recreate to avoid stale QML state (zone sizes wrong after continuation)
     destroySnapAssistWindow();
-    createSnapAssistWindow(screenId, screen, screenGeom);
+    createSnapAssistWindow(screen);
     if (!m_snapAssistWindow) {
         Q_EMIT snapAssistDismissed();
         return;
@@ -222,7 +222,7 @@ bool OverlayService::isSnapAssistVisible() const
     return m_snapAssistWindow && m_snapAssistWindow->isVisible();
 }
 
-void OverlayService::createSnapAssistWindow(const QString& /* screenId */, QScreen* physScreen, const QRect& /* geom */)
+void OverlayService::createSnapAssistWindow(QScreen* physScreen)
 {
     if (m_snapAssistWindow) {
         return;
@@ -336,7 +336,7 @@ void OverlayService::showLayoutPicker(const QString& screenId)
 
     // Always destroy and recreate for fresh state
     destroyLayoutPickerWindow();
-    createLayoutPickerWindow(resolvedId, screen, screenGeom);
+    createLayoutPickerWindow(screen);
     if (!m_layoutPickerWindow) {
         return;
     }
@@ -425,8 +425,7 @@ bool OverlayService::isLayoutPickerVisible() const
     return m_layoutPickerWindow && m_layoutPickerWindow->isVisible();
 }
 
-void OverlayService::createLayoutPickerWindow(const QString& /* screenId */, QScreen* physScreen,
-                                              const QRect& /* geom */)
+void OverlayService::createLayoutPickerWindow(QScreen* physScreen)
 {
     if (m_layoutPickerWindow) {
         return;

@@ -298,11 +298,13 @@ void OverlayService::createZoneSelectorWindow(const QString& screenId, QScreen* 
         m_settings ? m_settings->resolvedZoneSelectorConfig(screenId) : defaultZoneSelectorConfig();
     const auto pos = static_cast<ZoneSelectorPosition>(config.position);
 
-    // Configure LayerShellQt for zone selector (LayerTop for pointer input)
-    if (auto* layerWindow = LayerShellQt::Window::get(window)) {
-        layerWindow->setScreen(physScreen);
-        layerWindow->setLayer(LayerShellQt::Window::LayerTop);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    // Configure layer surface for zone selector (LayerTop for pointer input)
+    if (!configureLayerSurface(window, physScreen, LayerSurface::LayerTop, LayerSurface::KeyboardInteractivityNone,
+                               QStringLiteral("plasmazones-selector-%1").arg(screenId), getAnchorsForPosition(pos))) {
+        qCWarning(lcOverlay) << "Failed to configure layer surface for zone selector on" << screenId;
+        window->deleteLater();
+        return;
+    }
 
         layerWindow->setAnchors(getAnchorsForPosition(pos));
 
@@ -384,7 +386,8 @@ QRect OverlayService::getSelectedZoneGeometry(QScreen* screen) const
         return QRect();
     }
     // Delegate to screenId overload for virtual-screen-aware geometry.
-    // Use cursor position to disambiguate when multiple virtual screens share one QScreen*.
+    // WARNING: QCursor::pos() may be stale on Wayland. Callers should prefer
+    // the getSelectedZoneGeometry(const QString& screenId) overload when possible.
     QString screenId = Utils::effectiveScreenIdAt(QCursor::pos(), screen);
     return getSelectedZoneGeometry(screenId);
 }
