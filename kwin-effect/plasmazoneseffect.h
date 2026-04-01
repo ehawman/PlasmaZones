@@ -567,6 +567,7 @@ private:
     bool m_dragStartedSent = false;
     QString m_pendingDragWindowId;
     QRectF m_pendingDragGeometry;
+    QString m_snapDragStartScreenId; // Virtual screen at snap-mode drag start (for VS crossing on drop)
 
     // Windows floated by drag on autotile screens. The daemon emits
     // applyGeometryRequested to restore pre-autotile geometry on float,
