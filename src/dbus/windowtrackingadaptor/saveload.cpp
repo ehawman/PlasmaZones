@@ -12,7 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
-#include "../../config/iconfigbackend.h"
+#include "../../config/configbackend_qsettings.h"
 #include "../../config/configkeys.h"
 #include <QTimer>
 
@@ -48,7 +48,8 @@ static QHash<QString, QStringList> parseZoneListMap(const QString& json)
 
 void WindowTrackingAdaptor::saveState()
 {
-    auto tracking = m_sessionBackend->group(ConfigKeys::windowTrackingGroup());
+    auto backend = PlasmaZones::QSettingsConfigBackend::createDefault();
+    auto tracking = backend->group(ConfigKeys::windowTrackingGroup());
 
     // Save active layout ID so we can restore it after daemon restart.
     if (m_layoutManager && m_layoutManager->activeLayout()) {
@@ -110,8 +111,7 @@ void WindowTrackingAdaptor::saveState()
     // Save appId format as fallback for KWin restarts (UUIDs change).
     tracking->writeString(ConfigKeys::preTileGeometriesFullKey(),
                           serializeGeometryMapFull(m_service->preTileGeometries()));
-    tracking->writeString(ConfigKeys::preTileGeometriesKey(),
-                          serializeGeometryMap(m_service->preTileGeometries(), m_service));
+    tracking->writeString(ConfigKeys::preTileGeometriesKey(), serializeGeometryMap(m_service->preTileGeometries()));
 
     // Save last used zone info (from service)
     tracking->writeString(ConfigKeys::lastUsedZoneIdKey(), m_service->lastUsedZoneId());
@@ -119,7 +119,7 @@ void WindowTrackingAdaptor::saveState()
 
     // Float state is ephemeral (session-only) — do NOT persist across restarts.
     // Clear any stale entry from older versions so restored sessions start clean.
-    tracking->deleteKey(ConfigKeys::obsoleteFloatingWindowsKey());
+    tracking->deleteKey(ConfigKeys::floatingWindowsKey());
 
     // Save pre-float zone assignments (for unfloating after session restore).
     // Runtime keys are full window IDs; convert to the CURRENT app class so
@@ -219,21 +219,14 @@ void WindowTrackingAdaptor::saveStateOnShutdown()
 
 void WindowTrackingAdaptor::loadState()
 {
-    // Read config via the IConfigBackend group API (readString/readInt).
-    // This correctly handles values stored as native JSON objects/arrays
-    // (e.g. PendingRestoreQueues, PreTileGeometries) — the group's readString()
-    // serializes them back to compact JSON strings.
-    //
-    // The previous approach used readJsonConfigFromDisk() which flattened the
-    // entire config into a QMap. Its flattener recursed into native JSON objects
-    // as if they were config groups, making object-type values like
-    // PendingRestoreQueues invisible to key lookups — the root cause of the
-    // window restore bug after v2 config migration.
-    //
-    // Sync the shared backend first so any in-memory writes (e.g., from a
-    // concurrent saveState()) are flushed to disk before we read.
-    m_sessionBackend->sync();
-    auto tracking = m_sessionBackend->group(ConfigKeys::windowTrackingGroup());
+    // Read config directly from disk, bypassing Qt's QConfFile cache entirely.
+    // On daemon restart, Settings and LayoutManager create QSettings to the same
+    // config file during construction — before the old daemon finishes writing.
+    // Qt caches this stale read process-wide; ALL subsequent QSettings to the same
+    // path return cached (stale) data even though the file on disk is now correct.
+    // Bypassing QSettings for the read avoids this entirely.
+    const auto configMap = PlasmaZones::QSettingsConfigBackend::readConfigFromDisk();
+    const QString wt = ConfigKeys::windowTrackingGroup();
     auto readVal = [&](const QString& key, const QString& def = QString()) -> QString {
         return tracking->readString(key, def);
     };
