@@ -11,6 +11,7 @@
 #include "../../core/geometryutils.h"
 #include "../../core/screenmanager.h"
 #include "../../core/utils.h"
+#include "../../core/virtualscreen.h"
 #include "../../core/zoneselectorlayout.h"
 #include "../config/configdefaults.h"
 #include <QCursor>
@@ -306,12 +307,12 @@ void OverlayService::createZoneSelectorWindow(const QString& screenId, QScreen* 
         return;
     }
 
-        layerWindow->setAnchors(getAnchorsForPosition(pos));
-
-        // For virtual screens, add margins to confine the zone selector within
-        // the virtual screen region of the physical monitor
-        const bool isVirtualScreen = (screenGeom != physScreen->geometry());
-        if (isVirtualScreen) {
+    // For virtual screens, add margins to confine the zone selector within
+    // the virtual screen region of the physical monitor
+    const bool isVirtualScreen = VirtualScreenId::isVirtual(screenId);
+    if (isVirtualScreen) {
+        auto* layerSurface = LayerSurface::find(window);
+        if (layerSurface) {
             const QRect physGeom = physScreen->geometry();
             const int leftOff = screenGeom.x() - physGeom.x();
             const int topOff = screenGeom.y() - physGeom.y();
