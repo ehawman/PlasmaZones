@@ -360,12 +360,7 @@ void OverlayService::createZoneSelectorWindow(const QString& screenId, QScreen* 
 
 void OverlayService::destroyZoneSelectorWindow(const QString& screenId)
 {
-    if (auto* window = m_zoneSelectorWindows.take(screenId)) {
-        window->close();
-        window->destroy();
-        window->deleteLater();
-    }
-    m_zoneSelectorPhysScreens.remove(screenId);
+    destroyManagedWindow(m_zoneSelectorWindows, m_zoneSelectorPhysScreens, screenId);
 }
 
 bool OverlayService::hasSelectedZone() const

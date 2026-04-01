@@ -836,6 +836,10 @@ private:
     Zone* findZoneById(const QString& zoneId) const;
     QString findEmptyZoneInLayout(Layout* layout, const QString& screenId, int desktopFilter = 0) const;
 
+    /// Resolve a screen ID to an effective screen ID, falling back to the physical
+    /// screen ID if a virtual screen no longer exists in the current configuration.
+    QString resolveEffectiveScreenId(const QString& screenId) const;
+
     /// Sort zones by zone number ascending, with UUID tie-breaker for determinism
     /// when multiple zones share the same number.
     static void sortZonesByNumber(QVector<Zone*>& zones);
@@ -846,35 +850,10 @@ private:
 
 public:
     /// Build set of occupied zone UUIDs, optionally filtered by screen and virtual desktop.
-    ///
     /// Uses Utils::screensMatch() for format-agnostic screen comparison.
-    ///
-    /// @param desktopFilter When > 0, only counts assignments whose window desktop
-    ///   matches (or is 0 = pinned/all-desktops). Pass the current virtual desktop
-    ///   for snap-assist / empty-zone queries so windows parked on other desktops
-    ///   do not make zones appear occupied — this mirrors the filtering done by
-    ///   SnapAssistHandler::buildCandidates() in the KWin effect, keeping the
-    ///   "occupied" and "candidate" definitions symmetric.
+    /// When @p desktopFilter is positive, only windows on that desktop (or desktop 0 = all)
+    /// are included. Pass 0 or omit to disable desktop filtering.
     QSet<QUuid> buildOccupiedZoneSet(const QString& screenFilter = QString(), int desktopFilter = 0) const;
-
-public:
-    /**
-     * @brief Current app class for a windowId, preferring the live registry.
-     *
-     * Equivalent to Utils::extractAppId() when no registry is attached. With
-     * a registry, returns the latest appId for the instance id — so snap rule
-     * matching against a freshly-renamed window (Electron/CEF) sees the
-     * current class.
-     */
-    QString currentAppIdFor(const QString& anyWindowId) const;
-
-    /**
-     * @brief Canonicalize for read-only callers (no map mutation).
-     *
-     * Delegates to the registry's canonicalizeForLookup when available.
-     * Unit tests that don't attach a registry get a passthrough.
-     */
-    QString canonicalizeForLookup(const QString& rawWindowId) const;
 
 private:
     // Dependencies

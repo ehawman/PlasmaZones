@@ -44,12 +44,8 @@ QSet<QUuid> WindowTrackingService::buildOccupiedZoneSet(const QString& screenFil
         }
         // When desktop filter is set, only count zones from windows on that desktop.
         // Desktop 0 means "all desktops" (pinned window) — always include those.
-        // Without this, a window parked on another virtual desktop keeps its zone
-        // "occupied" on the current desktop, blocking snap assist from offering the
-        // zone to fill — even though the KWin effect's candidate list excludes
-        // other-desktop windows (snapassisthandler.cpp:98). This asymmetry produces
-        // discussion #323: snap-to-top never shows snap assist for the bottom zone
-        // when other-desktop windows are parked there.
+        // With virtual screens, windows on different virtual desktops sharing the same
+        // layout should not mark zones as occupied on the target desktop.
         if (desktopFilter > 0) {
             int windowDesktop = m_windowDesktopAssignments.value(it.key(), 0);
             if (windowDesktop != 0 && windowDesktop != desktopFilter) {

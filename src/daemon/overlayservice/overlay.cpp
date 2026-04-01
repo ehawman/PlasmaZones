@@ -472,22 +472,7 @@ void OverlayService::destroyOverlayWindow(QScreen* screen)
 
 void OverlayService::destroyOverlayWindow(const QString& screenId)
 {
-    if (auto* window = m_overlayWindows.take(screenId)) {
-        // Disconnect so no signals (e.g. geometryChanged) are delivered to a window we're destroying
-        if (auto* physScreen = m_overlayPhysScreens.value(screenId)) {
-            disconnect(physScreen, nullptr, window, nullptr);
-        }
-        window->close();
-        // destroy() synchronously tears down the platform window (wl_surface) and
-        // its Vulkan resources (VkSurfaceKHR, VkSwapchainKHR, scene graph render loop).
-        // Without this, deleteLater() defers cleanup to the next event loop iteration,
-        // leaving stale Vulkan resources alive when createOverlayWindow() creates a new
-        // surface on the same screen — causing swapchain/render loop corruption after
-        // 2-3 show/hide cycles.
-        window->destroy();
-        window->deleteLater();
-    }
-    m_overlayPhysScreens.remove(screenId);
+    destroyManagedWindow(m_overlayWindows, m_overlayPhysScreens, screenId);
     m_overlayGeometries.remove(screenId);
 }
 

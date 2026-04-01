@@ -385,12 +385,7 @@ void OverlayService::createLayoutOsdWindow(const QString& screenId, QScreen* phy
 
 void OverlayService::destroyLayoutOsdWindow(const QString& screenId)
 {
-    if (auto* window = m_layoutOsdWindows.take(screenId)) {
-        window->close();
-        window->destroy();
-        window->deleteLater();
-    }
-    m_layoutOsdPhysScreens.remove(screenId);
+    destroyManagedWindow(m_layoutOsdWindows, m_layoutOsdPhysScreens, screenId);
 }
 
 void OverlayService::showNavigationOsd(bool success, const QString& action, const QString& reason,
@@ -581,13 +576,7 @@ void OverlayService::createNavigationOsdWindow(const QString& screenId, QScreen*
 
 void OverlayService::destroyNavigationOsdWindow(const QString& screenId)
 {
-    if (auto* window = m_navigationOsdWindows.take(screenId)) {
-        window->close();
-        window->destroy();
-        window->deleteLater();
-    }
-    m_navigationOsdPhysScreens.remove(screenId);
-    // Clear failed flag when destroying window
+    destroyManagedWindow(m_navigationOsdWindows, m_navigationOsdPhysScreens, screenId);
     m_navigationOsdCreationFailed.remove(screenId);
 }
 
