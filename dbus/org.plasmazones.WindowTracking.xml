@@ -88,7 +88,7 @@
         <method name="getEmptyZonesJson">
             <annotation name="org.gtk.GDBus.DocString" value="Return JSON array of empty zones for Snap Assist continuation. Same format as emptyZonesJson from dragStopped."/>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Screen name (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier (e.g. Dell:U2722D:115107 or Dell:U2722D:115107/vs:0)."/>
             </arg>
             <arg name="emptyZonesJson" type="s" direction="out">
                 <annotation name="org.gtk.GDBus.DocString" value="JSON array of {zoneId, x, y, width, height, borderWidth, borderRadius}."/>
@@ -220,7 +220,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window identifier."/>
             </arg>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Screen name for geometry calculation."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier for geometry calculation (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="restoreJson" type="s" direction="out">
                 <annotation name="org.gtk.GDBus.DocString" value="JSON: {found, zoneIds, x, y, width, height}."/>
@@ -241,7 +241,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Zone UUID."/>
             </arg>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Screen name (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier (e.g. Dell:U2722D:115107 or Dell:U2722D:115107/vs:0)."/>
             </arg>
             <arg name="geometryJson" type="s" direction="out">
                 <annotation name="org.gtk.GDBus.DocString" value="JSON e.g. {x, y, width, height}."/>
@@ -253,7 +253,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window to snap."/>
             </arg>
             <arg name="windowScreenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen identifier (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="sticky" type="b" direction="in">
                 <annotation name="org.gtk.GDBus.DocString" value="True if window is on all desktops."/>
@@ -280,7 +280,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window to snap."/>
             </arg>
             <arg name="windowScreenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen identifier (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="sticky" type="b" direction="in">
                 <annotation name="org.gtk.GDBus.DocString" value="True if window is on all desktops."/>
@@ -307,7 +307,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window to snap."/>
             </arg>
             <arg name="windowScreenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen identifier (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="sticky" type="b" direction="in">
                 <annotation name="org.gtk.GDBus.DocString" value="True if window is on all desktops."/>
@@ -334,7 +334,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window to restore."/>
             </arg>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Window's screen (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Window's screen identifier (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="sticky" type="b" direction="in">
                 <annotation name="org.gtk.GDBus.DocString" value="True if window is on all desktops."/>
@@ -361,7 +361,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Window to restore."/>
             </arg>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Window's current screen identifier (e.g. Dell:U2722D:115107)."/>
             </arg>
             <arg name="sticky" type="b" direction="in">
                 <annotation name="org.gtk.GDBus.DocString" value="True if window is on all desktops."/>
@@ -406,7 +406,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Target zone ID for OSD highlighting (optional)."/>
             </arg>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Screen name where navigation occurred (for OSD placement)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier where navigation occurred (for OSD placement)."/>
             </arg>
         </method>
         <signal name="windowZoneChanged">
@@ -442,7 +442,7 @@
                 <annotation name="org.gtk.GDBus.DocString" value="Target zone ID for OSD highlighting."/>
             </arg>
             <arg name="screenName" type="s">
-                <annotation name="org.gtk.GDBus.DocString" value="Screen name where navigation occurred (for OSD placement)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier where navigation occurred (for OSD placement)."/>
             </arg>
         </signal>
         <signal name="resnapToNewLayoutRequested">
@@ -539,7 +539,7 @@
         <method name="cursorScreenChanged">
             <annotation name="org.gtk.GDBus.DocString" value="Report that the cursor has moved to a different screen. Called by KWin effect when cursor crosses monitor boundaries."/>
             <arg name="screenName" type="s" direction="in">
-                <annotation name="org.gtk.GDBus.DocString" value="Name of the screen the cursor is now on (e.g. DP-1)."/>
+                <annotation name="org.gtk.GDBus.DocString" value="Screen identifier the cursor is now on (e.g. Dell:U2722D:115107 or Dell:U2722D:115107/vs:0)."/>
             </arg>
         </method>
         <method name="windowClosed">

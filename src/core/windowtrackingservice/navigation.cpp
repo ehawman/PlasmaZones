@@ -11,6 +11,7 @@
 #include "../screenmanager.h"
 #include "../zone.h"
 #include "../layoutmanager.h"
+#include "../virtualdesktopmanager.h"
 #include "../utils.h"
 #include "../logging.h"
 #include <QScreen>
@@ -88,7 +89,7 @@ QString WindowTrackingService::findEmptyZoneInLayout(Layout* layout, const QStri
 QString WindowTrackingService::findEmptyZone(const QString& screenId) const
 {
     Layout* layout = m_layoutManager->resolveLayoutForScreen(screenId);
-    const int desktopFilter = m_layoutManager ? m_layoutManager->currentVirtualDesktop() : 0;
+    int desktopFilter = m_virtualDesktopManager ? m_virtualDesktopManager->currentDesktop() : 0;
     return findEmptyZoneInLayout(layout, screenId, desktopFilter);
 }
 
@@ -105,9 +106,10 @@ QString WindowTrackingService::getEmptyZonesJson(const QString& screenId) const
         return QStringLiteral("[]");
     }
 
-    // Use screen-filtered occupancy check — without this, zones occupied on
-    // screen A appear occupied on screen B when both use the same layout (same zone IDs).
-    QSet<QUuid> occupied = buildOccupiedZoneSet(screenId);
+    // Use screen-filtered and desktop-filtered occupancy check — without this, zones
+    // occupied on screen A (or other desktops) appear occupied on screen B / current desktop.
+    int desktopFilter = m_virtualDesktopManager ? m_virtualDesktopManager->currentDesktop() : 0;
+    QSet<QUuid> occupied = buildOccupiedZoneSet(screenId, desktopFilter);
     return GeometryUtils::buildEmptyZonesJson(layout, screenId, screen, m_settings, [&occupied](const Zone* z) {
         return !occupied.contains(z->id());
     });

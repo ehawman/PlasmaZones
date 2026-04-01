@@ -204,9 +204,7 @@ void OverlayService::showLayoutOsd(const QString& id, const QString& name, const
         return;
     }
 
-    // Reset locked/disabled state — window is reused across show calls, so a prior
-    // showLockedLayoutOsd() or showDisabledOsd() would leave the overlay stuck on.
-    resetOsdOverlayState(window);
+    writeQmlProperty(window, QStringLiteral("locked"), false);
     writeQmlProperty(window, QStringLiteral("layoutId"), id);
     writeQmlProperty(window, QStringLiteral("layoutName"), name);
     writeQmlProperty(window, QStringLiteral("screenAspectRatio"), aspectRatio);
