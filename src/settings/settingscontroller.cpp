@@ -307,7 +307,7 @@ void SettingsController::markWhatsNewSeen()
 {
     if (m_lastSeenWhatsNewVersion != PlasmaZones::VERSION_STRING) {
         m_lastSeenWhatsNewVersion = PlasmaZones::VERSION_STRING;
-        QSettings appSettings;
+        QSettings appSettings(QStringLiteral("plasmazones"), QStringLiteral("settings-window"));
         appSettings.setValue(QStringLiteral("lastSeenWhatsNewVersion"), PlasmaZones::VERSION_STRING);
         Q_EMIT lastSeenWhatsNewVersionChanged();
     }

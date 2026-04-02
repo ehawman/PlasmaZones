@@ -354,6 +354,10 @@ ApplicationWindow {
     }
 
     // Show a toast notification from any child page
+    function showWhatsNew() {
+        whatsNewDialog.open();
+    }
+
     function showToast(msg) {
         toast.show(msg);
     }
@@ -1849,6 +1853,8 @@ ApplicationWindow {
     // ── What's New dialog ──────────────────────────────────────────
     WhatsNewPage {
         id: whatsNewDialog
+
+        parent: window.Overlay.overlay
     }
 
     // Auto-show What's New dialog on first launch after update
