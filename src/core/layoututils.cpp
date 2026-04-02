@@ -236,17 +236,6 @@ static void appendAutotileEntries(QVector<UnifiedLayoutEntry>& list)
     }
 }
 
-static bool defaultEntryLessThan(const UnifiedLayoutEntry& a, const UnifiedLayoutEntry& b)
-{
-    if (a.recommended != b.recommended) {
-        return a.recommended;
-    }
-    if (a.isAutotile != b.isAutotile) {
-        return !a.isAutotile;
-    }
-    return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-}
-
 static void sortUnifiedEntries(QVector<UnifiedLayoutEntry>& list, const QStringList& customOrder = {})
 {
     if (!customOrder.isEmpty()) {
@@ -264,26 +253,27 @@ static void sortUnifiedEntries(QVector<UnifiedLayoutEntry>& list, const QStringL
                              if (aIdx != bIdx) {
                                  return aIdx < bIdx;
                              }
-                             return defaultEntryLessThan(a, b);
+                             // Both unlisted — fall back to default sort
+                             if (a.recommended != b.recommended) {
+                                 return a.recommended;
+                             }
+                             if (a.isAutotile != b.isAutotile) {
+                                 return !a.isAutotile;
+                             }
+                             return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
                          });
     } else {
-        std::sort(list.begin(), list.end(), defaultEntryLessThan);
+        // Default sort: recommended before non-recommended, manual before autotile, then alphabetical
+        std::sort(list.begin(), list.end(), [](const UnifiedLayoutEntry& a, const UnifiedLayoutEntry& b) {
+            if (a.recommended != b.recommended) {
+                return a.recommended;
+            }
+            if (a.isAutotile != b.isAutotile) {
+                return !a.isAutotile;
+            }
+            return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
+        });
     }
-}
-
-QStringList buildCustomOrder(const IOrderingSettings* settings, bool includeManual, bool includeAutotile)
-{
-    QStringList order;
-    if (!settings) {
-        return order;
-    }
-    if (includeManual) {
-        order.append(settings->snappingLayoutOrder());
-    }
-    if (includeAutotile) {
-        order.append(settings->tilingAlgorithmOrder());
-    }
-    return order;
 }
 
 QVector<UnifiedLayoutEntry> buildUnifiedLayoutList(ILayoutManager* layoutManager, bool includeAutotile,

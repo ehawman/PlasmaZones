@@ -153,20 +153,6 @@ buildUnifiedLayoutList(ILayoutManager* layoutManager, const QString& screenId, i
                        const QStringList& customOrder = {});
 
 /**
- * @brief Build a combined custom order list from settings
- *
- * Merges snapping layout order and tiling algorithm order based on which
- * layout types are included. Used by daemon, overlay, zone selector, and D-Bus.
- *
- * @param settings Ordering settings interface (can be nullptr)
- * @param includeManual Include snapping layout order
- * @param includeAutotile Include tiling algorithm order
- * @return Combined custom order list (empty if no custom order set)
- */
-PLASMAZONES_EXPORT QStringList buildCustomOrder(const IOrderingSettings* settings, bool includeManual,
-                                                bool includeAutotile);
-
-/**
  * @brief Convert a unified layout entry to QVariantMap for QML
  *
  * Creates a map with keys matching the zone selector's expectations:

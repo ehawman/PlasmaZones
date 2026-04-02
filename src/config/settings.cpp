@@ -231,6 +231,30 @@ void Settings::load()
         }
     }
 
+    // Ordering (small enough to stay inline)
+    {
+        auto ordering = m_configBackend->group(ConfigDefaults::orderingGroup());
+        auto parseOrderList = [](const QString& raw) -> QStringList {
+            if (raw.isEmpty())
+                return {};
+            QStringList result = raw.split(QLatin1Char(','));
+            for (auto& s : result)
+                s = s.trimmed();
+            result.removeAll(QString());
+            return result;
+        };
+        QStringList newSnappingOrder = parseOrderList(ordering->readString(ConfigDefaults::snappingLayoutOrderKey()));
+        if (m_snappingLayoutOrder != newSnappingOrder) {
+            m_snappingLayoutOrder = newSnappingOrder;
+            Q_EMIT snappingLayoutOrderChanged();
+        }
+        QStringList newTilingOrder = parseOrderList(ordering->readString(ConfigDefaults::tilingAlgorithmOrderKey()));
+        if (m_tilingAlgorithmOrder != newTilingOrder) {
+            m_tilingAlgorithmOrder = newTilingOrder;
+            Q_EMIT tilingAlgorithmOrderChanged();
+        }
+    }
+
     if (m_useSystemColors) {
         applySystemColorScheme();
     }
@@ -281,17 +305,14 @@ void Settings::load()
 QStringList Settings::managedGroupNames()
 {
     return {
-        ConfigDefaults::generalGroup(), // "General"
-        ConfigDefaults::snappingGroup(), // "Snapping"
-        ConfigDefaults::tilingGroup(), // "Tiling"
-        ConfigDefaults::exclusionsGroup(), // "Exclusions"
-        ConfigDefaults::performanceGroup(), // "Performance"
-        ConfigDefaults::renderingGroup(), // "Rendering"
-        ConfigDefaults::shadersGroup(), // "Shaders"
-        ConfigDefaults::shortcutsGroup(), // "Shortcuts" — covers Shortcuts.Global + Shortcuts.Tiling
-        ConfigDefaults::animationsGroup(), // "Animations"
-        ConfigDefaults::editorGroup(), // "Editor" — covers Editor.Shortcuts + Editor.Snapping + Editor.FillOnDrop
-        ConfigDefaults::orderingGroup(), // "Ordering"
+        ConfigDefaults::generalGroup(),    ConfigDefaults::activationGroup(),
+        ConfigDefaults::displayGroup(),    ConfigDefaults::appearanceGroup(),
+        ConfigDefaults::zonesGroup(),      ConfigDefaults::behaviorGroup(),
+        ConfigDefaults::exclusionsGroup(), ConfigDefaults::zoneSelectorGroup(),
+        ConfigDefaults::shadersGroup(),    ConfigDefaults::globalShortcutsGroup(),
+        ConfigDefaults::autotilingGroup(), ConfigDefaults::autotileShortcutsGroup(),
+        ConfigDefaults::animationsGroup(), ConfigDefaults::editorGroup(),
+        ConfigDefaults::orderingGroup(),
     };
 }
 

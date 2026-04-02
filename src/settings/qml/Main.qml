@@ -108,10 +108,6 @@ ApplicationWindow {
             "label": i18n("Assignments"),
             "iconName": "view-list-details"
         }, {
-            "name": "snapping-apprules",
-            "label": i18n("App Rules"),
-            "iconName": "application-x-executable"
-        }, {
             "name": "snapping-ordering",
             "label": i18n("Priority"),
             "iconName": "view-sort"
@@ -167,6 +163,7 @@ ApplicationWindow {
         "tiling-assignments": "TilingAssignmentsPage.qml",
         "tiling-shortcuts": "TilingQuickShortcutsPage.qml",
         "tiling-ordering": "TilingOrderingPage.qml",
+        "apprules": "AssignmentsAppRulesPage.qml",
         "exclusions": "ExclusionsPage.qml",
         "editor": "EditorPage.qml",
         "general": "GeneralPage.qml",

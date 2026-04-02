@@ -280,6 +280,9 @@ Q_SIGNALS:
     void autotileStickyWindowHandlingChanged();
     void lockedScreensChanged();
     void virtualScreenConfigsChanged();
+    // Ordering
+    void snappingLayoutOrderChanged();
+    void tilingAlgorithmOrderChanged();
     // Animation settings (general)
     void animationsEnabledChanged();
     void animationDurationChanged();

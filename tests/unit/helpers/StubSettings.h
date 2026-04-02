@@ -740,6 +740,8 @@ private:
     QString m_renderingBackend = ConfigDefaults::renderingBackend();
     bool m_snapAssistFeatureEnabled = false;
     bool m_snapAssistEnabled = false;
+    QStringList m_snappingLayoutOrder;
+    QStringList m_tilingAlgorithmOrder;
 };
 
 } // namespace PlasmaZones
