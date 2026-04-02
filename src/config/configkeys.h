@@ -55,7 +55,6 @@ public:
     PZ_CONFIG_GROUP(shortcutsTilingGroup, "Shortcuts.Tiling")
     PZ_CONFIG_GROUP(orderingGroup, "Ordering")
     PZ_CONFIG_GROUP(updatesGroup, "Updates")
-    PZ_CONFIG_GROUP(whatsNewGroup, "WhatsNew")
     PZ_CONFIG_GROUP(editorGroup, "Editor")
 
     // Editor sub-groups
@@ -440,16 +439,6 @@ public:
     PZ_CONFIG_KEY(virtualScreenWidthKey, "width")
     PZ_CONFIG_KEY(virtualScreenHeightKey, "height")
     PZ_CONFIG_KEY(virtualScreenNameKey, "name")
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Config Keys — Ordering
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Config Keys — WhatsNew
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    PZ_CONFIG_KEY(lastSeenWhatsNewVersionKey, "LastSeenVersion")
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Config Keys — Ordering

@@ -354,10 +354,6 @@ ApplicationWindow {
     }
 
     // Show a toast notification from any child page
-    function showWhatsNew() {
-        whatsNewDialog.open();
-    }
-
     function showToast(msg) {
         toast.show(msg);
     }
