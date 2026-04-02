@@ -1010,54 +1010,6 @@ private:
     bool warnIfEmptyWindowId(const QString& windowId, const char* operation) const;
 
     /**
-     * @brief Normalize a window id received from D-Bus to the canonical key
-     *        used by internal storage (m_windowToStateKey, TilingState::m_windowOrder, …).
-     *
-     * Why this exists: KWin apps like Emby (CEF/Electron) mutate their
-     * resourceClass / desktopFileName after the surface is already mapped, so
-     * successive calls arrive with different "appId|uuid" composites for the
-     * same underlying window. The uuid portion is stable — the canonical form
-     * is the FIRST composite ever seen for a given uuid, and every subsequent
-     * mention of the same window is translated back to that canonical string
-     * so map lookups don't miss.
-     *
-     * Populates m_canonicalByInstance on first observation. Stale entries are
-     * cleared by cleanupCanonical() when the window closes.
-     */
-    QString canonicalizeWindowId(const QString& rawWindowId);
-
-    /**
-     * @brief Release the canonical translation for a window that's going away.
-     *
-     * Called from removeWindow / windowClosed paths. Safe to call with an id
-     * that's already canonical or unknown.
-     */
-    void cleanupCanonical(const QString& anyWindowId);
-
-    /**
-     * @brief Const-safe translation for read-only methods.
-     *
-     * Same as canonicalizeWindowId(), but does not mutate m_canonicalByInstance:
-     * unknown windows return their raw input. Use in shouldTileWindow(),
-     * screenForWindow(), and other const methods.
-     */
-    QString canonicalizeForLookup(const QString& rawWindowId) const;
-
-    /**
-     * @brief Return the CURRENT app class for a window, not the first-seen one.
-     *
-     * Prefers m_windowRegistry (populated live by the kwin-effect bridge) so
-     * that apps which mutate their appId mid-session (Electron/CEF — Emby)
-     * hit the most recent value. Falls back to parsing the composite form
-     * when no registry is attached (unit tests, legacy callers).
-     *
-     * Use this anywhere you'd otherwise call Utils::extractAppId(windowId)
-     * on the canonical form — the canonical string is frozen at first
-     * observation, so parsing it returns a stale class after mutation.
-     */
-    QString currentAppIdFor(const QString& anyWindowId) const;
-
-    /**
      * @brief Sync shortcut-adjusted ratio/count to config and settings
      *
      * Called by NavigationController after increase/decreaseMasterRatio/Count.
