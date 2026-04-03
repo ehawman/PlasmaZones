@@ -1182,6 +1182,13 @@ void AutotileEngine::setFocusedWindow(const QString& rawWindowId)
     onWindowFocused(canonicalizeWindowId(rawWindowId));
 }
 
+void AutotileEngine::setActiveScreenHint(const QString& screenId)
+{
+    if (!screenId.isEmpty()) {
+        m_activeScreen = screenId;
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Split ratio adjustment
 // ═══════════════════════════════════════════════════════════════════════════════
