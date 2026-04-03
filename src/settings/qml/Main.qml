@@ -859,6 +859,8 @@ ApplicationWindow {
                             SequentialAnimation {
                                 id: daemonPulse
 
+                                property Item target: daemonDot
+
                                 loops: settingsController.daemonRunning ? Animation.Infinite : 0
                                 running: settingsController.daemonRunning
                                 onRunningChanged: {
