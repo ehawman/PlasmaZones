@@ -321,7 +321,10 @@ void Settings::deletePerScreenGroups(IConfigBackend* backend)
 {
     const QStringList allGroups = backend->groupList();
     for (const QString& groupName : allGroups) {
-        if (isPerScreenPrefix(groupName)) {
+        if (groupName.startsWith(ConfigDefaults::zoneSelectorGroupPrefix())
+            || groupName.startsWith(ConfigDefaults::autotileScreenGroupPrefix())
+            || groupName.startsWith(ConfigDefaults::snappingScreenGroupPrefix())
+            || groupName.startsWith(ConfigDefaults::virtualScreenGroupPrefix())) {
             backend->deleteGroup(groupName);
         }
     }

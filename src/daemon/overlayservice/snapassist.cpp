@@ -125,6 +125,8 @@ void OverlayService::showSnapAssist(const QString& screenId, const QString& empt
         layerWindow->setExclusiveZone(-1);
         layerWindow->setScope(QStringLiteral("plasmazones-snap-assist-%1").arg(screenId));
     }
+    // Apply virtual screen positioning (anchors + margins) after configureLayerSurface
+    updateWindowScreenPosition(m_snapAssistWindow, screenId);
 
     assertWindowOnScreen(m_snapAssistWindow, screen, screenGeom);
     // Only use setGeometry for physical screens; virtual screens are positioned
@@ -392,6 +394,8 @@ void OverlayService::showLayoutPicker(const QString& screenId)
         layerWindow->setExclusiveZone(-1);
         layerWindow->setScope(QStringLiteral("plasmazones-layout-picker-%1").arg(resolvedId));
     }
+    // Apply virtual screen positioning (anchors + margins) after configureLayerSurface
+    updateWindowScreenPosition(m_layoutPickerWindow, resolvedId);
 
     assertWindowOnScreen(m_layoutPickerWindow, screen, screenGeom);
     // Only use setGeometry for physical screens; virtual screens are positioned
