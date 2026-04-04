@@ -88,6 +88,20 @@ void OverlayService::initializeOverlay(QScreen* cursorScreen, const QPoint& curs
             }
 
             const QRect geom = mgr->screenGeometry(screenId);
+
+            // Type-mismatch check: non-shader windows survive hide() and may be
+            // stale if shader settings changed while the overlay was hidden.
+            // Destroy and recreate if the window type no longer matches.
+            if (m_overlayWindows.contains(screenId)) {
+                auto* existing = m_overlayWindows.value(screenId);
+                if (existing) {
+                    const bool windowIsShader = existing->property("isShaderOverlay").toBool();
+                    const bool shouldUseShader = useShaderForScreen(screenId);
+                    if (windowIsShader != shouldUseShader) {
+                        destroyOverlayWindow(screenId);
+                    }
+                }
+            }
             if (!m_overlayWindows.contains(screenId)) {
                 createOverlayWindow(screenId, physScreen, geom);
             }
