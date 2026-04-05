@@ -581,7 +581,7 @@ QString Settings::loadColorsFromFile(const QString& filePath)
     setInactiveColor(result.inactiveColor);
     setBorderColor(result.borderColor);
     setLabelFontColor(result.labelFontColor);
-    if (m_useSystemColors) {
+    if (m_useSystemColors != false) {
         m_useSystemColors = false;
         Q_EMIT useSystemColorsChanged();
     }
@@ -615,9 +615,9 @@ void Settings::applySystemColorScheme()
         Q_EMIT borderColorChanged();
     }
 
-    const QColor fontColor = pal.color(QPalette::Active, QPalette::Text);
-    if (m_labelFontColor != fontColor) {
-        m_labelFontColor = fontColor;
+    QColor labelFont = pal.color(QPalette::Active, QPalette::Text);
+    if (m_labelFontColor != labelFont) {
+        m_labelFontColor = labelFont;
         Q_EMIT labelFontColorChanged();
     }
 }
