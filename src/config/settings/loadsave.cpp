@@ -558,18 +558,30 @@ void Settings::loadAutotilingConfig(IConfigBackend* backend)
 
 void Settings::loadEditorConfig(IConfigBackend* backend)
 {
-    // Capture old values for post-load change-guarded signal emission
-    const QString oldDuplicate = m_editorDuplicateShortcut;
-    const QString oldSplitH = m_editorSplitHorizontalShortcut;
-    const QString oldSplitV = m_editorSplitVerticalShortcut;
-    const QString oldFill = m_editorFillShortcut;
-    const bool oldGridEnabled = m_editorGridSnappingEnabled;
-    const bool oldEdgeEnabled = m_editorEdgeSnappingEnabled;
-    const qreal oldIntervalX = m_editorSnapIntervalX;
-    const qreal oldIntervalY = m_editorSnapIntervalY;
-    const int oldOverrideMod = m_editorSnapOverrideModifier;
-    const bool oldFillOnDropEnabled = m_fillOnDropEnabled;
+    const auto oldDupShortcut = m_editorDuplicateShortcut;
+    const auto oldSplitH = m_editorSplitHorizontalShortcut;
+    const auto oldSplitV = m_editorSplitVerticalShortcut;
+    const auto oldFill = m_editorFillShortcut;
+    const bool oldGridSnap = m_editorGridSnappingEnabled;
+    const bool oldEdgeSnap = m_editorEdgeSnappingEnabled;
+    const double oldSnapX = m_editorSnapIntervalX;
+    const double oldSnapY = m_editorSnapIntervalY;
+    const int oldSnapMod = m_editorSnapOverrideModifier;
+    const bool oldFillOnDrop = m_fillOnDropEnabled;
     const int oldFillOnDropMod = m_fillOnDropModifier;
+
+    m_editorDuplicateShortcut =
+        editor.readString(ConfigDefaults::editorDuplicateShortcutKey(), ConfigDefaults::editorDuplicateShortcut());
+    m_editorSplitHorizontalShortcut = editor.readString(ConfigDefaults::editorSplitHorizontalShortcutKey(),
+                                                        ConfigDefaults::editorSplitHorizontalShortcut());
+    m_editorSplitVerticalShortcut = editor.readString(ConfigDefaults::editorSplitVerticalShortcutKey(),
+                                                      ConfigDefaults::editorSplitVerticalShortcut());
+    m_editorFillShortcut =
+        editor.readString(ConfigDefaults::editorFillShortcutKey(), ConfigDefaults::editorFillShortcut());
+    m_editorGridSnappingEnabled =
+        editor.readBool(ConfigDefaults::editorGridSnappingEnabledKey(), ConfigDefaults::editorGridSnappingEnabled());
+    m_editorEdgeSnappingEnabled =
+        editor.readBool(ConfigDefaults::editorEdgeSnappingEnabledKey(), ConfigDefaults::editorEdgeSnappingEnabled());
 
     {
         auto shortcuts = backend->group(ConfigDefaults::editorShortcutsGroup());
@@ -602,7 +614,7 @@ void Settings::loadEditorConfig(IConfigBackend* backend)
         m_fillOnDropModifier = fillOnDrop->readInt(ConfigDefaults::modifierKey(), ConfigDefaults::fillOnDropModifier());
     }
 
-    if (m_editorDuplicateShortcut != oldDuplicate)
+    if (m_editorDuplicateShortcut != oldDupShortcut)
         Q_EMIT editorDuplicateShortcutChanged();
     if (m_editorSplitHorizontalShortcut != oldSplitH)
         Q_EMIT editorSplitHorizontalShortcutChanged();
@@ -610,17 +622,17 @@ void Settings::loadEditorConfig(IConfigBackend* backend)
         Q_EMIT editorSplitVerticalShortcutChanged();
     if (m_editorFillShortcut != oldFill)
         Q_EMIT editorFillShortcutChanged();
-    if (m_editorGridSnappingEnabled != oldGridEnabled)
+    if (m_editorGridSnappingEnabled != oldGridSnap)
         Q_EMIT editorGridSnappingEnabledChanged();
-    if (m_editorEdgeSnappingEnabled != oldEdgeEnabled)
+    if (m_editorEdgeSnappingEnabled != oldEdgeSnap)
         Q_EMIT editorEdgeSnappingEnabledChanged();
-    if (!qFuzzyCompare(m_editorSnapIntervalX, oldIntervalX))
+    if (m_editorSnapIntervalX != oldSnapX)
         Q_EMIT editorSnapIntervalXChanged();
-    if (!qFuzzyCompare(m_editorSnapIntervalY, oldIntervalY))
+    if (m_editorSnapIntervalY != oldSnapY)
         Q_EMIT editorSnapIntervalYChanged();
-    if (m_editorSnapOverrideModifier != oldOverrideMod)
+    if (m_editorSnapOverrideModifier != oldSnapMod)
         Q_EMIT editorSnapOverrideModifierChanged();
-    if (m_fillOnDropEnabled != oldFillOnDropEnabled)
+    if (m_fillOnDropEnabled != oldFillOnDrop)
         Q_EMIT fillOnDropEnabledChanged();
     if (m_fillOnDropModifier != oldFillOnDropMod)
         Q_EMIT fillOnDropModifierChanged();
