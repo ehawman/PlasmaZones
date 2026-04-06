@@ -81,16 +81,27 @@ constexpr const char* kPerScreenKeys[] = {
 
 // Per-screen override key strings — defined in PerScreenAutotileKey (settings_interfaces.h).
 constexpr const char* kPerScreenAutotileKeys[] = {
-    PerScreenAutotileKey::Algorithm,         PerScreenAutotileKey::SplitRatio,
-    PerScreenAutotileKey::MasterCount,       PerScreenAutotileKey::InnerGap,
-    PerScreenAutotileKey::OuterGap,          PerScreenAutotileKey::UsePerSideOuterGap,
-    PerScreenAutotileKey::OuterGapTop,       PerScreenAutotileKey::OuterGapBottom,
-    PerScreenAutotileKey::OuterGapLeft,      PerScreenAutotileKey::OuterGapRight,
-    PerScreenAutotileKey::FocusNewWindows,   PerScreenAutotileKey::SmartGaps,
-    PerScreenAutotileKey::MaxWindows,        PerScreenAutotileKey::InsertPosition,
-    PerScreenAutotileKey::FocusFollowsMouse, PerScreenAutotileKey::RespectMinimumSize,
-    PerScreenAutotileKey::HideTitleBars,     PerScreenAutotileKey::AnimationsEnabled,
-    PerScreenAutotileKey::AnimationDuration, PerScreenAutotileKey::AnimationEasingCurve,
+    PerScreenAutotileKey::Algorithm,
+    PerScreenAutotileKey::SplitRatio,
+    PerScreenAutotileKey::SplitRatioStep,
+    PerScreenAutotileKey::MasterCount,
+    PerScreenAutotileKey::InnerGap,
+    PerScreenAutotileKey::OuterGap,
+    PerScreenAutotileKey::UsePerSideOuterGap,
+    PerScreenAutotileKey::OuterGapTop,
+    PerScreenAutotileKey::OuterGapBottom,
+    PerScreenAutotileKey::OuterGapLeft,
+    PerScreenAutotileKey::OuterGapRight,
+    PerScreenAutotileKey::FocusNewWindows,
+    PerScreenAutotileKey::SmartGaps,
+    PerScreenAutotileKey::MaxWindows,
+    PerScreenAutotileKey::InsertPosition,
+    PerScreenAutotileKey::FocusFollowsMouse,
+    PerScreenAutotileKey::RespectMinimumSize,
+    PerScreenAutotileKey::HideTitleBars,
+    PerScreenAutotileKey::AnimationsEnabled,
+    PerScreenAutotileKey::AnimationDuration,
+    PerScreenAutotileKey::AnimationEasingCurve,
 };
 
 QVariant validatePerScreenAutotileValue(const QString& key, const QVariant& value)
@@ -123,14 +134,14 @@ QVariant validatePerScreenAutotileValue(const QString& key, const QVariant& valu
     if (k == QLatin1String("InsertPosition"))
         return QVariant(qBound(ConfigDefaults::autotileInsertPositionMin(), value.toInt(),
                                ConfigDefaults::autotileInsertPositionMax()));
-    if (k == PerScreenKeys::Algorithm || key == QLatin1String("AnimationEasingCurve"))
+    if (k == PerScreenKeys::Algorithm || k == QLatin1String("AnimationEasingCurve"))
         return value;
     if (k == QLatin1String("UsePerSideOuterGap") || k == QLatin1String("FocusNewWindows")
         || k == QLatin1String("SmartGaps") || k == QLatin1String("FocusFollowsMouse")
         || k == QLatin1String("RespectMinimumSize") || k == QLatin1String("HideTitleBars")
-        || key == QLatin1String("AnimationsEnabled"))
+        || k == QLatin1String("AnimationsEnabled"))
         return QVariant(value.toBool());
-    if (key == QLatin1String("AnimationDuration"))
+    if (k == QLatin1String("AnimationDuration"))
         return QVariant(
             qBound(ConfigDefaults::animationDurationMin(), value.toInt(), ConfigDefaults::animationDurationMax()));
     return QVariant();
