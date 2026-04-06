@@ -12,7 +12,6 @@
 #include <QPalette>
 #include <QFile>
 #include <QTextStream>
-#include <QRegularExpression>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -629,7 +628,6 @@ void Settings::applyAutotileBorderSystemColor()
         m_autotileBorderColor = m_highlightColor;
         Q_EMIT autotileBorderColorChanged();
     }
-
     if (m_autotileInactiveBorderColor != m_inactiveColor) {
         m_autotileInactiveBorderColor = m_inactiveColor;
         Q_EMIT autotileInactiveBorderColorChanged();

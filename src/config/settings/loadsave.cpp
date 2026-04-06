@@ -583,35 +583,32 @@ void Settings::loadEditorConfig(IConfigBackend* backend)
     m_editorEdgeSnappingEnabled =
         editor.readBool(ConfigDefaults::editorEdgeSnappingEnabledKey(), ConfigDefaults::editorEdgeSnappingEnabled());
 
-    {
-        auto shortcuts = backend->group(ConfigDefaults::editorShortcutsGroup());
-        m_editorDuplicateShortcut =
-            shortcuts->readString(ConfigDefaults::duplicateKey(), ConfigDefaults::editorDuplicateShortcut());
-        m_editorSplitHorizontalShortcut = shortcuts->readString(ConfigDefaults::splitHorizontalKey(),
-                                                                ConfigDefaults::editorSplitHorizontalShortcut());
-        m_editorSplitVerticalShortcut =
-            shortcuts->readString(ConfigDefaults::splitVerticalKey(), ConfigDefaults::editorSplitVerticalShortcut());
-        m_editorFillShortcut = shortcuts->readString(ConfigDefaults::fillKey(), ConfigDefaults::editorFillShortcut());
-    }
-    {
-        auto snapping = backend->group(ConfigDefaults::editorSnappingGroup());
-        m_editorGridSnappingEnabled =
-            snapping->readBool(ConfigDefaults::gridEnabledKey(), ConfigDefaults::editorGridSnappingEnabled());
-        m_editorEdgeSnappingEnabled =
-            snapping->readBool(ConfigDefaults::edgeEnabledKey(), ConfigDefaults::editorEdgeSnappingEnabled());
+    double intervalX = editor.readDouble(ConfigDefaults::editorSnapIntervalXKey(), -1.0);
+    if (intervalX < 0.0)
+        intervalX = editor.readDouble(ConfigDefaults::editorSnapIntervalKey(), ConfigDefaults::editorSnapInterval());
+    m_editorSnapIntervalX = qBound(0.01, intervalX, 1.0);
 
-        m_editorSnapIntervalX =
-            snapping->readDouble(ConfigDefaults::intervalXKey(), ConfigDefaults::editorSnapInterval());
-        m_editorSnapIntervalY =
-            snapping->readDouble(ConfigDefaults::intervalYKey(), ConfigDefaults::editorSnapInterval());
+    double intervalY = editor.readDouble(ConfigDefaults::editorSnapIntervalYKey(), -1.0);
+    if (intervalY < 0.0)
+        intervalY = editor.readDouble(ConfigDefaults::editorSnapIntervalKey(), ConfigDefaults::editorSnapInterval());
+    m_editorSnapIntervalY = qBound(0.01, intervalY, 1.0);
 
-        m_editorSnapOverrideModifier =
-            snapping->readInt(ConfigDefaults::overrideModifierKey(), ConfigDefaults::editorSnapOverrideModifier());
-    }
     {
-        auto fillOnDrop = backend->group(ConfigDefaults::editorFillOnDropGroup());
-        m_fillOnDropEnabled = fillOnDrop->readBool(ConfigDefaults::enabledKey(), ConfigDefaults::fillOnDropEnabled());
-        m_fillOnDropModifier = fillOnDrop->readInt(ConfigDefaults::modifierKey(), ConfigDefaults::fillOnDropModifier());
+        const int rawSnapMod = editor.readInt(ConfigDefaults::editorSnapOverrideModifierKey(),
+                                              ConfigDefaults::editorSnapOverrideModifier());
+        constexpr int validModifiers = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+        m_editorSnapOverrideModifier = (rawSnapMod == Qt::NoModifier || (rawSnapMod & validModifiers) == rawSnapMod)
+            ? rawSnapMod
+            : ConfigDefaults::editorSnapOverrideModifier();
+    }
+    m_fillOnDropEnabled = editor.readBool(ConfigDefaults::fillOnDropEnabledKey(), ConfigDefaults::fillOnDropEnabled());
+    {
+        const int rawFillMod =
+            editor.readInt(ConfigDefaults::fillOnDropModifierKey(), ConfigDefaults::fillOnDropModifier());
+        constexpr int validModifiers = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+        m_fillOnDropModifier = (rawFillMod == Qt::NoModifier || (rawFillMod & validModifiers) == rawFillMod)
+            ? rawFillMod
+            : ConfigDefaults::fillOnDropModifier();
     }
 
     if (m_editorDuplicateShortcut != oldDupShortcut)
@@ -988,23 +985,6 @@ void Settings::loadVirtualScreenConfigs(QSettingsConfigBackend* backend)
         // Need at least minVirtualScreensPerPhysical() screens for a meaningful subdivision
         if (config.screens.size() < ConfigDefaults::minVirtualScreensPerPhysical())
             continue;
-
-        // Validate unique indices
-        {
-            QSet<int> seenIndices;
-            bool duplicateIndex = false;
-            for (const auto& vs : config.screens) {
-                if (seenIndices.contains(vs.index)) {
-                    qCWarning(lcConfig) << "loadVirtualScreenConfigs: duplicate index" << vs.index << "for" << physId
-                                        << "- skipping config";
-                    duplicateIndex = true;
-                    break;
-                }
-                seenIndices.insert(vs.index);
-            }
-            if (duplicateIndex)
-                continue;
-        }
 
         // Validate no overlapping regions (pairwise intersection, tolerance-aware)
         {
