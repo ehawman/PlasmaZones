@@ -344,10 +344,18 @@ void Daemon::showOsdForAllScreens(int desktop, const QString& activity)
     if (!m_layoutManager || !m_screenManager) {
         return;
     }
-    // Show OSD on ALL screens — each screen may have a different per-desktop
-    // assignment (autotile vs snapping, different layouts/algorithms).
+    // Show OSD on ALL effective screens — each screen may have a different
+    // per-desktop assignment (autotile vs snapping, different layouts/algorithms).
+    // Uses effectiveScreenIds() so virtual screens each get their own OSD
+    // showing the correct per-VS layout/algorithm assignment.
+    // Screens where PlasmaZones is disabled show a "disabled" OSD instead.
     const QStringList effectiveIds = m_screenManager->effectiveScreenIds();
     for (const QString& screenId : effectiveIds) {
+        const DisabledReason why = contextDisabledReason(m_settings.get(), screenId, desktop, activity);
+        if (why != DisabledReason::NotDisabled) {
+            showContextDisabledOsd(screenId, desktop, activity, why);
+            continue;
+        }
         const QString assignmentId = m_layoutManager->assignmentIdForScreen(screenId, desktop, activity);
         if (LayoutId::isAutotile(assignmentId)) {
             const QString algoId = LayoutId::extractAlgorithmId(assignmentId);
