@@ -370,61 +370,6 @@ public:
     PZ_CONFIG_KEY(modifierKey, "Modifier")
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // Config Keys — Ordering
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    PZ_CONFIG_KEY(snappingLayoutOrderKey, "SnappingLayoutOrder")
-    PZ_CONFIG_KEY(tilingAlgorithmOrderKey, "TilingAlgorithmOrder")
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Legacy v1 key accessors — used ONLY by migration code.
-    // Some names are identical to their v2 counterparts (marked "= v2") because
-    // the group name didn't change — only the keys inside were restructured.
-    // They exist as separate accessors so migration code reads unambiguously as
-    // "reading from v1 source" vs "writing to v2 destination".
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    PZ_CONFIG_GROUP(v1ActivationGroup, "Activation")
-    PZ_CONFIG_GROUP(v1DisplayGroup, "Display")
-    PZ_CONFIG_GROUP(v1AppearanceGroup, "Appearance")
-    PZ_CONFIG_GROUP(v1ZonesGroup, "Zones")
-    PZ_CONFIG_GROUP(v1BehaviorGroup, "Behavior")
-    PZ_CONFIG_GROUP(v1ExclusionsGroup, "Exclusions") // = v2 exclusionsGroup
-    PZ_CONFIG_GROUP(v1ZoneSelectorGroup, "ZoneSelector")
-    PZ_CONFIG_GROUP(v1AutotilingGroup, "Autotiling")
-    PZ_CONFIG_GROUP(v1AutotileShortcutsGroup, "AutotileShortcuts")
-    PZ_CONFIG_GROUP(v1AnimationsGroup, "Animations") // = v2 animationsGroup
-    PZ_CONFIG_GROUP(v1GlobalShortcutsGroup, "GlobalShortcuts")
-    PZ_CONFIG_GROUP(v1EditorGroup, "Editor") // = v2 editorGroup
-    PZ_CONFIG_GROUP(v1OrderingGroup, "Ordering") // = v2 orderingGroup
-    PZ_CONFIG_GROUP(v1RenderingGroup, "Rendering") // = v2 renderingGroup
-    PZ_CONFIG_GROUP(v1ShadersGroup, "Shaders") // = v2 shadersGroup
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Config Group — Window Tracking
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    PZ_CONFIG_GROUP(windowTrackingGroup, "WindowTracking")
-
-    // ═══════════════════════════════════════════════════════════════════════════
-    // Config Keys — Window Tracking (persistence in QSettings)
-    // ═══════════════════════════════════════════════════════════════════════════
-
-    PZ_CONFIG_KEY(activeLayoutIdKey, "ActiveLayoutId")
-    PZ_CONFIG_KEY(windowZoneAssignmentsFullKey, "WindowZoneAssignmentsFull")
-    PZ_CONFIG_KEY(pendingRestoreQueuesKey, "PendingRestoreQueues")
-    PZ_CONFIG_KEY(preTileGeometriesFullKey, "PreTileGeometriesFull")
-    PZ_CONFIG_KEY(preTileGeometriesKey, "PreTileGeometries")
-    PZ_CONFIG_KEY(lastUsedZoneIdKey, "LastUsedZoneId")
-    PZ_CONFIG_KEY(lastUsedScreenNameKey, "LastUsedScreenName")
-    PZ_CONFIG_KEY(lastUsedZoneClassKey, "LastUsedZoneClass")
-    PZ_CONFIG_KEY(lastUsedDesktopKey, "LastUsedDesktop")
-    PZ_CONFIG_KEY(floatingWindowsKey, "FloatingWindows")
-    PZ_CONFIG_KEY(preFloatZoneAssignmentsKey, "PreFloatZoneAssignments")
-    PZ_CONFIG_KEY(preFloatScreenAssignmentsKey, "PreFloatScreenAssignments")
-    PZ_CONFIG_KEY(userSnappedClassesKey, "UserSnappedClasses")
-
-    // ═══════════════════════════════════════════════════════════════════════════
     // Config Keys — Virtual Screens
     // The "VirtualScreen:" prefix is intentional — parsing must use
     // groupName.mid(prefix.size()) to extract the physical screen ID,
