@@ -295,9 +295,8 @@ void OverlayService::updateZoneSelectorWindow(const QString& screenId)
             margins = QMargins(vsLeftOff + 0, vsTopOff + vMargin, vsRightOff + 0, vsBottomOff + vMargin);
             break;
         case ZoneSelectorPosition::Right:
-            anchors = LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorRight | LayerShellQt::Window::AnchorTop
-                                                    | LayerShellQt::Window::AnchorBottom);
-            margins = QMargins(vsLeftOff + 0, vsTopOff + vMargin, vsRightOff + 0, vsBottomOff + vMargin);
+            margins = QMargins(vsLeftOff + screenW - layout.barWidth, vsTopOff + vMargin, vsRightOff + 0,
+                               vsBottomOff + vMargin);
             break;
         case ZoneSelectorPosition::BottomLeft:
             anchors =
