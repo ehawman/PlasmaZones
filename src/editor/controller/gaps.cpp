@@ -12,7 +12,14 @@
 #include "../../core/constants.h"
 #include "../../core/logging.h"
 #include "../../core/utils.h"
-#include "shared/virtualscreenid.h"
+#include "../../../shared/virtualscreenid.h"
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusInterface>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusReply>
 
 #include "pz_i18n.h"
 #include <QGuiApplication>
@@ -406,9 +413,151 @@ static QScreen* findTargetScreen(const QString& targetScreen)
             }
         }
     }
-    // Fallback to primary screen (physical geometry)
-    QScreen* primary = QGuiApplication::primaryScreen();
-    return primary ? primary->geometry().size() : QSize(1920, 1080);
+    return QGuiApplication::primaryScreen();
+}
+
+QSize EditorController::targetScreenSize() const
+{
+    // Virtual screens: use cached geometry from daemon (set in setTargetScreen)
+    if (m_virtualScreenSize.isValid()) {
+        return m_virtualScreenSize;
+    }
+    QScreen* screen = findTargetScreen(m_targetScreen);
+    return screen ? screen->geometry().size() : QSize(1920, 1080);
+}
+
+int EditorController::insetLeft() const
+{
+    return m_insetLeft;
+}
+
+int EditorController::insetTop() const
+{
+    return m_insetTop;
+}
+
+int EditorController::insetRight() const
+{
+    return m_insetRight;
+}
+
+int EditorController::insetBottom() const
+{
+    return m_insetBottom;
+}
+
+void EditorController::setInsets(int left, int top, int right, int bottom)
+{
+    if (m_insetLeft == left && m_insetTop == top && m_insetRight == right && m_insetBottom == bottom)
+        return;
+    m_insetLeft = left;
+    m_insetTop = top;
+    m_insetRight = right;
+    m_insetBottom = bottom;
+    Q_EMIT usableAreaInsetsChanged();
+}
+
+void EditorController::refreshUsableAreaInsets()
+{
+    // For virtual screens, use the daemon's geometry (QScreen doesn't know about VS).
+    // The daemon's getScreenGeometry and getAvailableGeometry handle VS IDs.
+    QString screenId = m_targetScreen;
+    bool isVirtual = VirtualScreenId::isVirtual(screenId);
+
+    // For physical screens, pre-populate fullGeom from Qt as a fallback in case the
+    // daemon D-Bus call fails. For virtual screens, fullGeom stays empty — the daemon
+    // is the only source of VS geometry and the getScreenGeometry callback will set it.
+    QRect fullGeom;
+    if (!isVirtual) {
+        QScreen* screen = findTargetScreen(m_targetScreen);
+        if (!screen) {
+            setInsets(0, 0, 0, 0);
+            return;
+        }
+        fullGeom = screen->geometry();
+        screenId = Utils::screenIdentifier(screen);
+    }
+
+    // Query the daemon for both full and available geometry via D-Bus.
+    // The daemon's ScreenManager handles VS IDs natively.
+    QDBusMessage geoMsg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(DBus::ServiceName), QString::fromLatin1(DBus::ObjectPath),
+        QString::fromLatin1(DBus::Interface::Screen), QStringLiteral("getScreenGeometry"));
+    geoMsg << screenId;
+    QDBusMessage availMsg = QDBusMessage::createMethodCall(
+        QString::fromLatin1(DBus::ServiceName), QString::fromLatin1(DBus::ObjectPath),
+        QString::fromLatin1(DBus::Interface::Screen), QStringLiteral("getAvailableGeometry"));
+    availMsg << screenId;
+
+    auto* geoWatcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(geoMsg), this);
+    auto* availWatcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(availMsg), this);
+
+    // Use shared state to wait for both replies.
+    // QPointer guards against EditorController being destroyed before callbacks fire
+    // (e.g., rapid screen switches that destroy and recreate the editor window).
+    auto fullGeomResult = std::make_shared<QRect>(fullGeom);
+    auto availGeomResult = std::make_shared<QRect>();
+    auto pending = std::make_shared<int>(2);
+    QPointer<EditorController> self(this);
+
+    auto applyWhenReady = [self, fullGeomResult, availGeomResult, pending]() {
+        if (--(*pending) > 0) {
+            return;
+        }
+        if (!self) {
+            return;
+        }
+        QRect fg = *fullGeomResult;
+        QRect ag = availGeomResult->isValid() ? *availGeomResult : fg;
+        if (fg.isValid()) {
+            self->applyUsableAreaInsets(fg, ag);
+        } else {
+            self->setInsets(0, 0, 0, 0);
+        }
+    };
+
+    connect(geoWatcher, &QDBusPendingCallWatcher::finished, this,
+            [fullGeomResult, applyWhenReady](QDBusPendingCallWatcher* w) {
+                w->deleteLater();
+                QDBusPendingReply<QRect> reply = *w;
+                if (reply.isValid() && !reply.value().isEmpty()) {
+                    *fullGeomResult = reply.value();
+                }
+                applyWhenReady();
+            });
+    connect(availWatcher, &QDBusPendingCallWatcher::finished, this,
+            [availGeomResult, applyWhenReady](QDBusPendingCallWatcher* w) {
+                w->deleteLater();
+                QDBusPendingReply<QRect> reply = *w;
+                if (reply.isValid() && !reply.value().isEmpty()) {
+                    *availGeomResult = reply.value();
+                }
+                applyWhenReady();
+            });
+}
+
+void EditorController::applyUsableAreaInsets(const QRect& fullGeom, const QRect& daemonAvailGeom)
+{
+    QRect availGeom = daemonAvailGeom;
+
+    // Fallback: try Qt's available geometry (works on some Wayland compositors)
+    if (availGeom == fullGeom) {
+        QScreen* screen = findTargetScreen(m_targetScreen);
+        if (screen) {
+            QRect qtAvail = screen->availableGeometry();
+            if (qtAvail != fullGeom && qtAvail.isValid()) {
+                availGeom = qtAvail;
+            }
+        }
+    }
+
+    // Compute insets: how much the available area is inset from each edge of the full screen
+    int left = qMax(0, availGeom.left() - fullGeom.left());
+    int top = qMax(0, availGeom.top() - fullGeom.top());
+    int right = qMax(0, fullGeom.right() - availGeom.right());
+    int bottom = qMax(0, fullGeom.bottom() - availGeom.bottom());
+
+    setInsets(left, top, right, bottom);
 }
 
 void EditorController::toggleZoneGeometryMode(const QString& zoneId)

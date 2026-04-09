@@ -276,9 +276,15 @@ QString ScreenAdaptor::getScreenId(const QString& connectorName)
 
 QString ScreenAdaptor::getVirtualScreenConfig(const QString& physicalScreenId)
 {
-    if (physicalScreenId.isEmpty()) {
-        qCWarning(lcDbus) << "getVirtualScreenConfig: empty physicalScreenId";
-        return QString();
+    // Virtual screens: use ScreenManager's VS-aware available geometry
+    auto* mgr = ScreenManager::instance();
+    if (mgr && VirtualScreenId::isVirtual(screenId)) {
+        return mgr->screenAvailableGeometry(screenId);
+    }
+
+    QScreen* screen = nullptr;
+    if (!screenId.isEmpty()) {
+        screen = Utils::findScreenByIdOrName(screenId);
     }
     if (VirtualScreenId::isVirtual(physicalScreenId)) {
         qCWarning(lcDbus) << "getVirtualScreenConfig: expected physical screen ID, got virtual:" << physicalScreenId;
@@ -419,6 +425,20 @@ QString ScreenAdaptor::getEffectiveScreenAt(int x, int y)
         return QString();
     }
     return mgr->effectiveScreenAt(QPoint(x, y));
+}
+
+QRect ScreenAdaptor::getScreenGeometry(const QString& screenId)
+{
+    auto* mgr = ScreenManager::instance();
+    if (mgr) {
+        QRect geo = mgr->screenGeometry(screenId);
+        if (geo.isValid()) {
+            return geo;
+        }
+    }
+    // Fallback for physical screens when ScreenManager is unavailable
+    QScreen* screen = screenId.isEmpty() ? QGuiApplication::primaryScreen() : Utils::findScreenByIdOrName(screenId);
+    return screen ? screen->geometry() : QRect();
 }
 
 QString ScreenAdaptor::getVirtualScreenConfig(const QString& physicalScreenId)
