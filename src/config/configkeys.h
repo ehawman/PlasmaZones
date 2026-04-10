@@ -55,6 +55,34 @@ public:
     PZ_CONFIG_GROUP(shortcutsTilingGroup, "Shortcuts.Tiling")
     PZ_CONFIG_GROUP(orderingGroup, "Ordering")
     PZ_CONFIG_GROUP(updatesGroup, "Updates")
+
+    // Snapping sub-groups
+    PZ_CONFIG_GROUP(snappingAppearanceGroup, "Snapping.Appearance")
+    PZ_CONFIG_GROUP(snappingBehaviorGroup, "Snapping.Behavior")
+    PZ_CONFIG_GROUP(snappingBehaviorZoneSpanGroup, "Snapping.Behavior.ZoneSpan")
+    PZ_CONFIG_GROUP(snappingBehaviorSnapAssistGroup, "Snapping.Behavior.SnapAssist")
+    PZ_CONFIG_GROUP(snappingBehaviorDisplayGroup, "Snapping.Behavior.Display")
+    PZ_CONFIG_GROUP(snappingBehaviorWindowHandlingGroup, "Snapping.Behavior.WindowHandling")
+    PZ_CONFIG_GROUP(snappingAppearanceColorsGroup, "Snapping.Appearance.Colors")
+    PZ_CONFIG_GROUP(snappingAppearanceOpacityGroup, "Snapping.Appearance.Opacity")
+    PZ_CONFIG_GROUP(snappingAppearanceBorderGroup, "Snapping.Appearance.Border")
+    PZ_CONFIG_GROUP(snappingAppearanceLabelsGroup, "Snapping.Appearance.Labels")
+    PZ_CONFIG_GROUP(snappingEffectsGroup, "Snapping.Effects")
+    PZ_CONFIG_GROUP(snappingZoneSelectorGroup, "Snapping.ZoneSelector")
+    PZ_CONFIG_GROUP(snappingGapsGroup, "Snapping.Gaps")
+
+    // Tiling sub-groups
+    PZ_CONFIG_GROUP(tilingAppearanceGroup, "Tiling.Appearance")
+    PZ_CONFIG_GROUP(tilingAlgorithmGroup, "Tiling.Algorithm")
+    PZ_CONFIG_GROUP(tilingBehaviorGroup, "Tiling.Behavior")
+    PZ_CONFIG_GROUP(tilingBehaviorTriggersGroup, "Tiling.Behavior.Triggers")
+    PZ_CONFIG_GROUP(tilingAppearanceColorsGroup, "Tiling.Appearance.Colors")
+    PZ_CONFIG_GROUP(tilingAppearanceDecorationsGroup, "Tiling.Appearance.Decorations")
+    PZ_CONFIG_GROUP(tilingAppearanceBordersGroup, "Tiling.Appearance.Borders")
+    PZ_CONFIG_GROUP(tilingGapsGroup, "Tiling.Gaps")
+
+    // Parent groups (for purge enumeration — covers all sub-groups)
+    PZ_CONFIG_GROUP(shortcutsGroup, "Shortcuts")
     PZ_CONFIG_GROUP(editorGroup, "Editor")
 
     // Editor sub-groups
