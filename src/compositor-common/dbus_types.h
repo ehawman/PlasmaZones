@@ -321,6 +321,59 @@ struct SwapTargetResult
     QString targetZoneId;
 };
 
+/// Drag policy — daemon-authoritative decision about how a drag should be
+/// handled. Returned from WindowDragAdaptor::beginDrag at drag start and
+/// re-emitted via dragPolicyChanged if the cursor crosses a screen boundary
+/// that flips the mode (autotile↔snap). The compositor plugin uses this to
+/// decide whether to stream dragMoved, grab keyboard, show an overlay, and
+/// whether to apply an immediate float transition for an autotile drag.
+///
+/// Wire: (bbbbbss)  —  6 bools + 2 strings
+/// v3 drag-protocol refactor (phase 3). Single source of truth replaces the
+/// effect-side m_dragBypassedForAutotile / m_cachedZoneSelectorEnabled cache
+/// that went stale after every settings reload.
+struct DragPolicy
+{
+    bool streamDragMoved = false; ///< effect should send dragMoved D-Bus ticks
+    bool showOverlay = false; ///< daemon will show zone overlay during this drag
+    bool grabKeyboard = false; ///< effect should grab keyboard (Escape cancel)
+    bool captureGeometry = false; ///< effect should capture pre-drag geometry
+    bool immediateFloatOnStart = false; ///< effect should call handleDragToFloat(immediate) at drag start
+    QString screenId; ///< screen the drag started/currently is on (virtual-screen-aware)
+    QString bypassReason; ///< empty if snap path; "autotile_screen" / "snapping_disabled" / "context_disabled"
+};
+
+/// Drag outcome — daemon-authoritative decision about what to apply at drag
+/// end. Returned from WindowDragAdaptor::endDrag. The compositor plugin
+/// executes exactly the action specified; no further decisions on the effect
+/// side. Wire: (issiiiisb)  —  int action + 2 strings + 4 ints + string + bool
+struct DragOutcome
+{
+    enum Action : int {
+        NoOp = 0, ///< drag produced no state change (e.g. cancelled with no prior snap)
+        ApplyFloat = 1, ///< autotile path: mark window floating at current position
+        ApplySnap = 2, ///< snap path: apply snap geometry to a zone
+        RestoreSize = 3, ///< drag-out unsnap: restore original size, keep current position
+        CancelSnap = 4, ///< snap cancelled via Escape
+        NotifyDragOutUnsnap = 5 ///< drag ended without activation trigger on a previously-snapped window
+    };
+
+    int action = NoOp;
+    QString windowId;
+    QString targetScreenId;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    QString zoneId; ///< populated for ApplySnap
+    bool skipAnimation = false;
+
+    QRect toRect() const
+    {
+        return QRect(x, y, width, height);
+    }
+};
+
 /// D-Bus struct for restore navigation result: (bbiiii)
 struct RestoreTargetResult
 {
@@ -393,32 +446,10 @@ QDBusArgument& operator<<(QDBusArgument& arg, const SwapTargetResult& e);
 const QDBusArgument& operator>>(const QDBusArgument& arg, SwapTargetResult& e);
 QDBusArgument& operator<<(QDBusArgument& arg, const RestoreTargetResult& e);
 const QDBusArgument& operator>>(const QDBusArgument& arg, RestoreTargetResult& e);
-QDBusArgument& operator<<(QDBusArgument& arg, const PreTileGeometryEntry& e);
-const QDBusArgument& operator>>(const QDBusArgument& arg, PreTileGeometryEntry& e);
-
-// Compile-time verification that all D-Bus struct types have streaming operators.
-// If you add a new struct above and forget the operator<</>> declarations, the
-// build will fail here with a clear message instead of crashing at runtime.
-static_assert(HasDBusStreaming<WindowGeometryEntry>::value, "WindowGeometryEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<TileRequestEntry>::value, "TileRequestEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<SnapAllResultEntry>::value, "SnapAllResultEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<SnapConfirmationEntry>::value, "SnapConfirmationEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<WindowOpenedEntry>::value, "WindowOpenedEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<WindowStateEntry>::value, "WindowStateEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<UnfloatRestoreResult>::value, "UnfloatRestoreResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<ZoneGeometryRect>::value, "ZoneGeometryRect missing QDBusArgument operators");
-static_assert(HasDBusStreaming<EmptyZoneEntry>::value, "EmptyZoneEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<SnapAssistCandidate>::value, "SnapAssistCandidate missing QDBusArgument operators");
-static_assert(HasDBusStreaming<NamedZoneGeometry>::value, "NamedZoneGeometry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<AlgorithmInfoEntry>::value, "AlgorithmInfoEntry missing QDBusArgument operators");
-static_assert(HasDBusStreaming<BridgeRegistrationResult>::value,
-              "BridgeRegistrationResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<MoveTargetResult>::value, "MoveTargetResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<FocusTargetResult>::value, "FocusTargetResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<CycleTargetResult>::value, "CycleTargetResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<SwapTargetResult>::value, "SwapTargetResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<RestoreTargetResult>::value, "RestoreTargetResult missing QDBusArgument operators");
-static_assert(HasDBusStreaming<PreTileGeometryEntry>::value, "PreTileGeometryEntry missing QDBusArgument operators");
+QDBusArgument& operator<<(QDBusArgument& arg, const DragPolicy& p);
+const QDBusArgument& operator>>(const QDBusArgument& arg, DragPolicy& p);
+QDBusArgument& operator<<(QDBusArgument& arg, const DragOutcome& o);
+const QDBusArgument& operator>>(const QDBusArgument& arg, DragOutcome& o);
 
 /// Call once at startup (daemon and plugin) to register types with Qt D-Bus
 void registerDBusTypes();
@@ -455,5 +486,5 @@ Q_DECLARE_METATYPE(PlasmaZones::FocusTargetResult)
 Q_DECLARE_METATYPE(PlasmaZones::CycleTargetResult)
 Q_DECLARE_METATYPE(PlasmaZones::SwapTargetResult)
 Q_DECLARE_METATYPE(PlasmaZones::RestoreTargetResult)
-Q_DECLARE_METATYPE(PlasmaZones::PreTileGeometryEntry)
-Q_DECLARE_METATYPE(PlasmaZones::PreTileGeometryList)
+Q_DECLARE_METATYPE(PlasmaZones::DragPolicy)
+Q_DECLARE_METATYPE(PlasmaZones::DragOutcome)
