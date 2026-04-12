@@ -103,6 +103,15 @@ DragPolicy WindowDragAdaptor::beginDrag(const QString& windowId, int frameX, int
         m_originalGeometry = QRect(frameX, frameY, frameWidth, frameHeight);
         m_snapCancelled = false;
         m_wasSnapped = false;
+        // Autotile drag-insert lives on the bypass path (cursor on an
+        // autotile screen). dragMoved's drag-insert preview block reads
+        // m_cachedAutotileDragInsertTriggers, so cache them here — the
+        // legacy dragStarted setup that normally does this never runs for
+        // bypass drags. Any stale preview from a prior drag is cleared too.
+        if (m_settings) {
+            m_cachedAutotileDragInsertTriggers = parseTriggers(m_settings->autotileDragInsertTriggers());
+        }
+        cancelDragInsertIfActive();
         return policy;
     }
 
@@ -233,6 +242,9 @@ DragOutcome WindowDragAdaptor::endDrag(const QString& windowId, int cursorX, int
                         restoreSizeOnly, snapAssistRequested, emptyZones);
         } else {
             // Bypass paths — no overlay state to clean up; just drop the id.
+            // An active autotile drag-insert preview must be cancelled so
+            // neighbours snap back to their original order.
+            cancelDragInsertIfActive();
             m_draggedWindowId.clear();
         }
         outcome.action = DragOutcome::CancelSnap;
