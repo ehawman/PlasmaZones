@@ -224,7 +224,7 @@ PlasmaZonesEffect::PlasmaZonesEffect()
                             // fast path below already did this synchronously;
                             // this catches the stale-cache case where the fast
                             // path missed.
-                            if (m_currentDragPolicy.bypassReason == QLatin1String("autotile_screen")) {
+                            if (m_currentDragPolicy.bypassReason == DragBypassReason::AutotileScreen) {
                                 if (!m_dragBypassedForAutotile) {
                                     m_dragBypassedForAutotile = true;
                                     m_dragBypassScreenId = capturedScreenId;
@@ -322,108 +322,16 @@ PlasmaZonesEffect::PlasmaZonesEffect()
             // both the snap-path overlay updates and the cross-VS
             // detection in a single round trip.
 
-                        if (m_dragBypassedForAutotile && !cursorOnAutotile) {
-                            // Autotile→snap: exit bypass mode and initialize snap-drag
-                            // state as if the drag started on this snap screen.
-                            // Remove the window from autotile tracking NOW so that
-                            // slotWindowFrameGeometryChanged doesn't detect a stale
-                            // VS crossing on every subsequent geometry change (including
-                            // user resize), which would call handleWindowOutputChanged
-                            // and fight the snap geometry.
-                            //
-                            // Deliberately DO NOT call handleDragToFloat here: it runs
-                            // mid-drag, reads the current (mid-drag) frame position, and
-                            // schedules an applySnapGeometry that defers via
-                            // windowFinishUserMovedResized. When the drop eventually
-                            // completes the deferred lambda fires with that stale
-                            // mid-drag position and races against the zone snap applied
-                            // by dragStopped — causing the window to jump and resize
-                            // itself after the user drops. Border/float cleanup at drop
-                            // time is handled by the dragStopped path or by snap-zone
-                            // restore; onWindowClosed alone is sufficient to kill the
-                            // resize-lock this crossover path was added to fix.
-                            KWin::EffectWindow* dragW = m_dragTracker->draggedWindow();
-                            if (dragW) {
-                                m_autotileHandler->onWindowClosed(windowId, m_dragBypassScreenId);
-                            }
-                            m_dragBypassedForAutotile = false;
-                            m_dragActivationDetected = false;
-                            m_dragStartedSent = false;
-                            m_pendingDragWindowId = windowId;
-                            m_pendingDragGeometry = dragW ? dragW->frameGeometry() : QRectF();
-                            m_snapDragStartScreenId = cursorScreenId;
-                            qCInfo(lcEffect) << "Drag crossed from autotile" << m_dragBypassScreenId << "to snap screen"
-                                             << cursorScreenId << "- activating zones";
-                            if (!m_keyboardGrabbed) {
-                                KWin::effects->grabKeyboard(this);
-                                m_keyboardGrabbed = true;
-                            }
-                        } else if (!m_dragBypassedForAutotile && cursorOnAutotile && m_dragStartedSent) {
-                            // Snap→autotile: re-enter bypass mode. Cancel the active
-                            // snap overlay so zones disappear while cursor is on the
-                            // autotile screen. If the user drags back to snap, the
-                            // autotile→snap path above re-initializes snap state.
-                            callCancelSnap();
-                            m_dragBypassedForAutotile = true;
-                            m_dragBypassScreenId = cursorScreenId; // Track the autotile VS we entered
-                            m_dragStartedSent = false;
-                            // Preserve pending drag info so the autotile drag-insert path
-                            // can re-send dragStarted later if the trigger engages here.
-                            // (callCancelSnap cleared the daemon-side drag state, so we
-                            // have to send a fresh dragStarted before any dragMoved.)
-                            if (KWin::EffectWindow* draggedW = m_dragTracker->draggedWindow()) {
-                                m_pendingDragWindowId = windowId;
-                                m_pendingDragGeometry = draggedW->frameGeometry();
-                            } else {
-                                m_pendingDragWindowId.clear();
-                                m_pendingDragGeometry = QRectF();
-                            }
-                            m_snapDragStartScreenId.clear();
-                            m_autotileDragInsertForwarded = false;
-                            qCInfo(lcEffect)
-                                << "Drag crossed from snap to autotile" << cursorScreenId << "- deactivating zones";
-                        }
-                    }
-                }
-
-                // In autotile bypass — skip snap zone processing, but still
-                // forward dragStarted/dragMoved to the daemon when an autotile
-                // drag-insert trigger is held so the daemon can reorder the
-                // tiling stack live under the cursor.
-                if (m_dragBypassedForAutotile) {
-                    const bool insertHeld = autotileDragInsertHeld();
-                    if (insertHeld) {
-                        // Send dragStarted the first time we forward anything during
-                        // a bypassed drag (callDragStarted has no bypass guard). The
-                        // daemon needs this to populate m_draggedWindowId before
-                        // dragMoved early-returns on the mismatch.
-                        if (!m_dragStartedSent && !m_pendingDragWindowId.isEmpty()) {
-                            callDragStarted(m_pendingDragWindowId, m_pendingDragGeometry);
-                            m_dragStartedSent = true;
-                        }
-                        m_autotileDragInsertForwarded = true;
-                        sendDragMovedBypassSafe(windowId, cursorPos, m_currentModifiers,
-                                                static_cast<int>(m_currentMouseButtons));
-                    } else if (m_autotileDragInsertForwarded) {
-                        // Trigger released mid-drag: forward ONE final dragMoved so
-                        // the daemon sees the trigger state transition and cancels
-                        // the in-progress preview, then stop forwarding for the rest
-                        // of the drag to avoid 60Hz D-Bus traffic. The flag is reset
-                        // so we won't keep forwarding — but if the user presses the
-                        // trigger again we'll re-enter the insertHeld branch and
-                        // resume.
-                        sendDragMovedBypassSafe(windowId, cursorPos, m_currentModifiers,
-                                                static_cast<int>(m_currentMouseButtons));
-                        m_autotileDragInsertForwarded = false;
-                    }
-                    return;
-                }
-
-                // Gate D-Bus calls: if no activation trigger is held, toggle mode is off,
-                // and zone selector is disabled, skip the D-Bus call entirely. This
-                // eliminates 60Hz D-Bus traffic during non-zone drags.
-                //
-                // When triggers haven't loaded yet, stay permissive (#175).
+            // In autotile bypass — skip snap zone processing locally;
+            // the daemon's updateDragCursor still watches for a flip
+            // BACK to snap mode.
+            const bool bypassed =
+                m_currentDragPolicy.bypassReason == DragBypassReason::AutotileScreen || m_dragBypassedForAutotile;
+            if (!bypassed) {
+                // Gate D-Bus calls on activation trigger state so a drag
+                // without any intent to use zones doesn't flood the bus
+                // at 30Hz. This is a local input-event optimization; it
+                // isn't policy and doesn't come from the daemon.
                 if (!detectActivationAndGrab() && !m_cachedZoneSelectorEnabled && m_triggersLoaded) {
                     return;
                 }
@@ -1163,7 +1071,7 @@ void PlasmaZonesEffect::slotMouseChanged(const QPointF& pos, const QPointF& oldp
             // overlay destroy/create churn that prompted discussion #310's
             // sibling regression.
             const bool bypassed =
-                m_currentDragPolicy.bypassReason == QLatin1String("autotile_screen") || m_dragBypassedForAutotile;
+                m_currentDragPolicy.bypassReason == DragBypassReason::AutotileScreen || m_dragBypassedForAutotile;
             const bool shouldForward =
                 bypassed || detectActivationAndGrab() || m_cachedZoneSelectorEnabled || !m_triggersLoaded;
             if (shouldForward) {
@@ -3541,13 +3449,13 @@ void PlasmaZonesEffect::slotDragPolicyChanged(const QString& windowId, const Dra
         return;
     }
 
-    const QString oldReason = m_currentDragPolicy.bypassReason;
-    const QString newReason = newPolicy.bypassReason;
+    const DragBypassReason oldReason = m_currentDragPolicy.bypassReason;
+    const DragBypassReason newReason = newPolicy.bypassReason;
     if (oldReason == newReason) {
         // Same reason but different screenId (autotile→autotile cross-VS):
         // update the captured screen so endDrag's ApplyFloat uses the right one.
         m_currentDragPolicy = newPolicy;
-        if (newReason == QLatin1String("autotile_screen")) {
+        if (newReason == DragBypassReason::AutotileScreen) {
             m_dragBypassScreenId = newPolicy.screenId;
         }
         return;
@@ -3560,7 +3468,7 @@ void PlasmaZonesEffect::slotDragPolicyChanged(const QString& windowId, const Dra
 
     KWin::EffectWindow* dragW = m_dragTracker->draggedWindow();
 
-    if (newReason == QLatin1String("autotile_screen")) {
+    if (newReason == DragBypassReason::AutotileScreen) {
         // Snap → autotile (or context-disabled → autotile). Cancel any
         // active snap overlay, enter bypass mode. Mirrors the old
         // effect-side flip block's "snap→autotile" branch, but driven by
@@ -3581,7 +3489,7 @@ void PlasmaZonesEffect::slotDragPolicyChanged(const QString& windowId, const Dra
         return;
     }
 
-    if (oldReason == QLatin1String("autotile_screen")) {
+    if (oldReason == DragBypassReason::AutotileScreen) {
         // Autotile → snap (or autotile → context-disabled). Drop the
         // bypass flag and initialize snap-drag state as if the drag just
         // started on this snap screen. Remove the window from autotile
