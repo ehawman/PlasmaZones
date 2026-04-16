@@ -175,6 +175,7 @@ echo ""
 %{_bindir}/plasmazones-report
 
 # Libraries
+%{_libdir}/libPhosphorConfig.so*
 %{_libdir}/libPhosphorShell.so*
 %{_libdir}/libPhosphorRendering.so*
 %{_libdir}/libPhosphorLayer.so*
@@ -187,8 +188,11 @@ echo ""
 # Layer-shell QPA plugin (PhosphorShell)
 %{_libdir}/qt6/plugins/wayland-shell-integration/phosphorshell-qpa.so
 
-# PhosphorShell development headers, CMake config, and runtime data
-# (bundled shaders + wayland protocol XMLs installed to _datadir/phosphorshell/).
+# PhosphorConfig development headers and CMake config
+%{_includedir}/PhosphorConfig/
+%{_libdir}/cmake/PhosphorConfig/
+
+# PhosphorShell development headers and CMake config
 %{_includedir}/PhosphorShell/
 %{_libdir}/cmake/PhosphorShell/
 %{_datadir}/phosphorshell/

@@ -4,7 +4,7 @@
 #include "../windowtrackingadaptor.h"
 #include "internal.h"
 #include "persistenceworker.h"
-#include "../../config/configbackend_json.h"
+#include "../../config/configbackends.h"
 #include "../../core/interfaces.h"
 #include "../../core/virtualscreen.h"
 #include "../../core/layoutmanager.h"
@@ -15,7 +15,6 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
-#include "../../config/configbackend_qsettings.h"
 #include "../../config/configkeys.h"
 #include <QTimer>
 
@@ -262,7 +261,7 @@ void WindowTrackingAdaptor::saveState()
     // hand-off point: the worker processes requestWrite signals in queued
     // order, so dequeueing from the head in writeCompleted correctly
     // matches masks to completions even with multiple writes in flight.
-    auto* jsonBackend = dynamic_cast<JsonConfigBackend*>(m_sessionBackend.get());
+    auto* jsonBackend = dynamic_cast<PhosphorConfig::JsonBackend*>(m_sessionBackend.get());
     if (jsonBackend && m_persistenceWorker) {
         m_pendingWriteMasks.enqueue(dirty);
         m_persistenceWorker->enqueueWrite(jsonBackend->filePath(), jsonBackend->jsonRootSnapshot());
@@ -270,8 +269,8 @@ void WindowTrackingAdaptor::saveState()
         // Fallback synchronous path.
         //
         // This branch is only reachable when m_sessionBackend is not a
-        // JsonConfigBackend — i.e. tests that wire a memory-only backend.
-        // The production daemon always uses JsonConfigBackend, so the
+        // PhosphorConfig::JsonBackend — i.e. tests that wire a memory-only backend.
+        // The production daemon always uses PhosphorConfig::JsonBackend, so the
         // async/retry path above is the only one exercised outside of
         // the test harness.
         //
@@ -325,14 +324,21 @@ void WindowTrackingAdaptor::saveStateOnShutdown()
 
 void WindowTrackingAdaptor::loadState()
 {
-    // Read config directly from disk, bypassing Qt's QConfFile cache entirely.
-    // On daemon restart, Settings and LayoutManager create QSettings to the same
-    // config file during construction — before the old daemon finishes writing.
-    // Qt caches this stale read process-wide; ALL subsequent QSettings to the same
-    // path return cached (stale) data even though the file on disk is now correct.
-    // Bypassing QSettings for the read avoids this entirely.
-    const auto configMap = PlasmaZones::QSettingsConfigBackend::readConfigFromDisk();
-    const QString wt = ConfigKeys::windowTrackingGroup();
+    // Read config via the PhosphorConfig::IBackend group API (readString/readInt).
+    // This correctly handles values stored as native JSON objects/arrays
+    // (e.g. PendingRestoreQueues, PreTileGeometries) — the group's readString()
+    // serializes them back to compact JSON strings.
+    //
+    // The previous approach used readJsonConfigFromDisk() which flattened the
+    // entire config into a QMap. Its flattener recursed into native JSON objects
+    // as if they were config groups, making object-type values like
+    // PendingRestoreQueues invisible to key lookups — the root cause of the
+    // window restore bug after v2 config migration.
+    //
+    // Sync the shared backend first so any in-memory writes (e.g., from a
+    // concurrent saveState()) are flushed to disk before we read.
+    m_sessionBackend->sync();
+    auto tracking = m_sessionBackend->group(ConfigKeys::windowTrackingGroup());
     auto readVal = [&](const QString& key, const QString& def = QString()) -> QString {
         return tracking->readString(key, def);
     };
