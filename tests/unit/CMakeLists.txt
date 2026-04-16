@@ -230,6 +230,25 @@ target_link_libraries(test_snap_assist_virtual PRIVATE Qt6::Test Qt6::Core Qt6::
 add_test(NAME test_snap_assist_virtual COMMAND test_snap_assist_virtual)
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# core/ — LayerSurface + computeLayerSize Tests
+# ═══════════════════════════════════════════════════════════════════════════════
+add_executable(test_layersurface core/test_layersurface.cpp)
+target_link_libraries(test_layersurface PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::WaylandClientPrivate Wayland::Client plasmazones_core)
+# PhosphorShell private QPA headers + generated protocol headers
+target_include_directories(test_layersurface PRIVATE
+    ${CMAKE_BINARY_DIR}/src                              # plasmazones_export.h
+    ${CMAKE_SOURCE_DIR}/phosphorshell/src                # private QPA headers
+    ${CMAKE_BINARY_DIR}/phosphorshell                    # phosphorshell_export.h
+    ${CMAKE_BINARY_DIR}/phosphorshell/generated-protocols  # wlr-layer-shell protocol header
+)
+add_test(NAME test_layersurface COMMAND test_layersurface)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# core/ — Support Report Tests (redaction, generation)
+# ═══════════════════════════════════════════════════════════════════════════════
+pz_add_test(test_support_report core/test_support_report.cpp)
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # core/ — Zone Detection Tests (layout, service)
 # ═══════════════════════════════════════════════════════════════════════════════
 pz_add_test(test_zone_detection_layout core/test_zone_detection_layout.cpp)
