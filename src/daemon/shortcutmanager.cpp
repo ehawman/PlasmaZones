@@ -350,10 +350,149 @@ ShortcutManager::ShortcutManager(Settings* settings, LayoutManager* layoutManage
     // This matches the IBackend lifecycle documented on
     // PortalBackend::unregisterShortcut.
 
-    // Settings::settingsChanged() fires both on individual setter emits AND
-    // on bulk load (KCM reload). A single connect handles both cases; the
-    // Registry internally no-ops rebinds that don't change the sequence, so
-    // there's no cost to the full-table refresh pattern.
+    // Quick layout shortcuts (1-9)
+    connect(m_settings, &Settings::quickLayout1ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(0);
+    });
+    connect(m_settings, &Settings::quickLayout2ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(1);
+    });
+    connect(m_settings, &Settings::quickLayout3ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(2);
+    });
+    connect(m_settings, &Settings::quickLayout4ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(3);
+    });
+    connect(m_settings, &Settings::quickLayout5ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(4);
+    });
+    connect(m_settings, &Settings::quickLayout6ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(5);
+    });
+    connect(m_settings, &Settings::quickLayout7ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(6);
+    });
+    connect(m_settings, &Settings::quickLayout8ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(7);
+    });
+    connect(m_settings, &Settings::quickLayout9ShortcutChanged, this, [this]() {
+        updateQuickLayoutShortcut(8);
+    });
+
+    // Keyboard navigation - connect to settings changes
+    connect(m_settings, &Settings::moveWindowLeftShortcutChanged, this, &ShortcutManager::updateMoveWindowLeftShortcut);
+    connect(m_settings, &Settings::moveWindowRightShortcutChanged, this,
+            &ShortcutManager::updateMoveWindowRightShortcut);
+    connect(m_settings, &Settings::moveWindowUpShortcutChanged, this, &ShortcutManager::updateMoveWindowUpShortcut);
+    connect(m_settings, &Settings::moveWindowDownShortcutChanged, this, &ShortcutManager::updateMoveWindowDownShortcut);
+    connect(m_settings, &Settings::focusZoneLeftShortcutChanged, this, &ShortcutManager::updateFocusZoneLeftShortcut);
+    connect(m_settings, &Settings::focusZoneRightShortcutChanged, this, &ShortcutManager::updateFocusZoneRightShortcut);
+    connect(m_settings, &Settings::focusZoneUpShortcutChanged, this, &ShortcutManager::updateFocusZoneUpShortcut);
+    connect(m_settings, &Settings::focusZoneDownShortcutChanged, this, &ShortcutManager::updateFocusZoneDownShortcut);
+    connect(m_settings, &Settings::pushToEmptyZoneShortcutChanged, this,
+            &ShortcutManager::updatePushToEmptyZoneShortcut);
+    connect(m_settings, &Settings::restoreWindowSizeShortcutChanged, this,
+            &ShortcutManager::updateRestoreWindowSizeShortcut);
+    connect(m_settings, &Settings::toggleWindowFloatShortcutChanged, this,
+            &ShortcutManager::updateToggleWindowFloatShortcut);
+
+    // Swap window shortcuts
+    connect(m_settings, &Settings::swapWindowLeftShortcutChanged, this, &ShortcutManager::updateSwapWindowLeftShortcut);
+    connect(m_settings, &Settings::swapWindowRightShortcutChanged, this,
+            &ShortcutManager::updateSwapWindowRightShortcut);
+    connect(m_settings, &Settings::swapWindowUpShortcutChanged, this, &ShortcutManager::updateSwapWindowUpShortcut);
+    connect(m_settings, &Settings::swapWindowDownShortcutChanged, this, &ShortcutManager::updateSwapWindowDownShortcut);
+
+    // Snap to PhosphorZones::Zone by Number shortcuts (1-9)
+    connect(m_settings, &Settings::snapToZone1ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(0);
+    });
+    connect(m_settings, &Settings::snapToZone2ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(1);
+    });
+    connect(m_settings, &Settings::snapToZone3ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(2);
+    });
+    connect(m_settings, &Settings::snapToZone4ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(3);
+    });
+    connect(m_settings, &Settings::snapToZone5ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(4);
+    });
+    connect(m_settings, &Settings::snapToZone6ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(5);
+    });
+    connect(m_settings, &Settings::snapToZone7ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(6);
+    });
+    connect(m_settings, &Settings::snapToZone8ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(7);
+    });
+    connect(m_settings, &Settings::snapToZone9ShortcutChanged, this, [this]() {
+        updateSnapToZoneShortcut(8);
+    });
+
+    // Rotate Windows shortcuts
+    connect(m_settings, &Settings::rotateWindowsClockwiseShortcutChanged, this,
+            &ShortcutManager::updateRotateWindowsClockwiseShortcut);
+    connect(m_settings, &Settings::rotateWindowsCounterclockwiseShortcutChanged, this,
+            &ShortcutManager::updateRotateWindowsCounterclockwiseShortcut);
+
+    // Cycle Windows in PhosphorZones::Zone shortcuts
+    connect(m_settings, &Settings::cycleWindowForwardShortcutChanged, this,
+            &ShortcutManager::updateCycleWindowForwardShortcut);
+    connect(m_settings, &Settings::cycleWindowBackwardShortcutChanged, this,
+            &ShortcutManager::updateCycleWindowBackwardShortcut);
+
+    // Resnap to New PhosphorZones::Layout shortcut
+    connect(m_settings, &Settings::resnapToNewLayoutShortcutChanged, this,
+            &ShortcutManager::updateResnapToNewLayoutShortcut);
+
+    // Snap All Windows shortcut
+    connect(m_settings, &Settings::snapAllWindowsShortcutChanged, this, &ShortcutManager::updateSnapAllWindowsShortcut);
+
+    // PhosphorZones::Layout Picker shortcut
+    connect(m_settings, &Settings::layoutPickerShortcutChanged, this, &ShortcutManager::updateLayoutPickerShortcut);
+
+    // Toggle PhosphorZones::Layout Lock shortcut
+    connect(m_settings, &Settings::toggleLayoutLockShortcutChanged, this,
+            &ShortcutManager::updateToggleLayoutLockShortcut);
+
+    // Virtual Screen Swap shortcuts
+    connect(m_settings, &Settings::swapVirtualScreenLeftShortcutChanged, this,
+            &ShortcutManager::updateSwapVirtualScreenLeftShortcut);
+    connect(m_settings, &Settings::swapVirtualScreenRightShortcutChanged, this,
+            &ShortcutManager::updateSwapVirtualScreenRightShortcut);
+    connect(m_settings, &Settings::swapVirtualScreenUpShortcutChanged, this,
+            &ShortcutManager::updateSwapVirtualScreenUpShortcut);
+    connect(m_settings, &Settings::swapVirtualScreenDownShortcutChanged, this,
+            &ShortcutManager::updateSwapVirtualScreenDownShortcut);
+
+    // Rotate Virtual Screens shortcuts
+    connect(m_settings, &Settings::rotateVirtualScreensClockwiseShortcutChanged, this,
+            &ShortcutManager::updateRotateVirtualScreensClockwiseShortcut);
+    connect(m_settings, &Settings::rotateVirtualScreensCounterclockwiseShortcutChanged, this,
+            &ShortcutManager::updateRotateVirtualScreensCounterclockwiseShortcut);
+
+    // Autotile shortcut settings connections
+    connect(m_settings, &Settings::autotileToggleShortcutChanged, this, &ShortcutManager::updateToggleAutotileShortcut);
+    connect(m_settings, &Settings::autotileFocusMasterShortcutChanged, this,
+            &ShortcutManager::updateFocusMasterShortcut);
+    connect(m_settings, &Settings::autotileSwapMasterShortcutChanged, this, &ShortcutManager::updateSwapMasterShortcut);
+    connect(m_settings, &Settings::autotileIncMasterRatioShortcutChanged, this,
+            &ShortcutManager::updateIncMasterRatioShortcut);
+    connect(m_settings, &Settings::autotileDecMasterRatioShortcutChanged, this,
+            &ShortcutManager::updateDecMasterRatioShortcut);
+    connect(m_settings, &Settings::autotileIncMasterCountShortcutChanged, this,
+            &ShortcutManager::updateIncMasterCountShortcut);
+    connect(m_settings, &Settings::autotileDecMasterCountShortcutChanged, this,
+            &ShortcutManager::updateDecMasterCountShortcut);
+    connect(m_settings, &Settings::autotileRetileShortcutChanged, this, &ShortcutManager::updateRetileShortcut);
+
+    // Connect to general settingsChanged signal to handle KCM reload
+    // This is necessary because Settings::load() only emits settingsChanged(),
+    // not individual shortcut signals. When KCM saves and calls reloadSettings(),
+    // we need to refresh all shortcuts from the newly loaded values.
     connect(m_settings, &Settings::settingsChanged, this, &ShortcutManager::updateShortcuts);
 }
 
@@ -425,8 +564,70 @@ void ShortcutManager::updateShortcuts()
     if (m_entries.isEmpty()) {
         return;
     }
-    rebindAll();
-    m_registry->flush();
+
+    // Keyboard navigation shortcuts
+    updateMoveWindowLeftShortcut();
+    updateMoveWindowRightShortcut();
+    updateMoveWindowUpShortcut();
+    updateMoveWindowDownShortcut();
+    updateFocusZoneLeftShortcut();
+    updateFocusZoneRightShortcut();
+    updateFocusZoneUpShortcut();
+    updateFocusZoneDownShortcut();
+    updatePushToEmptyZoneShortcut();
+    updateRestoreWindowSizeShortcut();
+    updateToggleWindowFloatShortcut();
+
+    // Swap window shortcuts
+    updateSwapWindowLeftShortcut();
+    updateSwapWindowRightShortcut();
+    updateSwapWindowUpShortcut();
+    updateSwapWindowDownShortcut();
+
+    // Snap to PhosphorZones::Zone shortcuts (0-8 internally, 1-9 for users)
+    for (int i = 0; i < 9; ++i) {
+        updateSnapToZoneShortcut(i);
+    }
+
+    // Rotate Windows shortcuts
+    updateRotateWindowsClockwiseShortcut();
+    updateRotateWindowsCounterclockwiseShortcut();
+
+    // Resnap to New PhosphorZones::Layout shortcut
+    updateResnapToNewLayoutShortcut();
+
+    // Cycle Windows in PhosphorZones::Zone shortcuts
+    updateCycleWindowForwardShortcut();
+    updateCycleWindowBackwardShortcut();
+
+    // Snap All Windows shortcut
+    updateSnapAllWindowsShortcut();
+
+    // PhosphorZones::Layout Picker shortcut
+    updateLayoutPickerShortcut();
+
+    // Toggle PhosphorZones::Layout Lock shortcut
+    updateToggleLayoutLockShortcut();
+
+    // Virtual Screen Swap shortcuts
+    updateSwapVirtualScreenLeftShortcut();
+    updateSwapVirtualScreenRightShortcut();
+    updateSwapVirtualScreenUpShortcut();
+    updateSwapVirtualScreenDownShortcut();
+
+    // Rotate Virtual Screens shortcuts
+    updateRotateVirtualScreensClockwiseShortcut();
+    updateRotateVirtualScreensCounterclockwiseShortcut();
+
+    // Autotile shortcuts
+    updateToggleAutotileShortcut();
+    updateFocusMasterShortcut();
+    updateSwapMasterShortcut();
+    updateIncMasterRatioShortcut();
+    updateDecMasterRatioShortcut();
+    updateIncMasterCountShortcut();
+    updateDecMasterCountShortcut();
+    updateRetileShortcut();
 }
 
 void ShortcutManager::unregisterShortcuts()
@@ -440,49 +641,89 @@ void ShortcutManager::unregisterShortcuts()
     }
     m_entries.clear();
 
-    // Tear down the backend so any Portal session is closed and grabs are
-    // released compositor-side. KGlobalAccel and DBusTrigger backends are
-    // cheap to recreate; PortalBackend's CreateSession is a single async
-    // round-trip that's hidden by its existing m_flushRequested deferral.
-    // A subsequent registerShortcuts() will lazily recreate both.
-    m_registry.reset();
-    m_backend.reset();
+    // Clear all actions - the backend will unregister automatically when actions are deleted
+    // Use direct delete instead of deleteLater() because:
+    // 1. Actions have 'this' as parent, so deleteLater() + parent cleanup = double-free risk
+    // 2. We're in controlled context (destructor or explicit unregister) where immediate delete is safe
+
+    // Core shortcuts
+    DELETE_SHORTCUT(m_editorAction);
+    DELETE_SHORTCUT(m_settingsAction);
+    DELETE_SHORTCUT(m_previousLayoutAction);
+    DELETE_SHORTCUT(m_nextLayoutAction);
+
+    qDeleteAll(m_quickLayoutActions);
+    m_quickLayoutActions.clear();
+
+    // Keyboard navigation actions
+    DELETE_SHORTCUT(m_moveWindowLeftAction);
+    DELETE_SHORTCUT(m_moveWindowRightAction);
+    DELETE_SHORTCUT(m_moveWindowUpAction);
+    DELETE_SHORTCUT(m_moveWindowDownAction);
+    DELETE_SHORTCUT(m_focusZoneLeftAction);
+    DELETE_SHORTCUT(m_focusZoneRightAction);
+    DELETE_SHORTCUT(m_focusZoneUpAction);
+    DELETE_SHORTCUT(m_focusZoneDownAction);
+    DELETE_SHORTCUT(m_pushToEmptyZoneAction);
+    DELETE_SHORTCUT(m_restoreWindowSizeAction);
+    DELETE_SHORTCUT(m_toggleWindowFloatAction);
+
+    // Swap window actions
+    DELETE_SHORTCUT(m_swapWindowLeftAction);
+    DELETE_SHORTCUT(m_swapWindowRightAction);
+    DELETE_SHORTCUT(m_swapWindowUpAction);
+    DELETE_SHORTCUT(m_swapWindowDownAction);
+
+    // Swap virtual screen actions
+    DELETE_SHORTCUT(m_swapVirtualScreenLeftAction);
+    DELETE_SHORTCUT(m_swapVirtualScreenRightAction);
+    DELETE_SHORTCUT(m_swapVirtualScreenUpAction);
+    DELETE_SHORTCUT(m_swapVirtualScreenDownAction);
+
+    // Rotate virtual screens actions
+    DELETE_SHORTCUT(m_rotateVirtualScreensClockwiseAction);
+    DELETE_SHORTCUT(m_rotateVirtualScreensCounterclockwiseAction);
+
+    // Snap to PhosphorZones::Zone actions
+    qDeleteAll(m_snapToZoneActions);
+    m_snapToZoneActions.clear();
+
+    // Rotate Windows actions
+    DELETE_SHORTCUT(m_rotateWindowsClockwiseAction);
+    DELETE_SHORTCUT(m_rotateWindowsCounterclockwiseAction);
+
+    // Cycle Windows in PhosphorZones::Zone actions
+    DELETE_SHORTCUT(m_cycleWindowForwardAction);
+    DELETE_SHORTCUT(m_cycleWindowBackwardAction);
+
+    // Resnap to New PhosphorZones::Layout action
+    DELETE_SHORTCUT(m_resnapToNewLayoutAction);
+
+    // Snap All Windows action
+    DELETE_SHORTCUT(m_snapAllWindowsAction);
+
+    // PhosphorZones::Layout Picker action
+    DELETE_SHORTCUT(m_layoutPickerAction);
+
+    // Toggle PhosphorZones::Layout Lock action
+    DELETE_SHORTCUT(m_toggleLayoutLockAction);
+
+    // Autotile actions
+    DELETE_SHORTCUT(m_toggleAutotileAction);
+    DELETE_SHORTCUT(m_focusMasterAction);
+    DELETE_SHORTCUT(m_swapMasterAction);
+    DELETE_SHORTCUT(m_incMasterRatioAction);
+    DELETE_SHORTCUT(m_decMasterRatioAction);
+    DELETE_SHORTCUT(m_incMasterCountAction);
+    DELETE_SHORTCUT(m_decMasterCountAction);
+    DELETE_SHORTCUT(m_retileAction);
 }
 
 void ShortcutManager::registerAdhocShortcut(const QString& id, const QKeySequence& sequence, const QString& description,
                                             std::function<void()> callback)
 {
-    if (!m_registry) {
-        // Backend lifecycle: registerShortcuts() must run first so the
-        // Registry exists. Adhoc consumers (drag adaptor) wire up post-init
-        // in response to user actions, so this is a programming error if
-        // it ever fires.
-        qCWarning(lcShortcuts) << "registerAdhocShortcut(" << id
-                               << "): no registry — registerShortcuts() must be called before adhoc binding";
-        return;
-    }
-    // Adhoc registration during the initial settings-driven batch would race
-    // the batched BindShortcuts on the Portal backend (the per-batch Request
-    // subscription gets torn down mid-flight when the adhoc flush fires,
-    // leaving m_confirmedBound out of sync with the compositor). Real-world
-    // callers (WindowDragAdaptor Escape grab) all fire in response to user
-    // actions post-init — reject the call loudly if something changes that
-    // assumption rather than racing silently. Q_ASSERT_X would only fire in
-    // debug; use a runtime warning so release builds are protected too.
-    if (m_registrationInProgress) {
-        qCWarning(lcShortcuts) << "registerAdhocShortcut(" << id
-                               << "): called during initial registration — ignoring (would race BindShortcuts)";
-        return;
-    }
-    m_registry->bind(id, sequence, description, std::move(callback), /*persistent=*/false);
-    // Re-register path: a prior adhoc with the same id would have set
-    // currentSeq via bind() already; a second bind() preserves currentSeq by
-    // contract (to protect user rebinds on the settings-driven table), so
-    // force the requested sequence here for the adhoc case where the caller
-    // wants the new sequence to win. For a fresh id the rebind is a same-
-    // sequence short-circuit inside Registry.
-    m_registry->rebind(id, sequence);
-    m_registry->flush();
+    SETUP_SHORTCUT(m_editorAction, "Open PhosphorZones::Zone Editor", "open_editor", openEditorShortcut,
+                   &ShortcutManager::onOpenEditor);
 }
 
 void ShortcutManager::unregisterAdhocShortcut(const QString& id)
@@ -498,8 +739,37 @@ void ShortcutManager::unregisterAdhocShortcut(const QString& id)
 
 void ShortcutManager::rebindAll()
 {
-    for (const auto& e : std::as_const(m_entries)) {
-        m_registry->rebind(e.id, e.currentSeq());
+    SETUP_SHORTCUT(m_previousLayoutAction, "Previous PhosphorZones::Layout", "previous_layout", previousLayoutShortcut,
+                   &ShortcutManager::onPreviousLayout);
+    SETUP_SHORTCUT(m_nextLayoutAction, "Next PhosphorZones::Layout", "next_layout", nextLayoutShortcut,
+                   &ShortcutManager::onNextLayout);
+}
+
+void ShortcutManager::setupQuickLayoutShortcuts()
+{
+    // Clear existing actions - use direct delete for same reasons as unregisterShortcuts()
+    qDeleteAll(m_quickLayoutActions);
+    m_quickLayoutActions.clear();
+
+    const QString quickLayoutDefaults[] = {
+        ConfigDefaults::quickLayout1Shortcut(), ConfigDefaults::quickLayout2Shortcut(),
+        ConfigDefaults::quickLayout3Shortcut(), ConfigDefaults::quickLayout4Shortcut(),
+        ConfigDefaults::quickLayout5Shortcut(), ConfigDefaults::quickLayout6Shortcut(),
+        ConfigDefaults::quickLayout7Shortcut(), ConfigDefaults::quickLayout8Shortcut(),
+        ConfigDefaults::quickLayout9Shortcut()};
+
+    for (int i = 0; i < 9; ++i) {
+        auto* quickAction = new QAction(PzI18n::tr("Apply PhosphorZones::Layout %1").arg(i + 1), this);
+        quickAction->setObjectName(QStringLiteral("quick_layout_%1").arg(i + 1));
+        m_shortcutBackend->setDefaultShortcut(quickAction, QKeySequence(quickLayoutDefaults[i]));
+        m_shortcutBackend->setGlobalShortcut(quickAction, QKeySequence(m_settings->quickLayoutShortcut(i)));
+
+        const int layoutNumber = i + 1;
+        connect(quickAction, &QAction::triggered, this, [this, layoutNumber]() {
+            onQuickLayout(layoutNumber);
+        });
+
+        m_quickLayoutActions.append(quickAction);
     }
 }
 
@@ -508,44 +778,60 @@ void ShortcutManager::buildEntries()
     m_entries.clear();
     m_entries.reserve(std::size(kStaticEntries) + 9 + 9);
 
-    Settings* s = m_settings;
+    // Focus PhosphorZones::Zone shortcuts
+    SETUP_SHORTCUT(m_focusZoneLeftAction, "Focus PhosphorZones::Zone Left", "focus_zone_left", focusZoneLeftShortcut,
+                   &ShortcutManager::onFocusZoneLeft);
+    SETUP_SHORTCUT(m_focusZoneRightAction, "Focus PhosphorZones::Zone Right", "focus_zone_right",
+                   focusZoneRightShortcut, &ShortcutManager::onFocusZoneRight);
+    SETUP_SHORTCUT(m_focusZoneUpAction, "Focus PhosphorZones::Zone Up", "focus_zone_up", focusZoneUpShortcut,
+                   &ShortcutManager::onFocusZoneUp);
+    SETUP_SHORTCUT(m_focusZoneDownAction, "Focus PhosphorZones::Zone Down", "focus_zone_down", focusZoneDownShortcut,
+                   &ShortcutManager::onFocusZoneDown);
 
-    // Static table — one entry per row.
-    for (const auto& src : kStaticEntries) {
-        Entry e;
-        e.id = QString::fromLatin1(src.id);
-        e.defaultSeq = parseSequence(src.defGetter(), e.id);
-        e.description = PzI18n::tr(src.label);
-        const auto curGetter = src.curGetter;
-        const QString idCopy = e.id;
-        e.currentSeq = [s, curGetter, idCopy] {
-            return parseSequence((s->*curGetter)(), idCopy);
-        };
-        ShortcutManager* sm = this;
-        const auto fire = src.fire;
-        e.fire = [sm, fire] {
-            fire(sm);
-        };
-        m_entries.push_back(std::move(e));
-    }
+    // Additional navigation shortcuts
+    SETUP_SHORTCUT(m_pushToEmptyZoneAction, "Move Window to Empty PhosphorZones::Zone", "push_to_empty_zone",
+                   pushToEmptyZoneShortcut, &ShortcutManager::onPushToEmptyZone);
+    SETUP_SHORTCUT(m_restoreWindowSizeAction, "Restore Window Size", "restore_window_size", restoreWindowSizeShortcut,
+                   &ShortcutManager::onRestoreWindowSize);
+    SETUP_SHORTCUT(m_toggleWindowFloatAction, "Toggle Window Floating", "toggle_window_float",
+                   toggleWindowFloatShortcut, &ShortcutManager::onToggleWindowFloat);
+
+    qCInfo(lcShortcuts) << "Navigation shortcuts registered";
+}
+
+void ShortcutManager::setupSwapWindowShortcuts()
+{
+    SETUP_SHORTCUT(m_swapWindowLeftAction, "Swap Window Left", "swap_window_left", swapWindowLeftShortcut,
+                   &ShortcutManager::onSwapWindowLeft);
+    SETUP_SHORTCUT(m_swapWindowRightAction, "Swap Window Right", "swap_window_right", swapWindowRightShortcut,
+                   &ShortcutManager::onSwapWindowRight);
+    SETUP_SHORTCUT(m_swapWindowUpAction, "Swap Window Up", "swap_window_up", swapWindowUpShortcut,
+                   &ShortcutManager::onSwapWindowUp);
+    SETUP_SHORTCUT(m_swapWindowDownAction, "Swap Window Down", "swap_window_down", swapWindowDownShortcut,
+                   &ShortcutManager::onSwapWindowDown);
+
+    qCInfo(lcShortcuts) << "Swap window shortcuts registered (Meta+Ctrl+Alt+Arrow)";
+}
+
+void ShortcutManager::setupSnapToZoneShortcuts()
+{
+    // Clear existing actions
+    qDeleteAll(m_snapToZoneActions);
+    m_snapToZoneActions.clear();
+
+    const QString snapToZoneDefaults[] = {ConfigDefaults::snapToZone1Shortcut(), ConfigDefaults::snapToZone2Shortcut(),
+                                          ConfigDefaults::snapToZone3Shortcut(), ConfigDefaults::snapToZone4Shortcut(),
+                                          ConfigDefaults::snapToZone5Shortcut(), ConfigDefaults::snapToZone6Shortcut(),
+                                          ConfigDefaults::snapToZone7Shortcut(), ConfigDefaults::snapToZone8Shortcut(),
+                                          ConfigDefaults::snapToZone9Shortcut()};
 
     // Quick layout slots 1–9. Default getters indexed via kQuickLayoutDefaults;
     // current getter is Settings::quickLayoutShortcut(int) keyed by slot index.
     for (int i = 0; i < 9; ++i) {
-        Entry e;
-        e.id = quickLayoutId(i);
-        e.defaultSeq = parseSequence(kQuickLayoutDefaults[i](), e.id);
-        e.description = PzI18n::tr("Apply Layout %1").arg(i + 1);
-        const QString idCopy = e.id;
-        e.currentSeq = [s, i, idCopy] {
-            return parseSequence(s->quickLayoutShortcut(i), idCopy);
-        };
-        const int slot = i + 1;
-        e.fire = [this, slot] {
-            Q_EMIT quickLayoutRequested(slot);
-        };
-        m_entries.push_back(std::move(e));
-    }
+        auto* snapAction = new QAction(PzI18n::tr("Snap to PhosphorZones::Zone %1").arg(i + 1), this);
+        snapAction->setObjectName(QStringLiteral("snap_to_zone_%1").arg(i + 1));
+        m_shortcutBackend->setDefaultShortcut(snapAction, QKeySequence(snapToZoneDefaults[i]));
+        m_shortcutBackend->setGlobalShortcut(snapAction, QKeySequence(m_settings->snapToZoneShortcut(i)));
 
     // Snap-to-zone slots 1–9. Mirror of quick-layout slots — separate signal,
     // separate Settings getter, but identical structure.
@@ -565,5 +851,113 @@ void ShortcutManager::buildEntries()
         m_entries.push_back(std::move(e));
     }
 }
+
+void ShortcutManager::setupRotateWindowsShortcuts()
+{
+    SETUP_SHORTCUT(m_rotateWindowsClockwiseAction, "Rotate Windows Clockwise", "rotate_windows_clockwise",
+                   rotateWindowsClockwiseShortcut, &ShortcutManager::onRotateWindowsClockwise);
+    SETUP_SHORTCUT(m_rotateWindowsCounterclockwiseAction, "Rotate Windows Counterclockwise",
+                   "rotate_windows_counterclockwise", rotateWindowsCounterclockwiseShortcut,
+                   &ShortcutManager::onRotateWindowsCounterclockwise);
+
+    qCInfo(lcShortcuts) << "Rotate windows shortcuts registered (Meta+Ctrl+[ / Meta+Ctrl+])";
+}
+
+void ShortcutManager::setupSwapVirtualScreenShortcuts()
+{
+    SETUP_SHORTCUT(m_swapVirtualScreenLeftAction, "Swap Virtual Screen Left", "swap_virtual_screen_left",
+                   swapVirtualScreenLeftShortcut, &ShortcutManager::onSwapVirtualScreenLeft);
+    SETUP_SHORTCUT(m_swapVirtualScreenRightAction, "Swap Virtual Screen Right", "swap_virtual_screen_right",
+                   swapVirtualScreenRightShortcut, &ShortcutManager::onSwapVirtualScreenRight);
+    SETUP_SHORTCUT(m_swapVirtualScreenUpAction, "Swap Virtual Screen Up", "swap_virtual_screen_up",
+                   swapVirtualScreenUpShortcut, &ShortcutManager::onSwapVirtualScreenUp);
+    SETUP_SHORTCUT(m_swapVirtualScreenDownAction, "Swap Virtual Screen Down", "swap_virtual_screen_down",
+                   swapVirtualScreenDownShortcut, &ShortcutManager::onSwapVirtualScreenDown);
+
+    qCInfo(lcShortcuts) << "Swap virtual screen shortcuts registered (Meta+Ctrl+Shift+Arrow)";
+}
+
+void ShortcutManager::setupRotateVirtualScreensShortcuts()
+{
+    SETUP_SHORTCUT(m_rotateVirtualScreensClockwiseAction, "Rotate Virtual Screens Clockwise",
+                   "rotate_virtual_screens_clockwise", rotateVirtualScreensClockwiseShortcut,
+                   &ShortcutManager::onRotateVirtualScreensClockwise);
+    SETUP_SHORTCUT(m_rotateVirtualScreensCounterclockwiseAction, "Rotate Virtual Screens Counterclockwise",
+                   "rotate_virtual_screens_counterclockwise", rotateVirtualScreensCounterclockwiseShortcut,
+                   &ShortcutManager::onRotateVirtualScreensCounterclockwise);
+
+    qCInfo(lcShortcuts) << "Rotate virtual screens shortcuts registered (Meta+Ctrl+Shift+] / Meta+Ctrl+Shift+[)";
+}
+
+void ShortcutManager::setupCycleWindowsShortcuts()
+{
+    SETUP_SHORTCUT(m_cycleWindowForwardAction, "Cycle Window Forward in PhosphorZones::Zone", "cycle_window_forward",
+                   cycleWindowForwardShortcut, &ShortcutManager::onCycleWindowForward);
+    SETUP_SHORTCUT(m_cycleWindowBackwardAction, "Cycle Window Backward in PhosphorZones::Zone", "cycle_window_backward",
+                   cycleWindowBackwardShortcut, &ShortcutManager::onCycleWindowBackward);
+
+    qCInfo(lcShortcuts) << "Cycle windows shortcuts registered (Meta+Alt+. / Meta+Alt+,)";
+}
+
+void ShortcutManager::setupResnapToNewLayoutShortcut()
+{
+    SETUP_SHORTCUT(m_resnapToNewLayoutAction, "Reapply PhosphorZones::Layout to Windows", "resnap_to_new_layout",
+                   resnapToNewLayoutShortcut, &ShortcutManager::onResnapToNewLayout);
+
+    qCInfo(lcShortcuts) << "Resnap to new layout shortcut registered:" << m_settings->resnapToNewLayoutShortcut();
+}
+
+void ShortcutManager::setupSnapAllWindowsShortcut()
+{
+    SETUP_SHORTCUT(m_snapAllWindowsAction, "Snap All Windows to Zones", "snap_all_windows", snapAllWindowsShortcut,
+                   &ShortcutManager::onSnapAllWindows);
+
+    qCInfo(lcShortcuts) << "Snap all windows shortcut registered:" << m_settings->snapAllWindowsShortcut();
+}
+
+void ShortcutManager::setupLayoutPickerShortcut()
+{
+    SETUP_SHORTCUT(m_layoutPickerAction, "Open PhosphorZones::Layout Picker", "layout_picker", layoutPickerShortcut,
+                   &ShortcutManager::onLayoutPicker);
+
+    qCInfo(lcShortcuts) << "PhosphorZones::Layout picker shortcut registered:" << m_settings->layoutPickerShortcut();
+}
+
+void ShortcutManager::setupToggleLayoutLockShortcut()
+{
+    SETUP_SHORTCUT(m_toggleLayoutLockAction, "Toggle PhosphorZones::Layout Lock", "toggle_layout_lock",
+                   toggleLayoutLockShortcut, &ShortcutManager::onToggleLayoutLock);
+
+    qCInfo(lcShortcuts) << "Toggle layout lock shortcut registered:" << m_settings->toggleLayoutLockShortcut();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Autotile Shortcut Setup
+// ═══════════════════════════════════════════════════════════════════════════════
+
+void ShortcutManager::setupAutotileShortcuts()
+{
+    SETUP_SHORTCUT(m_toggleAutotileAction, "Toggle Autotile", "toggle_autotile", autotileToggleShortcut,
+                   &ShortcutManager::onToggleAutotile);
+    SETUP_SHORTCUT(m_focusMasterAction, "Focus Master Window", "focus_master", autotileFocusMasterShortcut,
+                   &ShortcutManager::onFocusMaster);
+    SETUP_SHORTCUT(m_swapMasterAction, "Swap with Master", "swap_master", autotileSwapMasterShortcut,
+                   &ShortcutManager::onSwapWithMaster);
+    SETUP_SHORTCUT(m_incMasterRatioAction, "Increase Master Ratio", "increase_master_ratio",
+                   autotileIncMasterRatioShortcut, &ShortcutManager::onIncreaseMasterRatio);
+    SETUP_SHORTCUT(m_decMasterRatioAction, "Decrease Master Ratio", "decrease_master_ratio",
+                   autotileDecMasterRatioShortcut, &ShortcutManager::onDecreaseMasterRatio);
+    SETUP_SHORTCUT(m_incMasterCountAction, "Increase Master Count", "increase_master_count",
+                   autotileIncMasterCountShortcut, &ShortcutManager::onIncreaseMasterCount);
+    SETUP_SHORTCUT(m_decMasterCountAction, "Decrease Master Count", "decrease_master_count",
+                   autotileDecMasterCountShortcut, &ShortcutManager::onDecreaseMasterCount);
+    SETUP_SHORTCUT(m_retileAction, "Retile Windows", "retile", autotileRetileShortcut, &ShortcutManager::onRetile);
+
+    qCInfo(lcShortcuts) << "Autotile shortcuts registered";
+}
+
+// Undefine macros to keep them local to this file
+#undef SETUP_SHORTCUT
+#undef DELETE_SHORTCUT
 
 } // namespace PlasmaZones

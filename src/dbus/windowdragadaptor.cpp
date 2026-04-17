@@ -26,15 +26,9 @@
 
 namespace PlasmaZones {
 
-// Stable id for the Escape cancel-overlay shortcut bound dynamically during
-// a drag. Matches the pre-library object name so kglobalshortcutsrc entries
-// created by earlier installs continue to resolve. QLatin1String is constexpr-
-// constructible from a string literal in Qt 6, so we pay zero per-call
-// conversion at the IAdhocRegistrar boundary (QString accepts it implicitly).
-static constexpr auto kCancelOverlayId = QLatin1String("cancel_overlay_during_drag");
-
-WindowDragAdaptor::WindowDragAdaptor(IOverlayService* overlay, IZoneDetector* detector, LayoutManager* layoutManager,
-                                     ISettings* settings, WindowTrackingAdaptor* windowTracking, QObject* parent)
+WindowDragAdaptor::WindowDragAdaptor(IOverlayService* overlay, PhosphorZones::IZoneDetector* detector,
+                                     LayoutManager* layoutManager, ISettings* settings,
+                                     WindowTrackingAdaptor* windowTracking, QObject* parent)
     : QDBusAbstractAdaptor(parent)
     , m_overlayService(overlay)
     , m_zoneDetector(detector)
@@ -59,15 +53,16 @@ WindowDragAdaptor::WindowDragAdaptor(IOverlayService* overlay, IZoneDetector* de
     }
 
     // Connect to layout change signals to invalidate cached zone geometry mid-drag
-    // Uses LayoutManager (concrete) because ILayoutManager is a pure interface without signals
+    // Uses LayoutManager (concrete) because PhosphorZones::ILayoutManager is a pure interface without signals
     connect(m_layoutManager, &LayoutManager::activeLayoutChanged, this, &WindowDragAdaptor::onLayoutChanged);
-    connect(m_layoutManager, &LayoutManager::layoutAssigned, this, [this](const QString&, int, Layout*) {
+    connect(m_layoutManager, &LayoutManager::layoutAssigned, this, [this](const QString&, int, PhosphorZones::Layout*) {
         onLayoutChanged();
     });
 
-    // Escape shortcut to cancel overlay during drag: bound into the Registry
-    // on drag start (see registerCancelOverlayShortcut) and released on end
-    // so the global Escape grab doesn't persist between drags.
+    // Escape shortcut to cancel overlay during drag (registered when drag starts, unregistered when drag ends)
+    m_cancelOverlayAction = new QAction(PzI18n::tr("Cancel PhosphorZones::Zone Overlay"), this);
+    m_cancelOverlayAction->setObjectName(QStringLiteral("cancel_overlay_during_drag"));
+    connect(m_cancelOverlayAction, &QAction::triggered, this, &WindowDragAdaptor::cancelSnap);
 
     // When snap assist is dismissed (selection, timeout, etc.), unregister the Escape shortcut
     // that was kept alive during dragStopped() for the snap assist phase
@@ -184,8 +179,8 @@ bool WindowDragAdaptor::anyTriggerHeld(const QVector<ParsedTrigger>& triggers, Q
     return false;
 }
 
-QRectF WindowDragAdaptor::computeCombinedZoneGeometry(const QVector<Zone*>& zones, QScreen* screen, Layout* layout,
-                                                      const QString& screenId) const
+QRectF WindowDragAdaptor::computeCombinedZoneGeometry(const QVector<PhosphorZones::Zone*>& zones, QScreen* screen,
+                                                      PhosphorZones::Layout* layout, const QString& screenId) const
 {
     if (zones.isEmpty()) {
         return QRectF();
@@ -469,7 +464,7 @@ void WindowDragAdaptor::hideOverlayAndSelector()
         didIdle = true;
     }
 
-    // Zone selector (different QQuickWindow, also Vulkan-backed) is
+    // PhosphorZones::Zone selector (different QQuickWindow, also Vulkan-backed) is
     // still destroyed on hide. It only shows when the user hovers a
     // configured selector trigger, so it's not in the drop-then-activate
     // hot path that triggers the NVIDIA deadlock. Revisit if selector
@@ -571,7 +566,7 @@ void WindowDragAdaptor::onLayoutChanged()
     // This handles the case where user changes layout via hotkey/GUI while dragging
     // On next dragMoved(), fresh geometry will be calculated from the new layout
     if (!m_draggedWindowId.isEmpty()) {
-        qCInfo(lcDbusWindow) << "Layout changed mid-drag, clearing cached zone state";
+        qCInfo(lcDbusWindow) << "PhosphorZones::Layout changed mid-drag, clearing cached zone state";
         m_currentZoneId.clear();
         m_currentZoneGeometry = QRect();
         m_currentMultiZoneGeometry = QRect();
