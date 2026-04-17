@@ -176,31 +176,7 @@ void Settings::load()
     loadZoneSelectorConfig(m_configBackend);
     loadPerScreenOverrides(m_configBackend);
 
-    // Rendering backend
-    {
-        auto rendering = m_configBackend->group(ConfigDefaults::renderingGroup());
-        m_renderingBackend = ConfigDefaults::normalizeRenderingBackend(
-            rendering->readString(ConfigDefaults::backendKey(), ConfigDefaults::renderingBackend()));
-    }
-    {
-        auto display = m_configBackend->group(QStringLiteral("Display"));
-        loadDisplayConfig(*display);
-    }
-    {
-        auto appearance = m_configBackend->group(QStringLiteral("Appearance"));
-        loadAppearanceConfig(*appearance);
-    }
-    {
-        auto zones = m_configBackend->group(QStringLiteral("Zones"));
-        loadZoneGeometryConfig(*zones);
-    }
-    loadBehaviorConfig(m_configBackend.get());
-    {
-        auto zoneSelector = m_configBackend->group(QStringLiteral("ZoneSelector"));
-        loadZoneSelectorConfig(*zoneSelector);
-    }
-    loadPerScreenOverrides(m_configBackend.get());
-    loadVirtualScreenConfigs(m_configBackend.get());
+    // Rendering backend is backed by m_store — nothing to load here.
 
     // Shaders is backed by m_store — nothing to load here. Getters read
     // through the store on demand, with the schema's validator clamping
@@ -375,41 +351,7 @@ void Settings::save()
     // Ordering is backed by m_store — setters persist immediately.
     saveEditorConfig(m_configBackend);
 
-    // Rendering backend
-    {
-        auto display = m_configBackend->group(QStringLiteral("Display"));
-        saveDisplayConfig(*display);
-    }
-    {
-        auto appearance = m_configBackend->group(QStringLiteral("Appearance"));
-        saveAppearanceConfig(*appearance);
-    }
-    {
-        auto zones = m_configBackend->group(QStringLiteral("Zones"));
-        saveZoneGeometryConfig(*zones);
-    }
-    saveBehaviorConfig(m_configBackend.get());
-    {
-        auto zoneSelector = m_configBackend->group(QStringLiteral("ZoneSelector"));
-        saveZoneSelectorConfig(*zoneSelector);
-    }
-    saveAllPerScreenOverrides(m_configBackend.get());
-    saveVirtualScreenConfigs(m_configBackend.get());
-    {
-        auto globalShortcuts = m_configBackend->group(QStringLiteral("GlobalShortcuts"));
-        saveShortcutConfig(*globalShortcuts);
-    }
-    saveAutotilingConfig(m_configBackend.get());
-    {
-        auto ordering = m_configBackend->group(ConfigDefaults::orderingGroup());
-        ordering->writeString(ConfigDefaults::snappingLayoutOrderKey(), m_snappingLayoutOrder.join(QLatin1Char(',')));
-        ordering->writeString(ConfigDefaults::tilingAlgorithmOrderKey(), m_tilingAlgorithmOrder.join(QLatin1Char(',')));
-    }
-    {
-        auto editor = m_configBackend->group(ConfigDefaults::editorGroup());
-        saveEditorConfig(*editor);
-    }
-
+    // Rendering backend is backed by m_store — setter persists directly.
     // Shaders is backed by m_store — setters write to the backend
     // immediately, so save() only needs to flush alongside everything else.
 
@@ -680,6 +622,24 @@ PZ_STORE_GET(int, animationSequenceMode, animationsGroup, sequenceModeKey, int)
 PZ_STORE_SET_INT(setAnimationSequenceMode, animationsGroup, sequenceModeKey, animationSequenceModeChanged)
 PZ_STORE_GET(int, animationStaggerInterval, animationsGroup, staggerIntervalKey, int)
 PZ_STORE_SET_INT(setAnimationStaggerInterval, animationsGroup, staggerIntervalKey, animationStaggerIntervalChanged)
+
+// ── Rendering (PhosphorConfig::Store-backed) ────────────────────────────────
+// Validator (normalizeRenderingBackend in the schema) coerces unknown values
+// to a known backend, so a hand-edited "Rendering.Backend = foobar" reads
+// back as the default on next load.
+
+PZ_STORE_GET(QString, renderingBackend, renderingGroup, backendKey, QString)
+PZ_STORE_SET_STRING(setRenderingBackend, renderingGroup, backendKey, renderingBackendChanged)
+
+// ── Performance (PhosphorConfig::Store-backed) ──────────────────────────────
+
+PZ_STORE_GET(int, pollIntervalMs, performanceGroup, pollIntervalMsKey, int)
+PZ_STORE_SET_INT(setPollIntervalMs, performanceGroup, pollIntervalMsKey, pollIntervalMsChanged)
+PZ_STORE_GET(int, minimumZoneSizePx, performanceGroup, minimumZoneSizePxKey, int)
+PZ_STORE_SET_INT(setMinimumZoneSizePx, performanceGroup, minimumZoneSizePxKey, minimumZoneSizePxChanged)
+PZ_STORE_GET(int, minimumZoneDisplaySizePx, performanceGroup, minimumZoneDisplaySizePxKey, int)
+PZ_STORE_SET_INT(setMinimumZoneDisplaySizePx, performanceGroup, minimumZoneDisplaySizePxKey,
+                 minimumZoneDisplaySizePxChanged)
 
 // ── reset / color helpers ────────────────────────────────────────────────────
 
