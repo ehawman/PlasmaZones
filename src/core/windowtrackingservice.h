@@ -1175,6 +1175,25 @@ public:
     /// are included. Pass 0 or omit to disable desktop filtering.
     QSet<QUuid> buildOccupiedZoneSet(const QString& screenFilter = QString(), int desktopFilter = 0) const;
 
+public:
+    /**
+     * @brief Current app class for a windowId, preferring the live registry.
+     *
+     * Equivalent to PhosphorIdentity::WindowId::extractAppId() when no registry is attached. With
+     * a registry, returns the latest appId for the instance id — so snap rule
+     * matching against a freshly-renamed window (Electron/CEF) sees the
+     * current class.
+     */
+    QString currentAppIdFor(const QString& anyWindowId) const;
+
+    /**
+     * @brief Canonicalize for read-only callers (no map mutation).
+     *
+     * Delegates to the registry's canonicalizeForLookup when available.
+     * Unit tests that don't attach a registry get a passthrough.
+     */
+    QString canonicalizeForLookup(const QString& rawWindowId) const;
+
 private:
     // Dependencies
     LayoutManager* m_layoutManager;
