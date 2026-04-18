@@ -42,7 +42,7 @@ enum class NavigationDirection {
  * below. The actual key-grab mechanism (KGlobalAccel / XDG Portal /
  * D-Bus trigger) is selected inside the PhosphorShortcuts library.
  */
-class ShortcutManager : public QObject, public Phosphor::Shortcuts::IAdhocRegistrar
+class ShortcutManager : public QObject, public Phosphor::Shortcuts::Integration::IAdhocRegistrar
 {
     Q_OBJECT
 
@@ -253,8 +253,28 @@ private:
         std::function<void()> fire;
     };
 
+    // Adhoc registration deferred because the initial settings-driven
+    // registration batch was in flight when the caller arrived. Drained from
+    // the Registry ready() callback so subsystems that bind shortcuts in
+    // response to user actions (e.g. WindowDragAdaptor's Escape cancel on
+    // drag start) don't silently lose their grab when the drag fires in the
+    // first few hundred ms after daemon startup on a Portal compositor.
+    struct PendingAdhocOp
+    {
+        enum Kind {
+            Register,
+            Unregister
+        };
+        Kind kind;
+        QString id;
+        QKeySequence sequence;
+        QString description;
+        std::function<void()> callback;
+    };
+
     void buildEntries();
     void rebindAll();
+    void drainPendingAdhocOps();
 
     Settings* m_settings = nullptr;
     LayoutManager* m_layoutManager = nullptr;
@@ -262,70 +282,8 @@ private:
     std::unique_ptr<Phosphor::Shortcuts::IBackend> m_backend;
     std::unique_ptr<Phosphor::Shortcuts::Registry> m_registry;
 
-    // Keyboard navigation actions
-    QAction* m_moveWindowLeftAction = nullptr;
-    QAction* m_moveWindowRightAction = nullptr;
-    QAction* m_moveWindowUpAction = nullptr;
-    QAction* m_moveWindowDownAction = nullptr;
-    QAction* m_focusZoneLeftAction = nullptr;
-    QAction* m_focusZoneRightAction = nullptr;
-    QAction* m_focusZoneUpAction = nullptr;
-    QAction* m_focusZoneDownAction = nullptr;
-    QAction* m_pushToEmptyZoneAction = nullptr;
-    QAction* m_restoreWindowSizeAction = nullptr;
-    QAction* m_toggleWindowFloatAction = nullptr;
-
-    // Swap window actions
-    QAction* m_swapWindowLeftAction = nullptr;
-    QAction* m_swapWindowRightAction = nullptr;
-    QAction* m_swapWindowUpAction = nullptr;
-    QAction* m_swapWindowDownAction = nullptr;
-
-    // Swap virtual screen actions
-    QAction* m_swapVirtualScreenLeftAction = nullptr;
-    QAction* m_swapVirtualScreenRightAction = nullptr;
-    QAction* m_swapVirtualScreenUpAction = nullptr;
-    QAction* m_swapVirtualScreenDownAction = nullptr;
-
-    // Rotate virtual screens actions
-    QAction* m_rotateVirtualScreensClockwiseAction = nullptr;
-    QAction* m_rotateVirtualScreensCounterclockwiseAction = nullptr;
-
-    // Snap to PhosphorZones::Zone by Number actions
-    QVector<QAction*> m_snapToZoneActions;
-
-    // Rotate Windows actions
-    QAction* m_rotateWindowsClockwiseAction = nullptr;
-    QAction* m_rotateWindowsCounterclockwiseAction = nullptr;
-
-    // Cycle Windows in PhosphorZones::Zone actions
-    QAction* m_cycleWindowForwardAction = nullptr;
-    QAction* m_cycleWindowBackwardAction = nullptr;
-
-    // Resnap to New PhosphorZones::Layout action
-    QAction* m_resnapToNewLayoutAction = nullptr;
-
-    // Snap All Windows action
-    QAction* m_snapAllWindowsAction = nullptr;
-
-    // PhosphorZones::Layout Picker action
-    QAction* m_layoutPickerAction = nullptr;
-
-    // Toggle PhosphorZones::Layout Lock action
-    QAction* m_toggleLayoutLockAction = nullptr;
-
-    // Autotile actions
-    QAction* m_toggleAutotileAction = nullptr;
-    QAction* m_focusMasterAction = nullptr;
-    QAction* m_swapMasterAction = nullptr;
-    QAction* m_incMasterRatioAction = nullptr;
-    QAction* m_decMasterRatioAction = nullptr;
-    QAction* m_incMasterCountAction = nullptr;
-    QAction* m_decMasterCountAction = nullptr;
-    QAction* m_retileAction = nullptr;
-
-    // Shortcut backend (KGlobalAccel, Portal, or D-Bus trigger fallback)
-    std::unique_ptr<IShortcutBackend> m_shortcutBackend;
+    QVector<Entry> m_entries;
+    QVector<PendingAdhocOp> m_pendingAdhocOps;
 
     bool m_registrationInProgress = false;
     bool m_settingsDirty = false;
