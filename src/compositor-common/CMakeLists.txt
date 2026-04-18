@@ -20,7 +20,10 @@ add_library(plasmazones_compositor_common STATIC
     snap_assist_filter.h
     trigger_parser.cpp
     trigger_parser.h
-    screen_id.cpp
+    # screen_id.cpp moved to libs/phosphor-identity (PhosphorIdentity::ScreenId).
+    # `screen_id.h` here is a backward-compat shim that re-exports
+    # PhosphorIdentity::ScreenId as PlasmaZones::ScreenIdUtils so the KWin
+    # effect's existing `#include "screen_id.h"` keeps working.
     screen_id.h
     # window_id moved to libs/phosphor-identity. Consumers include
     # <PhosphorIdentity/WindowId.h> directly — no forwarding shim.

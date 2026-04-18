@@ -41,7 +41,7 @@ ScreenAdaptor::ScreenAdaptor(QObject* parent)
             Q_EMIT screenAdded(id);
         });
         if (hadVirtual) {
-            auto* mgr2 = ScreenManager::instance();
+            auto* mgr2 = screenManager();
             if (mgr2) {
                 m_lastEmittedEffectiveIds = mgr2->effectiveScreenIds();
             }
@@ -50,7 +50,7 @@ ScreenAdaptor::ScreenAdaptor(QObject* parent)
             // ScreenManager may not be fully initialized yet — defer a re-check
             // so virtual screen signals are emitted once the event loop settles.
             QTimer::singleShot(0, this, [this, physId]() {
-                auto* mgr = ScreenManager::instance();
+                auto* mgr = screenManager();
                 if (!mgr) {
                     return;
                 }
@@ -81,7 +81,7 @@ ScreenAdaptor::ScreenAdaptor(QObject* parent)
         // Cache effective screen IDs in a member map so they can be updated when
         // virtualScreensChanged fires. When screenRemoved fires, ScreenManager may
         // have already cleaned up virtual screen data, so we rely on cached IDs.
-        auto* mgrForCache = ScreenManager::instance();
+        auto* mgrForCache = screenManager();
         if (mgrForCache && mgrForCache->hasVirtualScreens(physId)) {
             m_cachedEffectiveIdsPerScreen[physId] = mgrForCache->virtualScreenIdsFor(physId);
         }
@@ -103,7 +103,7 @@ ScreenAdaptor::ScreenAdaptor(QObject* parent)
         });
 
         // Cache effective screen IDs in member map (same rationale as screenAdded above).
-        auto* mgrForExisting = ScreenManager::instance();
+        auto* mgrForExisting = screenManager();
         if (mgrForExisting && mgrForExisting->hasVirtualScreens(cachedId)) {
             m_cachedEffectiveIdsPerScreen[cachedId] = mgrForExisting->virtualScreenIdsFor(cachedId);
         }
@@ -119,10 +119,10 @@ ScreenAdaptor::ScreenAdaptor(QObject* parent)
     // listeners (KWin effect) refetch their virtual screen state at runtime.
     // Without this, runtime add/remove only updates the daemon — the effect keeps
     // stale defs until something else triggers fetchAllVirtualScreenConfigs.
-    if (auto* mgr = ScreenManager::instance()) {
+    if (auto* mgr = screenManager()) {
         auto refreshAndEmit = [this](const QString& physId) {
             invalidateScreenInfoCache();
-            auto* m = ScreenManager::instance();
+            auto* m = screenManager();
             if (m && m->hasVirtualScreens(physId)) {
                 m_cachedEffectiveIdsPerScreen[physId] = m->virtualScreenIdsFor(physId);
             } else {
@@ -169,7 +169,7 @@ void ScreenAdaptor::invalidateScreenInfoCache()
 
 bool ScreenAdaptor::emitForEffectiveScreens(const QString& physId, const std::function<void(const QString&)>& emitFn)
 {
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (mgr) {
         bool hadVirtual = mgr->hasVirtualScreens(physId);
         const QStringList ids = mgr->effectiveIdsForPhysical(physId);
@@ -187,7 +187,7 @@ QStringList ScreenAdaptor::getScreens()
     // Return effective screen IDs (virtual screens when configured, physical otherwise)
     // so consumers (settings app, KCM) see virtual screens as first-class entries.
     // Falls back to physical screen IDs when ScreenManager is unavailable.
-    return ScreenManager::effectiveScreenIdsWithFallback();
+    return effectiveScreenIdsWithFallback();
 }
 
 QString ScreenAdaptor::getScreenInfo(const QString& screenId)
@@ -210,7 +210,7 @@ QString ScreenAdaptor::getScreenInfo(const QString& screenId)
 
     // For virtual screens, resolve the backing physical screen for metadata
     // (manufacturer, model, refresh rate) and use ScreenManager for geometry
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     const QScreen* screen = DbusHelpers::resolvePhysicalQScreen(screenId);
 
     if (screen) {
@@ -289,7 +289,7 @@ QString ScreenAdaptor::getPrimaryScreen()
     }
     // If the primary monitor is subdivided into virtual screens, return the
     // first effective (virtual) screen ID so callers can use it for layout lookups.
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (mgr && mgr->hasVirtualScreens(physId)) {
         const QStringList vsIds = mgr->virtualScreenIdsFor(physId);
         if (!vsIds.isEmpty()) {
@@ -316,7 +316,7 @@ QString ScreenAdaptor::getScreenId(const QString& connectorName)
 QString ScreenAdaptor::getVirtualScreenConfig(const QString& physicalScreenId)
 {
     // Virtual screens: use ScreenManager's VS-aware available geometry
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (mgr && VirtualScreenId::isVirtual(screenId)) {
         return mgr->screenAvailableGeometry(screenId);
     }
@@ -335,140 +335,12 @@ QString ScreenAdaptor::getVirtualScreenConfig(const QString& physicalScreenId)
         qCWarning(lcDbus) << "getVirtualScreenConfig: no ScreenManager instance";
         return QString();
     }
-
-    VirtualScreenConfig config = mgr->virtualScreenConfig(physicalScreenId);
-
-    QJsonObject root;
-    root[JsonKeys::PhysicalScreenId] = physicalScreenId;
-
-    QJsonArray screensArr;
-    for (const auto& vs : config.screens) {
-        QJsonObject screenObj;
-        screenObj[JsonKeys::Id] = vs.id;
-        screenObj[JsonKeys::Index] = vs.index;
-        screenObj[JsonKeys::DisplayName] = vs.displayName;
-        screenObj[JsonKeys::Region] = QJsonObject{{JsonKeys::X, vs.region.x()},
-                                                  {JsonKeys::Y, vs.region.y()},
-                                                  {JsonKeys::Width, vs.region.width()},
-                                                  {JsonKeys::Height, vs.region.height()}};
-        screensArr.append(screenObj);
-    }
-    root[JsonKeys::Screens] = screensArr;
-
-    return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact));
-}
-
-void ScreenAdaptor::setVirtualScreenConfig(const QString& physicalScreenId, const QString& configJson)
-{
-    if (physicalScreenId.isEmpty()) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: empty physicalScreenId";
-        return;
-    }
-    if (VirtualScreenId::isVirtual(physicalScreenId)) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: expected physical screen ID, got virtual:" << physicalScreenId;
-        return;
-    }
-
-    auto* mgr = ScreenManager::instance();
-    if (!mgr) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: no ScreenManager instance";
-        return;
-    }
-
-    QJsonParseError parseError;
-    QJsonDocument doc = QJsonDocument::fromJson(configJson.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: invalid JSON:" << parseError.errorString();
-        return;
-    }
-
-    QJsonObject root = doc.object();
-    QJsonArray screensArr = root[JsonKeys::Screens].toArray();
-
-    VirtualScreenConfig config;
-    config.physicalScreenId = physicalScreenId;
-    QSet<int> seenIndices;
-
-    for (const auto& entry : screensArr) {
-        QJsonObject screenObj = entry.toObject();
-        QJsonObject regionObj = screenObj[JsonKeys::Region].toObject();
-
-        VirtualScreenDef def;
-        def.index = screenObj[JsonKeys::Index].toInt();
-        def.id = VirtualScreenId::make(physicalScreenId, def.index);
-        def.physicalScreenId = physicalScreenId;
-        def.displayName = screenObj[JsonKeys::DisplayName].toString();
-        def.region = QRectF(regionObj[JsonKeys::X].toDouble(), regionObj[JsonKeys::Y].toDouble(),
-                            regionObj[JsonKeys::Width].toDouble(), regionObj[JsonKeys::Height].toDouble());
-
-        // Validate region coordinates are within [0.0, 1.0] bounds (relative geometry)
-        constexpr qreal tolerance = 1e-6;
-        const qreal rx = def.region.x();
-        const qreal ry = def.region.y();
-        const qreal rw = def.region.width();
-        const qreal rh = def.region.height();
-        constexpr qreal minSize = 0.01;
-        if (rx < -tolerance || ry < -tolerance || rw < minSize || rh < minSize || rx + rw > 1.0 + tolerance
-            || ry + rh > 1.0 + tolerance) {
-            qCWarning(lcDbus) << "setVirtualScreenConfig: dropping virtual screen" << def.index << "for"
-                              << physicalScreenId << "- invalid region: x=" << rx << "y=" << ry << "w=" << rw
-                              << "h=" << rh << "(all coordinates must be within [0.0, 1.0])";
-            continue;
-        }
-
-        // Skip duplicate indices — two entries with the same index would
-        // generate the same virtual screen ID, silently clobbering one.
-        if (seenIndices.contains(def.index)) {
-            qCWarning(lcDbus) << "setVirtualScreenConfig: skipping duplicate virtual screen index" << def.index << "for"
-                              << physicalScreenId;
-            continue;
-        }
-        seenIndices.insert(def.index);
-
-        config.screens.append(def);
-    }
-
-    // Basic sanity: must have at least 2 screens (full validation in ScreenManager)
-    if (config.screens.size() < 2) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: need at least 2 screens for subdivision";
-        return;
-    }
-
-    // Enforce upper bound from ConfigDefaults
-    if (config.screens.size() > ConfigDefaults::maxVirtualScreensPerPhysical()) {
-        qCWarning(lcDbus) << "setVirtualScreenConfig: too many virtual screens" << config.screens.size() << "(max"
-                          << ConfigDefaults::maxVirtualScreensPerPhysical() << ")";
-        return;
-    }
-
-    mgr->setVirtualScreenConfig(physicalScreenId, config);
-}
-
-QStringList ScreenAdaptor::getPhysicalScreens()
-{
-    QStringList result;
-    auto* mgr = ScreenManager::instance();
-    if (!mgr) {
-        return result;
-    }
-    for (const auto* screen : mgr->screens()) {
-        result.append(Utils::screenIdentifier(screen));
-    }
-    return result;
-}
-
-QString ScreenAdaptor::getEffectiveScreenAt(int x, int y)
-{
-    auto* mgr = ScreenManager::instance();
-    if (!mgr) {
-        return QString();
-    }
-    return mgr->effectiveScreenAt(QPoint(x, y));
+    return actualAvailableGeometry(screen);
 }
 
 QRect ScreenAdaptor::getScreenGeometry(const QString& screenId)
 {
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (mgr) {
         QRect geo = mgr->screenGeometry(screenId);
         if (geo.isValid()) {
@@ -491,7 +363,7 @@ QString ScreenAdaptor::getVirtualScreenConfig(const QString& physicalScreenId)
         return QString();
     }
 
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (!mgr) {
         qCWarning(lcDbus) << "getVirtualScreenConfig: no ScreenManager instance";
         return QString();
@@ -649,7 +521,7 @@ QString ScreenAdaptor::rotateVirtualScreens(const QString& physicalScreenId, boo
 QStringList ScreenAdaptor::getPhysicalScreens()
 {
     QStringList result;
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (!mgr) {
         return result;
     }
@@ -661,7 +533,7 @@ QStringList ScreenAdaptor::getPhysicalScreens()
 
 QString ScreenAdaptor::getEffectiveScreenAt(int x, int y)
 {
-    auto* mgr = ScreenManager::instance();
+    auto* mgr = screenManager();
     if (!mgr) {
         return QString();
     }
