@@ -26,6 +26,7 @@
 #include <QGuiApplication>
 #include <QPointer>
 #include <QScreen>
+#include <PhosphorScreens/ScreenIdentity.h>
 
 namespace PlasmaZones {
 
@@ -408,9 +409,9 @@ static QScreen* findTargetScreen(const QString& targetScreen)
         // is proportional, so the physical geometry is the correct reference.
         const QString physId = VirtualScreenId::extractPhysicalId(m_targetScreen);
         for (QScreen* screen : QGuiApplication::screens()) {
-            if (Utils::screenIdentifier(screen) == physId || screen->name() == physId
-                || Utils::screenIdentifier(screen) == m_targetScreen || screen->name() == m_targetScreen) {
-                return screen->geometry().size();
+            if (Phosphor::Screens::ScreenIdentity::identifierFor(screen) == targetScreen
+                || screen->name() == targetScreen) {
+                return screen;
             }
         }
     }
@@ -476,11 +477,11 @@ void EditorController::refreshUsableAreaInsets()
             return;
         }
         fullGeom = screen->geometry();
-        screenId = Utils::screenIdentifier(screen);
+        screenId = Phosphor::Screens::ScreenIdentity::identifierFor(screen);
     }
 
     // Query the daemon for both full and available geometry via D-Bus.
-    // The daemon's ScreenManager handles VS IDs natively.
+    // The daemon's Phosphor::Screens::ScreenManager handles VS IDs natively.
     QDBusMessage geoMsg = QDBusMessage::createMethodCall(
         QString::fromLatin1(DBus::ServiceName), QString::fromLatin1(DBus::ObjectPath),
         QString::fromLatin1(DBus::Interface::Screen), QStringLiteral("getScreenGeometry"));
