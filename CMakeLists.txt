@@ -333,6 +333,7 @@ add_subdirectory(libs/phosphor-jsonloader) # generic JSON directory loader with 
 # PHOSPHOR_ANIMATION_QUICK as a transitive dependency.
 set(PHOSPHOR_ANIMATION_QML ON CACHE BOOL "Build org.phosphor.animation QML module")
 add_subdirectory(libs/phosphor-animation)   # motion-runtime primitives (curves, springs, profiles)
+add_subdirectory(libs/phosphor-audio)       # audio spectrum provider (CAVA backend)
 
 # Source directories
 add_subdirectory(src)
