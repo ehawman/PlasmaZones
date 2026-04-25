@@ -447,6 +447,41 @@ public:
     PZ_CONFIG_GROUP(autotileScreenGroupPrefix, "AutotileScreen:")
     PZ_CONFIG_GROUP(snappingScreenGroupPrefix, "SnappingScreen:")
 
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Legacy v1 key accessors — used ONLY by migration code.
+    // Some names are identical to their v2 counterparts (marked "= v2") because
+    // the group name didn't change — only the keys inside were restructured.
+    // They exist as separate accessors so migration code reads unambiguously as
+    // "reading from v1 source" vs "writing to v2 destination".
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    PZ_CONFIG_GROUP(v1ActivationGroup, "Activation")
+    PZ_CONFIG_GROUP(v1DisplayGroup, "Display")
+    PZ_CONFIG_GROUP(v1AppearanceGroup, "Appearance")
+    PZ_CONFIG_GROUP(v1ZonesGroup, "Zones")
+    PZ_CONFIG_GROUP(v1BehaviorGroup, "Behavior")
+    PZ_CONFIG_GROUP(v1ExclusionsGroup, "Exclusions") // = v2 exclusionsGroup
+    PZ_CONFIG_GROUP(v1ZoneSelectorGroup, "ZoneSelector")
+    PZ_CONFIG_GROUP(v1AutotilingGroup, "Autotiling")
+    PZ_CONFIG_GROUP(v1AutotileShortcutsGroup, "AutotileShortcuts")
+    PZ_CONFIG_GROUP(v1AnimationsGroup, "Animations") // = v2 animationsGroup
+    // v1 animation per-field keys — Phase-4 migration packs these into the
+    // v2 `Profile` JSON blob (see configmigration.cpp::migrateV1ToV2).
+    // The accessors exist solely so migration code is unambiguous about
+    // "reading legacy field" vs "reading new blob"; production reads after
+    // migration go through `Profile::JsonField*` constants.
+    PZ_CONFIG_KEY(v1AnimationsEnabledKey, "AnimationsEnabled")
+    PZ_CONFIG_KEY(v1AnimationDurationKey, "AnimationDuration")
+    PZ_CONFIG_KEY(v1AnimationEasingCurveKey, "AnimationEasingCurve")
+    PZ_CONFIG_KEY(v1AnimationMinDistanceKey, "AnimationMinDistance")
+    PZ_CONFIG_KEY(v1AnimationSequenceModeKey, "AnimationSequenceMode")
+    PZ_CONFIG_KEY(v1AnimationStaggerIntervalKey, "AnimationStaggerInterval")
+    PZ_CONFIG_GROUP(v1GlobalShortcutsGroup, "GlobalShortcuts")
+    PZ_CONFIG_GROUP(v1EditorGroup, "Editor") // = v2 editorGroup
+    PZ_CONFIG_GROUP(v1OrderingGroup, "Ordering") // = v2 orderingGroup
+    PZ_CONFIG_GROUP(v1RenderingGroup, "Rendering") // = v2 renderingGroup
+    PZ_CONFIG_GROUP(v1ShadersGroup, "Shaders") // = v2 shadersGroup
+
 private:
     // Non-instantiable
     ConfigKeys() = delete;
