@@ -226,6 +226,7 @@ target_link_libraries(plasmazones_core
         PhosphorAnimation::PhosphorAnimation
         PhosphorConfig::PhosphorConfig
         PhosphorEngineApi::PhosphorEngineApi
+        PhosphorTileEngine::PhosphorTileEngine
         PhosphorIdentity::PhosphorIdentity
         PhosphorLayoutApi::PhosphorLayoutApi
         PhosphorProtocol::PhosphorProtocol
