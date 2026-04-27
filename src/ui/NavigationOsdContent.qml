@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
-import org.phosphor.animation
 
 /**
  * Navigation OSD content — Item-rooted body for use either inside the

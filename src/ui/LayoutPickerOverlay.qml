@@ -3,6 +3,8 @@
 
 import QtQuick
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import org.plasmazones.common as QFZCommon
 
 /**
  * Layout Picker Overlay Window — Wayland layer-shell host for LayoutPickerContent.
