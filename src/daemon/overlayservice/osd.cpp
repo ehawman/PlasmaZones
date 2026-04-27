@@ -225,8 +225,13 @@ void OverlayService::showLayoutOsdImpl(PhosphorZones::Layout* layout, const QStr
                          : PhosphorZones::LayoutUtils::zonesToVariantList(layout, PhosphorZones::ZoneField::Full));
     writeFontProperties(window, m_settings);
 
-    sizeAndCenterOsd(window, surface, physScreen, screenGeom);
-    QMetaObject::invokeMethod(window, "show");
+    qreal layoutAR = PhosphorLayout::ScreenClassification::aspectRatioForClass(layout->aspectRatioClass(), aspectRatio);
+    sizeAndCenterOsd(window, surface, physScreen, screenGeom, layoutAR);
+    // Phase 5: Surface::show() drives SurfaceAnimator (osd.show + osd.pop);
+    // restartDismissTimer kicks the QML auto-dismiss Timer that emits
+    // dismissRequested → surface->hide().
+    surface->show();
+    QMetaObject::invokeMethod(window, "restartDismissTimer");
     qCInfo(lcOverlay) << (locked ? "Locked" : "Layout") << "OSD: layout=" << layout->name() << "screen=" << screenId;
 }
 
@@ -296,8 +301,9 @@ void OverlayService::showLayoutOsd(const QString& id, const QString& name, const
     writeQmlProperty(window, QStringLiteral("zones"), zones);
     writeFontProperties(window, m_settings);
 
-    sizeAndCenterOsd(window, surface, physScreen, screenGeom);
-    QMetaObject::invokeMethod(window, "show");
+    sizeAndCenterOsd(window, surface, physScreen, screenGeom, layoutAR);
+    surface->show();
+    QMetaObject::invokeMethod(window, "restartDismissTimer");
     qCInfo(lcOverlay) << "Layout OSD: name=" << name << "category=" << category << "screen=" << screenId;
 }
 
@@ -330,8 +336,9 @@ void OverlayService::showDisabledOsd(const QString& reason, const QString& scree
     writeQmlProperty(window, QStringLiteral("zones"), QVariantList());
     writeFontProperties(window, m_settings);
 
-    sizeAndCenterOsd(window, surface, physScreen, screenGeom);
-    QMetaObject::invokeMethod(window, "show");
+    sizeAndCenterOsd(window, surface, physScreen, screenGeom, aspectRatio);
+    surface->show();
+    QMetaObject::invokeMethod(window, "restartDismissTimer");
     qCInfo(lcOverlay) << "Disabled OSD: reason=" << reason << "screen=" << screenId;
 }
 
@@ -433,8 +440,13 @@ void OverlayService::createNotificationWindow(const QString& screenId, QScreen* 
     const auto role = PzRoles::OsdBase.withScopePrefix(
         QStringLiteral("plasmazones-notification-%1-%2").arg(screenId).arg(m_surfaceManager->nextScopeGeneration()));
 
-    auto* surface =
-        createLayerSurface(QUrl(QStringLiteral("qrc:/ui/NotificationOverlay.qml")), physScreen, role, "notification");
+    // Phase 5: keepMappedOnHide=true so SurfaceAnimator drives opacity for
+    // the visual fade and the library handles Qt.WindowTransparentForInput
+    // on hide. Surface stays Qt-visible across cycles — the warm-up pre-
+    // creation pattern stays intact.
+    auto* surface = createLayerSurface(QUrl(QStringLiteral("qrc:/ui/LayoutOsd.qml")), physScreen, role, "layout OSD",
+                                       QVariantMap(), std::nullopt, std::nullopt,
+                                       /*keepMappedOnHide=*/true);
     if (!surface) {
         qCWarning(lcOverlay) << "Failed to create notification window for screen=" << screenId
                              << "— suppressing further attempts until screen is replugged";
@@ -442,14 +454,16 @@ void OverlayService::createNotificationWindow(const QString& screenId, QScreen* 
         return;
     }
 
-    // The host Window's Loader instantiates LayoutOsdContent /
-    // NavigationOsdContent on demand when C++ writes the `mode` property
-    // before each show; the surface itself stays warmed for the daemon's
-    // lifetime so subsequent shows reuse the Vulkan swapchain.
     auto& state = m_screenStates[screenId];
-    state.notificationSurface = surface;
-    state.notificationWindow = surface->window();
-    state.notificationPhysScreen = physScreen;
+    state.layoutOsdSurface = surface;
+    state.layoutOsdWindow = surface->window();
+    state.layoutOsdPhysScreen = physScreen;
+
+    // Wire the QML auto-dismiss timer's `dismissRequested()` signal to
+    // Surface::hide() — drives the SurfaceAnimator's beginHide which
+    // animates opacity to zero. Without this connection the dismissTimer
+    // would have nothing to call (Phase 5 removed the QML hide() function).
+    QObject::connect(state.layoutOsdWindow, SIGNAL(dismissRequested()), surface, SLOT(hide()));
 }
 
 void OverlayService::destroyNotificationWindow(const QString& screenId)
@@ -598,8 +612,11 @@ void OverlayService::showNavigationOsd(bool success, const QString& action, cons
     // calls above return.
     sizeAndCenterOsd(window, navSurface, physScreen, navScreenGeom);
 
-    // Show with animation
-    QMetaObject::invokeMethod(window, "show");
+    // Phase 5: Surface::show() drives the SurfaceAnimator (osd.show + osd.pop);
+    // restartDismissTimer kicks the QML auto-dismiss Timer that emits
+    // dismissRequested → surface->hide().
+    navSurface->show();
+    QMetaObject::invokeMethod(window, "restartDismissTimer");
 
     qCInfo(lcOverlay) << "Showing navigation OSD: success=" << success << "action=" << action << "reason=" << reason
                       << "highlightedZones=" << highlightedZoneIds;
@@ -611,10 +628,50 @@ void OverlayService::showNavigationOsd(bool success, const QString& action, cons
 // showNavigationOsd() itself (the OSD's ~1000 ms dismiss timer is far
 // longer than the dedup window, so any dismiss is always past the
 // relevant timeout by the time it fires — no manual clear needed).
-//
-// The previous per-mode createNavigationOsdWindow / destroyNavigationOsdWindow
-// pair is gone post-Phase-2: navigation OSDs share the per-screen
-// NotificationOverlay surface created by createNotificationWindow above,
-// so a single create/destroy pair serves both OSD modes.
+
+void OverlayService::createNavigationOsdWindow(const QString& screenId, QScreen* physScreen)
+{
+    if (m_screenStates.contains(screenId) && m_screenStates[screenId].navigationOsdSurface) {
+        return;
+    }
+
+    const auto role = PzRoles::NavigationOsd.withScopePrefix(
+        QStringLiteral("plasmazones-navigation-osd-%1-%2").arg(screenId).arg(m_surfaceManager->nextScopeGeneration()));
+
+    // Phase 5 keepMappedOnHide=true (same rationale as createLayoutOsdWindow).
+    auto* surface =
+        createLayerSurface(QUrl(QStringLiteral("qrc:/ui/NavigationOsd.qml")), physScreen, role, "navigation OSD",
+                           QVariantMap(), std::nullopt, std::nullopt, /*keepMappedOnHide=*/true);
+    if (!surface) {
+        m_navigationOsdCreationFailed.insert(screenId, true);
+        return;
+    }
+
+    auto& state = m_screenStates[screenId];
+    state.navigationOsdSurface = surface;
+    state.navigationOsdWindow = surface->window();
+    state.navigationOsdPhysScreen = physScreen;
+    m_navigationOsdCreationFailed.remove(screenId);
+
+    // Wire the QML dismiss-timer signal to Surface::hide() — same pattern
+    // as createLayoutOsdWindow above. Without this the dismissTimer fires
+    // dismissRequested() into an unconnected signal and the OSD never
+    // visually dismisses.
+    QObject::connect(state.navigationOsdWindow, SIGNAL(dismissRequested()), surface, SLOT(hide()));
+}
+
+void OverlayService::destroyNavigationOsdWindow(const QString& screenId)
+{
+    auto it = m_screenStates.find(screenId);
+    if (it != m_screenStates.end()) {
+        if (it->navigationOsdSurface) {
+            it->navigationOsdSurface->deleteLater();
+            it->navigationOsdSurface = nullptr;
+            it->navigationOsdWindow = nullptr;
+        }
+        it->navigationOsdPhysScreen = nullptr;
+    }
+    m_navigationOsdCreationFailed.remove(screenId);
+}
 
 } // namespace PlasmaZones

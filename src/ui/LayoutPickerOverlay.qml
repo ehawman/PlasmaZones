@@ -32,62 +32,153 @@ Window {
 
     id: root
 
-    property alias layouts: content.layouts
-    property alias activeLayoutId: content.activeLayoutId
-    property alias globalAutoAssign: content.globalAutoAssign
-    property alias screenAspectRatio: content.screenAspectRatio
-    property alias backgroundColor: content.backgroundColor
-    property alias textColor: content.textColor
-    property alias highlightColor: content.highlightColor
-    property alias inactiveColor: content.inactiveColor
-    property alias borderColor: content.borderColor
-    property alias activeOpacity: content.activeOpacity
-    property alias inactiveOpacity: content.inactiveOpacity
-    property alias fontFamily: content.fontFamily
-    property alias fontSizeScale: content.fontSizeScale
-    property alias fontWeight: content.fontWeight
-    property alias fontItalic: content.fontItalic
-    property alias fontUnderline: content.fontUnderline
-    property alias fontStrikeout: content.fontStrikeout
-    property alias locked: content.locked
-    property alias selectedIndex: content.selectedIndex
-    // Legacy alias for snapassist.cpp:417's `m_layoutPickerWindow->property("_pickerDismissed")`
-    // read. Underscore prefix preserved.
-    property alias _pickerDismissed: content.dismissed
+    // Layout data (array of layout objects with id, name, zones, category, autoAssign)
+    property var layouts: []
+    property string activeLayoutId: ""
+    // Mirrors the global "Auto-assign for all layouts" master toggle (#370).
+    // Forwarded into LayoutCard so the category badge shows effective state.
+    property bool globalAutoAssign: false
+    // Screen info for aspect ratio
+    property real screenAspectRatio: 16 / 9
+    readonly property real safeAspectRatio: Math.max(0.5, Math.min(4, screenAspectRatio))
+    // Theme colors
+    property color backgroundColor: Kirigami.Theme.backgroundColor
+    property color textColor: Kirigami.Theme.textColor
+    property color highlightColor: Kirigami.Theme.highlightColor
+    // Zone appearance (set from C++ settings for consistency with zone selector)
+    property color inactiveColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.4)
+    property color borderColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.9)
+    property real activeOpacity: 0.5
+    property real inactiveOpacity: 0.3
+    // Font properties for zone number labels
+    property string fontFamily: ""
+    property real fontSizeScale: 1
+    property int fontWeight: Font.Bold
+    property bool fontItalic: false
+    property bool fontUnderline: false
+    property bool fontStrikeout: false
+    property bool locked: false
+    // Phase 5: surface lifecycle + show/hide animations are entirely library-
+    // driven. PhosphorAnimationLayer::SurfaceAnimator (registered for
+    // PzRoles::LayoutPicker) drives this Window's content opacity + container
+    // scale via its `osd.show` / `osd.pop` / `osd.hide` profiles; the
+    // PhosphorLayer::Surface state machine handles `Qt.WindowTransparentForInput`
+    // on the underlying QWindow during the hide cycle. The previous
+    // `_pickerDismissed` flag + `showAnimation` / `hideAnimation` blocks are
+    // gone.
+    // Current keyboard selection index — binding is intentionally broken on first
+    // keyboard/mouse interaction; the picker is recreated each time so this is safe.
+    property int selectedIndex: {
+        for (var i = 0; i < layouts.length; i++) {
+            if (layouts[i].id === activeLayoutId)
+                return i;
 
     // Public C++ signal contract — connected at snapassist.cpp:662-663.
     signal layoutSelected(string layoutId)
+    /// User-initiated dismiss request (backdrop click, Escape). C++ event
+    /// filter and the OverlayService::hideLayoutPicker slot translate this
+    /// into Surface::hide() — which then drives the library animator.
     signal dismissed()
 
-    // Show with animation. Activates the layer surface so keyboard shortcuts
-    // (Return/Enter/Arrow keys, all owned by the content Item) reach this
-    // Window's focus chain.
-    function show() {
-        visible = true;
-        content.show();
-        requestActivate();
+    function moveSelection(dx, dy) {
+        if (layoutCount === 0 || root.locked)
+            return ;
+
+        var col = selectedIndex % gridColumns;
+        var row = Math.floor(selectedIndex / gridColumns);
+        col = (col + dx + gridColumns) % gridColumns;
+        row = (row + dy + gridRows) % gridRows;
+        var newIndex = row * gridColumns + col;
+        if (newIndex >= layoutCount) {
+            // Clamp to last valid item in the target row
+            var lastColInRow = Math.min(gridColumns, layoutCount - row * gridColumns) - 1;
+            newIndex = row * gridColumns + Math.min(col, lastColInRow);
+        }
+        selectedIndex = Math.max(0, Math.min(layoutCount - 1, newIndex));
     }
 
-    function hide() {
-        content.hide();
+    function confirmSelection() {
+        if (root.locked)
+            return ;
+
+        if (selectedIndex >= 0 && selectedIndex < layoutCount) {
+            var layout = layouts[selectedIndex];
+            root.layoutSelected(layout.id);
+        }
     }
 
-    flags: Qt.FramelessWindowHint | Qt.Tool | (content.dismissed ? Qt.WindowTransparentForInput : 0)
+    // Window configuration. Static flags — Phase 5 surface lifecycle owns
+    // `Qt.WindowTransparentForInput` on the underlying QWindow during the
+    // hide cycle (Surface::Impl::drive sets the flag when keepMappedOnHide
+    // routes through beginHide). A QML binding here would fight the
+    // library's setFlag.
+    flags: Qt.FramelessWindowHint | Qt.Tool
     color: "transparent"
     // Start hidden; show() flips this once and never back. The layer surface
     // stays mapped after first show so the next show() reuses the warmed
     // Vulkan swapchain — see file-level comment.
     visible: false
 
-    LayoutPickerContent {
-        id: content
+    // Layout constants — match ZoneSelectorLayout (zoneselectorlayout.h)
+    QtObject {
+        id: metrics
+
+        // Container chrome
+        readonly property int containerPadding: Kirigami.Units.gridUnit * 2
+        readonly property int paddingSide: Kirigami.Units.gridUnit
+        readonly property int containerRadius: Kirigami.Units.largeSpacing * 2
+        readonly property int indicatorSpacing: Kirigami.Units.gridUnit
+        // Card preview
+        readonly property int previewWidth: 160
+    }
+
+    // Keyboard handling (Escape is handled by C++ eventFilter for reliable Wayland support)
+    Shortcut {
+        sequence: "Return"
+        onActivated: confirmSelection()
+    }
+
+    Shortcut {
+        sequence: "Enter"
+        onActivated: confirmSelection()
+    }
+
+    Shortcut {
+        sequence: "Left"
+        onActivated: moveSelection(-1, 0)
+    }
+
+    Shortcut {
+        sequence: "Right"
+        onActivated: moveSelection(1, 0)
+    }
+
+    Shortcut {
+        sequence: "Up"
+        onActivated: moveSelection(0, -1)
+    }
+
+    Shortcut {
+        sequence: "Down"
+        onActivated: moveSelection(0, 1)
+    }
+
+    // Content wrapper. Opacity defaults to 1 — the SurfaceAnimator drives
+    // window.contentItem opacity for show/hide so this child stays at 1
+    // and inherits visibility from the parent fade.
+    Item {
+        id: contentWrapper
 
         anchors.fill: parent
-        // Forward the content's internal layoutSelected to the Window's
-        // public signal — preserves snapassist.cpp's existing
-        // SIGNAL(layoutSelected(QString)) connection target.
-        onLayoutSelected: function(layoutId) {
-            root.layoutSelected(layoutId);
+
+        // Backdrop — click outside to dismiss (transparent, no dim). The
+        // C++ side hooks dismissed() to OverlayService::hideLayoutPicker,
+        // which calls Surface::hide() and drives the animator.
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.dismissed()
+            Accessible.name: i18n("Dismiss layout picker")
+            Accessible.role: Accessible.Button
         }
         // Re-emit dismissed() exactly once when the hide animation's
         // ScriptAction flips the content's dismissed back to true. Matches

@@ -17,7 +17,18 @@ import org.phosphor.animation
  * forwards C++ property writes via aliases and binds Qt.WindowTransparentForInput
  * to the public `dismissed` state.
  */
-Item {
+Window {
+    // Note: Accessible properties moved to container (Window doesn't support Accessible)
+    // contentWrapper
+    // (No signals — see matching comment in LayoutOsd.qml. The dismiss
+    // mechanism is the _osdDismissed flip in hideAnimation's ScriptAction.)
+    // Phase 5: surface lifecycle + show/hide animations are entirely library-
+    // driven. PhosphorAnimationLayer::SurfaceAnimator (registered for
+    // PzRoles::NavigationOsd, same shape as LayoutOsd) drives Window.contentItem
+    // opacity + scale via its `osd.show` / `osd.pop` / `osd.hide` profiles;
+    // PhosphorLayer::Surface handles `Qt.WindowTransparentForInput` on the
+    // underlying QWindow during the hide cycle.
+
     id: root
 
     // Navigation feedback data
@@ -169,19 +180,23 @@ Item {
             return i18n("Action completed");
         }
     }
-    // Public dismiss state used by the hosting Window's flags binding to
-    // toggle Qt.WindowTransparentForInput. True while the OSD is logically
-    // hidden (pre-first-show or after a full hide animation), cleared by
-    // show(), set again at the end of hideAnimation. NOT tied to opacity —
-    // discrete flip on show/dismiss only, so the host's input-region flag
-    // doesn't churn during the fade.
-    property bool dismissed: true
-    // Content-driven desired size, exposed for the hosting Window (or Loader
-    // host) to read after C++ writes action/reason/zones. Mirrors the live
-    // measurement of container's content so the host can size its layer
-    // surface to fit the rendered text.
+    // Content-driven desired size, exposed for C++ to read after writing
+    // action/reason/zones. Mirrors the width/height bindings below but stays
+    // live even when C++ later calls setWidth/setHeight (which detaches the
+    // Window width binding but leaves this readonly property intact). Used
+    // by OverlayService::showNavigationOsd to size the layer window based
+    // on the rendered message length rather than a hardcoded constant.
     readonly property int contentDesiredWidth: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
     readonly property int contentDesiredHeight: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
+
+    /// Auto-dismiss request emitted by the dismissTimer. C++ side hooks this
+    /// to OverlayService → Surface::hide().
+    signal dismissRequested()
+
+    /// Restart the auto-dismiss timer from C++ on every show.
+    function restartDismissTimer() {
+        dismissTimer.restart();
+    }
 
     // Helper function to normalize UUID format for comparison
     // Handles both "{uuid}" and "uuid" formats by stripping braces
@@ -230,120 +245,33 @@ Item {
         }
     }
 
-    // Show the OSD with animation
-    function show() {
-        // Stop any running animations to prevent conflicts
-        showAnimation.stop();
-        hideAnimation.stop();
-        dismissTimer.stop();
-        // Reset state for fresh animation
-        root.opacity = 0;
-        container.scale = 0.8;
-        root.dismissed = false;
-        showAnimation.start();
-        dismissTimer.restart();
-    }
+    // Window configuration — Phase 5 surface lifecycle owns
+    // Qt.WindowTransparentForInput on the underlying QWindow during hide.
+    flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+    color: "transparent"
+    // Size based on container (which is inside contentWrapper)
+    width: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
+    height: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
+    // Start hidden; first Surface::show() flips visible=true.
+    visible: false
 
-    // Hide the OSD with animation. After first show, root.opacity is the
-    // sole driver of the visible/invisible toggle — the host Window stays
-    // Qt-visible to preserve the Wayland layer-shell wl_surface and Vulkan
-    // swap chain across hide/show cycles, with input-region releases
-    // gated on `dismissed` via the host's flags binding.
-    function hide() {
-        if (root.dismissed)
-            return ;
-
-        showAnimation.stop();
-        dismissTimer.stop();
-        hideAnimation.start();
-    }
-
-    // Animated by show/hide animations. Item.opacity works on Wayland where
-    // Window.opacity does not — the previous standalone NavigationOsd.qml
-    // wrapped the content in a contentWrapper Item for exactly this reason;
-    // now that the root IS that Item, the wrapper layer is gone.
-    opacity: 0
-
-    // Auto-dismiss timer
+    // Auto-dismiss timer. Emits a signal that C++ hooks to Surface::hide().
     Timer {
         id: dismissTimer
 
         interval: root.displayDuration
-        onTriggered: root.hide()
+        onTriggered: root.dismissRequested()
     }
 
-    // Show animation — see matching comment in LayoutOsd.qml for the
-    // osd.show / osd.pop split rationale (preserves the OutBack scale
-    // overshoot from the pre-PhosphorMotion design). durationOverride
-    // binds to root.fadeInDuration / fadeOutDuration so consumers that
-    // override those properties still drive the timing.
-    ParallelAnimation {
-        id: showAnimation
-
-        PhosphorMotionAnimation {
-            target: root
-            properties: "opacity"
-            from: 0
-            to: 1
-            profile: "osd.show"
-            durationOverride: root.fadeInDuration
-        }
-
-        PhosphorMotionAnimation {
-            target: container
-            properties: "scale"
-            from: 0.8
-            to: 1
-            profile: "osd.pop"
-            durationOverride: root.fadeInDuration
-        }
-
+    // (Phase 5: showAnimation / hideAnimation removed — library drives.)
+    Item {
+        id: _phase5Placeholder
     }
 
-    // Hide animation
-    SequentialAnimation {
-        id: hideAnimation
-
-        ParallelAnimation {
-            PhosphorMotionAnimation {
-                target: root
-                properties: "opacity"
-                to: 0
-                profile: "osd.hide"
-                durationOverride: root.fadeOutDuration
-            }
-
-            PhosphorMotionAnimation {
-                target: container
-                properties: "scale"
-                to: 0.9
-                profile: "osd.hide"
-                durationOverride: root.fadeOutDuration
-            }
-
-        }
-
-        ScriptAction {
-            script: {
-                // Flip dismissed so the host Window's flags binding engages
-                // Qt.WindowTransparentForInput. Window.visible is intentionally
-                // not toggled — see the host's hide()-related comment.
-                root.dismissed = true;
-            }
-        }
-
-    }
-
-    // Shadow effect
-    MultiEffect {
-        source: container
-        anchors.fill: container
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.5)
-        shadowBlur: 1
-        shadowVerticalOffset: 4
-        shadowHorizontalOffset: 0
-    }
+    // Content wrapper. Opacity defaults to 1 — the SurfaceAnimator drives
+    // window.contentItem opacity for show/hide.
+    Item {
+        id: contentWrapper
 
     // Main container - matches LayoutOsd format exactly
     Rectangle {
@@ -383,8 +311,59 @@ Item {
     // even if the wl_surface input region hasn't been updated yet.
     MouseArea {
         anchors.fill: parent
-        enabled: !root.dismissed
-        onClicked: root.hide()
+
+        // Shadow effect
+        MultiEffect {
+            source: container
+            anchors.fill: container
+            shadowEnabled: true
+            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowBlur: 1
+            shadowVerticalOffset: 4
+            shadowHorizontalOffset: 0
+        }
+
+        // Main container - matches LayoutOsd format exactly
+        Rectangle {
+            id: container
+
+            Accessible.name: i18n("Navigation feedback")
+            Accessible.description: i18n("Brief feedback when using keyboard navigation to move or focus windows between zones")
+            anchors.centerIn: parent
+            // Text-only: size based on message content
+            width: Math.max(messageLabel.implicitWidth + Kirigami.Units.gridUnit * 3, 160)
+            height: messageLabel.implicitHeight + Kirigami.Units.gridUnit * 2.5
+            color: Qt.rgba(backgroundColor.r, backgroundColor.g, backgroundColor.b, 0.95)
+            radius: Kirigami.Units.gridUnit * 1.5
+            border.color: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.15)
+            border.width: 1
+
+            // Message label - informative text-based feedback
+            Label {
+                id: messageLabel
+
+                Accessible.name: root.messageText
+                anchors.top: parent.top
+                anchors.topMargin: Kirigami.Units.gridUnit * 1.5
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottomMargin: Kirigami.Units.gridUnit * 1.5
+                text: root.messageText
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.3
+                font.weight: Font.Medium
+                color: root.success ? textColor : errorColor
+                horizontalAlignment: Text.AlignHCenter
+            }
+
+        }
+
+        // Click to dismiss. With Phase-5 surface lifecycle the post-hide
+        // input gate is enforced at the QWindow level via
+        // Qt.WindowTransparentForInput.
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.dismissRequested()
+        }
+
     }
 
 }
