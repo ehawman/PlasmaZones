@@ -87,35 +87,17 @@ Item {
     readonly property int contentDesiredWidth: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
     readonly property int contentDesiredHeight: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
 
-    // Show the OSD with animation
-    function show() {
-        // Stop any running animations to prevent conflicts
-        showAnimation.stop();
-        hideAnimation.stop();
-        dismissTimer.stop();
-        // Reset state for fresh animation
-        root.opacity = 0;
-        container.scale = 0.8;
-        root.dismissed = false;
-        showAnimation.start();
-        dismissTimer.restart();
-    }
+    /// Auto-dismiss request emitted by the dismissTimer / click MouseArea.
+    /// The unified NotificationOverlay host re-emits this as its own
+    /// `dismissRequested` so OverlayService::createWarmedOsdSurface's
+    /// connect to Surface::hide() drives the library animator's beginHide.
+    signal dismissRequested()
 
-    // After L3 v2, the host Window stays visible across hide cycles to
-    // preserve the Wayland layer-shell wl_surface and Vulkan swap chain.
-    // We gate on `dismissed` instead: if we're already in the dismissed
-    // state, the hide animation is a no-op (another hide() mid-dismiss
-    // would just re-run the same fade-out against already-zero opacity).
-    // Also guards the pre-first-show case: warm-upped windows start with
-    // dismissed == true, so an errant hide() before any show() short-
-    // circuits cleanly.
-    function hide() {
-        if (root.dismissed)
-            return ;
-
-        showAnimation.stop();
-        dismissTimer.stop();
-        hideAnimation.start();
+    /// Restart the auto-dismiss timer from C++ on every show. Forwards to
+    /// the shared OsdDismissable helper so the latch reset is driven off
+    /// the timer's runningChanged transition automatically.
+    function restartDismissTimer() {
+        dismiss.restart();
     }
 
     // Animated by show/hide animations. Item.opacity works on Wayland where
@@ -125,76 +107,13 @@ Item {
     opacity: 0
     Accessible.name: root.disabled ? root.disabledReason : i18n("Layout indicator")
 
-    // Auto-dismiss timer
-    Timer {
-        id: dismissTimer
+    // Auto-dismiss timer + idempotency latch. See OsdDismissable.qml for
+    // why the latch is needed (timer-fire and click both race to dismiss).
+    OsdDismissable {
+        id: dismiss
 
         interval: root.displayDuration
-        onTriggered: root.hide()
-    }
-
-    // Show animation. Opacity uses osd.show (plain OutCubic decel).
-    // Scale uses osd.pop (OutBack overshoot) to preserve the subtle
-    // "pop" the original design used — matching the pre-PhosphorMotion
-    // NumberAnimation { easing.type: Easing.OutBack; overshoot: 1.2 }
-    // shape. Do not collapse both onto a single profile.
-    // durationOverride binds to root.fadeInDuration / fadeOutDuration so
-    // consumers that override those properties still drive the timing.
-    ParallelAnimation {
-        id: showAnimation
-
-        PhosphorMotionAnimation {
-            target: root
-            properties: "opacity"
-            from: 0
-            to: 1
-            profile: "osd.show"
-            durationOverride: root.fadeInDuration
-        }
-
-        PhosphorMotionAnimation {
-            target: container
-            properties: "scale"
-            from: 0.8
-            to: 1
-            profile: "osd.pop"
-            durationOverride: root.fadeInDuration
-        }
-
-    }
-
-    // Hide animation
-    SequentialAnimation {
-        id: hideAnimation
-
-        ParallelAnimation {
-            PhosphorMotionAnimation {
-                target: root
-                properties: "opacity"
-                to: 0
-                profile: "osd.hide"
-                durationOverride: root.fadeOutDuration
-            }
-
-            PhosphorMotionAnimation {
-                target: container
-                properties: "scale"
-                to: 0.9
-                profile: "osd.hide"
-                durationOverride: root.fadeOutDuration
-            }
-
-        }
-
-        ScriptAction {
-            script: {
-                // Flip dismissed so the host Window's flags binding engages
-                // Qt.WindowTransparentForInput. Window.visible is intentionally
-                // not toggled — see the host's hide()-related comment.
-                root.dismissed = true;
-            }
-        }
-
+        onRequest: root.dismissRequested()
     }
 
     // Shadow effect
@@ -337,13 +256,11 @@ Item {
 
     }
 
-    // Click to dismiss. Gated on dismissed so that in the post-hide
-    // transparent state we don't consume events at the Qt Quick level
-    // even if the wl_surface input region hasn't been updated yet.
+    // Click to dismiss. dismiss.fire() collapses timer-fire + click into
+    // a single dismissRequested per show cycle via the shared latch.
     MouseArea {
         anchors.fill: parent
-        enabled: !root.dismissed
-        onClicked: root.hide()
+        onClicked: dismiss.fire()
     }
 
 }

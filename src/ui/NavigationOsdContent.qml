@@ -187,32 +187,16 @@ Window {
     // on the rendered message length rather than a hardcoded constant.
     readonly property int contentDesiredWidth: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
     readonly property int contentDesiredHeight: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
-    /// Idempotency latch for `dismissRequested`. See LayoutOsd.qml for the
-    /// full rationale — the timer-fire and click paths can both attempt to
-    /// dismiss within the same show cycle; without the latch, C++ runs
-    /// Surface::hide() twice and the second call qCWarnings on the
-    /// already-Hidden state.
-    property bool _dismissed: false
 
     /// Auto-dismiss request emitted by the dismissTimer. C++ side hooks this
     /// to OverlayService → Surface::hide().
     signal dismissRequested()
 
-    /// Restart the auto-dismiss timer from C++ on every show. The
-    /// `_dismissed` latch reset is driven off the timer's runningChanged
-    /// transition (Connections block below); see LayoutOsd.qml for the
-    /// full rationale.
+    /// Restart the auto-dismiss timer from C++ on every show. Forwards to
+    /// the shared OsdDismissable helper so the latch reset is driven off
+    /// the timer's runningChanged transition automatically.
     function restartDismissTimer() {
-        dismissTimer.restart();
-    }
-
-    /// Internal: emit dismissRequested at most once per show cycle.
-    function _requestDismiss() {
-        if (_dismissed)
-            return ;
-
-        _dismissed = true;
-        root.dismissRequested();
+        dismiss.restart();
     }
 
     // Helper function to normalize UUID format for comparison
@@ -262,35 +246,13 @@ Window {
         }
     }
 
-    // Window configuration — Phase 5 surface lifecycle owns
-    // Qt.WindowTransparentForInput on the underlying QWindow during hide.
-    flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
-    color: "transparent"
-    // Size based on container (which is inside contentWrapper)
-    width: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
-    height: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
-    // Start hidden; first Surface::show() flips visible=true.
-    visible: false
-
-    // Auto-dismiss timer. Emits a signal that C++ hooks to Surface::hide().
-    Timer {
-        id: dismissTimer
+    // Auto-dismiss timer + idempotency latch. See OsdDismissable.qml for
+    // why the latch is needed (timer-fire and click both race to dismiss).
+    OsdDismissable {
+        id: dismiss
 
         interval: root.displayDuration
-        onTriggered: root._requestDismiss()
-    }
-
-    // Reset the dismiss latch when the timer (re)starts. See LayoutOsd.qml
-    // for the rationale — the reset is the timer's responsibility, not
-    // the helper's, so any restart path keeps the latch in sync.
-    Connections {
-        function onRunningChanged() {
-            if (dismissTimer.running)
-                root._dismissed = false;
-
-        }
-
-        target: dismissTimer
+        onRequest: root.dismissRequested()
     }
 
     // Content wrapper. Opacity defaults to 1 — the SurfaceAnimator drives
@@ -331,64 +293,11 @@ Window {
 
     }
 
-    // Click to dismiss. Gated on dismissed so that in the post-hide
-    // transparent state we don't consume events at the Qt Quick level
-    // even if the wl_surface input region hasn't been updated yet.
+    // Click to dismiss. dismiss.fire() collapses timer-fire + click into
+    // a single dismissRequested per show cycle via the shared latch.
     MouseArea {
         anchors.fill: parent
-
-        // Shadow effect
-        MultiEffect {
-            source: container
-            anchors.fill: container
-            shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
-            shadowBlur: 1
-            shadowVerticalOffset: 4
-            shadowHorizontalOffset: 0
-        }
-
-        // Main container - matches LayoutOsd format exactly
-        Rectangle {
-            id: container
-
-            Accessible.name: i18n("Navigation feedback")
-            Accessible.description: i18n("Brief feedback when using keyboard navigation to move or focus windows between zones")
-            anchors.centerIn: parent
-            // Text-only: size based on message content
-            width: Math.max(messageLabel.implicitWidth + Kirigami.Units.gridUnit * 3, 160)
-            height: messageLabel.implicitHeight + Kirigami.Units.gridUnit * 2.5
-            color: Qt.rgba(backgroundColor.r, backgroundColor.g, backgroundColor.b, 0.95)
-            radius: Kirigami.Units.gridUnit * 1.5
-            border.color: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.15)
-            border.width: 1
-
-            // Message label - informative text-based feedback
-            Label {
-                id: messageLabel
-
-                Accessible.name: root.messageText
-                anchors.top: parent.top
-                anchors.topMargin: Kirigami.Units.gridUnit * 1.5
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottomMargin: Kirigami.Units.gridUnit * 1.5
-                text: root.messageText
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.3
-                font.weight: Font.Medium
-                color: root.success ? textColor : errorColor
-                horizontalAlignment: Text.AlignHCenter
-            }
-
-        }
-
-        // Click to dismiss. _requestDismiss collapses timer-fire + click
-        // into a single dismissRequested per show cycle (see LayoutOsd.qml
-        // for the full rationale).
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root._requestDismiss()
-        }
-
+        onClicked: dismiss.fire()
     }
 
 }
