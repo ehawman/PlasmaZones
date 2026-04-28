@@ -80,19 +80,10 @@ Item {
     property bool fontStrikeout: false
     property bool locked: false
     property bool disabled: false
-    property string disabledReason
-    // Per-instance fade overrides forwarded from the host Window.
-    property int fadeInDuration: -1
-    property int fadeOutDuration: -1
-    // Public dismiss state used by the hosting Window's flags binding to
-    // toggle Qt.WindowTransparentForInput. True while the OSD is logically
-    // hidden (pre-first-show or after a full hide animation), cleared by
-    // show(), set again at the end of hideAnimation. NOT tied to opacity —
-    // discrete flip on show/dismiss only, so the host's input-region flag
-    // doesn't churn during the fade.
-    property bool dismissed: true
-    // Content-driven desired size, exposed for the hosting Window (or Loader
-    // host) to size its layer surface to fit the rendered content.
+    property string disabledReason: ""
+    // Content-driven desired size, exposed for the unified host (which binds
+    // its Window width/height to these readonly properties; C++ also reads
+    // them after every property write to compute matching layer-shell margins).
     readonly property int contentDesiredWidth: container.width + Math.round(Kirigami.Units.gridUnit * 2.5)
     readonly property int contentDesiredHeight: container.height + Math.round(Kirigami.Units.gridUnit * 2.5)
 
