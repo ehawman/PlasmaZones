@@ -21,13 +21,17 @@ import org.kde.kirigami as Kirigami
  * (exclusive keyboard, distinct anchors) and wlr-layer-shell anchors are
  * immutable post-attach. It keeps its own surface.
  *
- * Window configuration mirrors the per-mode standalone files: keep
- * root.visible == true after the first show() for the window's entire
- * lifetime (Qt's Vulkan backend on Wayland layer-shell can't reliably
- * reinitialize the VkSwapchainKHR after the wl_surface is torn down by
- * hide), and toggle Qt.WindowTransparentForInput via the loaded content's
- * `dismissed` flip so the invisible-but-Qt-visible layer surface doesn't
- * eat clicks at its screen position.
+ * Phase 5 lifecycle:
+ *   - C++ writes mode + data properties, then calls `surface->show()`
+ *     which drives the SurfaceAnimator's beginShow (osd.show + osd.pop).
+ *   - C++ also invokes the QML `restartDismissTimer()` function so the
+ *     loaded content's auto-dismiss timer (re)starts.
+ *   - When the timer fires (or the user clicks the OSD body), the loaded
+ *     content emits `dismissRequested`; this host re-emits it as its own
+ *     parameter-less `dismissRequested()` signal which OverlayService
+ *     wires to `Surface::hide()`. The library animator drives the fade
+ *     out and flips Qt.WindowTransparentForInput on the still-mapped
+ *     layer surface.
  *
  * C++ usage (osd.cpp):
  *   writeQmlProperty(window, "mode", "layout-osd");
