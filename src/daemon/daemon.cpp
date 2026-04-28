@@ -452,17 +452,11 @@ void Daemon::setupAnimationShaderEffects()
     // fatal — the on-demand scan still runs without a watch.
     QDir().mkpath(userAnimDir);
 
-    // Mark the user dir BEFORE the initial scan so discovered effects'
-    // `isUserEffect` flag is set correctly on first commit. Settings UI
-    // / QML pickers consume this to render the "user" badge — without
-    // the explicit mark, every effect would surface as system.
-    m_animationShaderRegistry->setUserShaderPath(userAnimDir);
+    m_animationShaderRegistry->refresh();
 
-    // Single batched register — the underlying WatchedDirectorySet runs
-    // ONE synchronous scan for the whole batch, populates `m_effects`
-    // via the strategy, and emits `effectsChanged` once if non-empty.
-    // No follow-up `refresh()` — the registration path already scanned.
-    m_animationShaderRegistry->addSearchPaths(animDirs);
+    if (m_overlayService) {
+        m_overlayService->setAnimationShaderRegistry(m_animationShaderRegistry.get());
+    }
 }
 
 Daemon::~Daemon()
