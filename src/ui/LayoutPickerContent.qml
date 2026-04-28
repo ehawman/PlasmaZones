@@ -49,12 +49,27 @@ Item {
     property bool fontUnderline: false
     property bool fontStrikeout: false
     property bool locked: false
-    // Public dismiss state. Aliased on the host Window as `_pickerDismissed`
-    // for the existing snapassist.cpp:417 read; otherwise identical to the
-    // OSD content components' `dismissed` property (uniform across the three
-    // body components so the unified NotificationOverlay host can treat all
-    // modes the same way).
-    property bool dismissed: true
+    /// Logically-shown gate for keyboard Shortcuts. Written by C++ alongside
+    /// `Surface::show()` / `Surface::hide()` so a logically-hidden picker
+    /// (still Qt-visible under keepMappedOnHide=true) doesn't silently
+    /// respond to stray accelerator deliveries. See LayoutPickerOverlay.qml's
+    /// alias forwarding and snapassist.cpp's matching writes.
+    property bool _shortcutsActive: false
+    /// Idempotency latch for `dismissRequested`. Multiple rapid backdrop
+    /// clicks during the keepMappedOnHide=true fade-out window can fire
+    /// `dismissRequested` more than once before `Qt.WindowTransparentForInput`
+    /// lands at the QWindow level. Without this, C++ runs Surface::hide()
+    /// on an already-Hidden surface and the library logs a qCWarning per
+    /// spurious click. Reset by C++ explicitly on every show (QML's
+    /// `on<Name>Changed` handler form does not work for underscore-
+    /// prefixed properties).
+    ///
+    /// Sibling latch — OsdDismissable.qml: same at-most-once-per-show
+    /// idempotency, but driven by a Timer (auto-dismiss) and reset on
+    /// the timer's `runningChanged` transition. The trigger surface and
+    /// reset mechanism differ enough that the two are deliberately
+    /// separate components; see OsdDismissable.qml for the rationale.
+    property bool _dismissed: false
     // Current keyboard selection index — binding is intentionally broken on first
     // keyboard/mouse interaction; the picker is recreated each time so this is safe.
     property int selectedIndex: {
