@@ -21,6 +21,9 @@ import org.plasmazones.common as QFZCommon
  * `layoutSelected(string)` and `dismissed()` signals to C++.
  */
 Item {
+    // Keyboard handling. All Shortcuts gate on root._shortcutsActive — see
+    // the property doc for why this matters under keepMappedOnHide=true.
+
     id: root
 
     // Layout data (array of layout objects with id, name, zones, category, autoAssign)
@@ -235,9 +238,19 @@ Item {
 
     }
 
-    // Keyboard handling (Escape is handled by C++ eventFilter for reliable Wayland support).
-    // Default Shortcut.context is Qt.WindowShortcut which fires when the surrounding
-    // QQuickWindow has focus — same behavior as before extraction.
+    // Escape originally relied on a C++ QObject::eventFilter on the picker
+    // QQuickWindow. That works reliably for SnapAssist (which destroys on
+    // hide) but on the keep-mapped picker the wl_surface lifecycle + the
+    // Qt.WindowTransparentForInput flip during hide leaves the eventFilter
+    // path inconsistent — KeyPress events don't always reach the QWindow
+    // on the warm path. SnapAssistOverlay uses a QML Shortcut and that
+    // path is robust against the same lifecycle, so use it here too.
+    Shortcut {
+        sequence: "Escape"
+        enabled: root._shortcutsActive
+        onActivated: _requestDismiss()
+    }
+
     Shortcut {
         sequence: "Return"
         onActivated: confirmSelection()
