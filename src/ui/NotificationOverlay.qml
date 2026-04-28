@@ -184,6 +184,17 @@ Window {
                 return null;
             }
         }
+        // Forward dismissRequested from whichever content is loaded —
+        // onLoaded fires after the new item finishes property
+        // initialization. On a mode flip the Loader destroys the previous
+        // item, which severs this imperative `connect` automatically (the
+        // source QObject is gone), and the fresh onLoaded re-wires the
+        // signal on the new item. No explicit teardown needed.
+        onLoaded: {
+            if (loader.item)
+                loader.item.dismissRequested.connect(root.dismissRequested);
+
+        }
     }
 
     // Caveat: the loaded content is rebuilt from scratch on every mode
