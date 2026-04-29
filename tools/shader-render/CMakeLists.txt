@@ -47,7 +47,8 @@ target_link_libraries(plasmazones-shader-render PRIVATE
     Qt6::Quick
     Qt6::QuickPrivate
     PhosphorRendering
-    PhosphorWayland
+    PhosphorShell
+    PhosphorAudio
 )
 
 target_compile_features(plasmazones-shader-render PRIVATE cxx_std_20)
