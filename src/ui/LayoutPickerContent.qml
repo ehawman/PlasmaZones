@@ -94,7 +94,6 @@ Item {
         for (var i = 0; i < layouts.length; i++) {
             if (layouts[i].id === activeLayoutId)
                 return i;
-
         }
         return 0;
     }
@@ -111,35 +110,23 @@ Item {
 
     // Internal signal — host Window re-emits to its public layoutSelected(string).
     signal layoutSelected(string layoutId)
+    /// User-initiated dismiss request (backdrop click, Escape, in-flight
+    /// race). C++ event filter and OverlayService::hideLayoutPicker
+    /// translate this into Surface::hide() — which then drives the library
+    /// animator. Same shape as LayoutOsd / NavigationOsd for consistency.
+    signal dismissRequested
 
-    // Show with animation. After warm-up the host Window stays Qt-visible
-    // for its entire lifetime; show() flips dismissed off (so input is
-    // accepted again) and runs the fade-in animation. Window.requestActivate
-    // is called by the host's show() — this content function intentionally
-    // doesn't reach for it (Item is not a Window).
-    function show() {
-        showAnimation.stop();
-        hideAnimation.stop();
-        root.opacity = 0;
-        container.scale = metrics.showScaleFrom;
-        root.dismissed = false;
-        showAnimation.start();
-    }
-
-    // Hide with animation. Surface stays alive for the next show; the dismiss
-    // ScriptAction flips dismissed back on so the host Window's flags binding
-    // re-includes WindowTransparentForInput.
-    function hide() {
-        showAnimation.stop();
-        if (root.dismissed)
-            return ;
+    /// Internal: emit dismissRequested at most once per show cycle.
+    function _requestDismiss() {
+        if (_dismissed)
+            return;
 
         hideAnimation.start();
     }
 
     function moveSelection(dx, dy) {
         if (layoutCount === 0 || root.locked)
-            return ;
+            return;
 
         var col = selectedIndex % gridColumns;
         var row = Math.floor(selectedIndex / gridColumns);
@@ -156,7 +143,7 @@ Item {
 
     function confirmSelection() {
         if (root.locked)
-            return ;
+            return;
 
         if (selectedIndex >= 0 && selectedIndex < layoutCount) {
             var layout = layouts[selectedIndex];
@@ -318,7 +305,7 @@ Item {
         // Absorb clicks inside container to prevent backdrop dismiss
         MouseArea {
             anchors.fill: parent
-            onClicked: function(mouse) {
+            onClicked: function (mouse) {
                 mouse.accepted = true;
             }
         }
@@ -406,7 +393,7 @@ Item {
                         anchors.fill: parent
                         visible: root.locked && !layoutCard.isActive
                         z: 100
-                        color: Qt.rgba(0, 0, 0, 0.5)
+                        color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.5)
                         radius: Kirigami.Units.largeSpacing
 
                         Kirigami.Icon {
@@ -414,21 +401,20 @@ Item {
                             source: "object-locked"
                             width: Math.min(parent.width, parent.height) * 0.3
                             height: width
-                            color: "white"
+                            color: Kirigami.Theme.highlightedTextColor
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.ForbiddenCursor
-                            onClicked: function(mouse) {
+                            onClicked: function (mouse) {
                                 mouse.accepted = true;
                             }
-                            onPressed: function(mouse) {
+                            onPressed: function (mouse) {
                                 mouse.accepted = true;
                             }
                         }
-
                     }
 
                     MouseArea {
@@ -440,25 +426,20 @@ Item {
                         cursorShape: root.locked && !layoutCard.isActive ? Qt.ForbiddenCursor : Qt.PointingHandCursor
                         onClicked: {
                             if (root.locked)
-                                return ;
+                                return;
 
                             root.selectedIndex = index;
                             root.confirmSelection();
                         }
                         onEntered: {
                             if (root.locked && !layoutCard.isActive)
-                                return ;
+                                return;
 
                             root.selectedIndex = index;
                         }
                     }
-
                 }
-
             }
-
         }
-
     }
-
 }
