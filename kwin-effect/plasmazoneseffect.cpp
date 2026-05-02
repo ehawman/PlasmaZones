@@ -13,8 +13,8 @@
 #include <stagger_timer.h>
 #include <window_id.h>
 
-#include <PhosphorAnimationShaders/AnimationShaderContract.h>
-#include <PhosphorAnimationShaders/AnimationShaderRegistry.h>
+#include <PhosphorAnimation/AnimationShaderContract.h>
+#include <PhosphorAnimation/AnimationShaderRegistry.h>
 #include <PhosphorShaders/ShaderIncludeResolver.h>
 
 #include <algorithm>
