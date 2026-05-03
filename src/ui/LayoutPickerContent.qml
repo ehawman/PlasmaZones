@@ -167,77 +167,7 @@ Item {
         readonly property int containerRadius: Kirigami.Units.largeSpacing * 2
         readonly property int indicatorSpacing: Kirigami.Units.gridUnit
         // Card preview
-        readonly property int previewWidth: 160
-        // Show/hide animation. Bound to durationOverride below so the picker
-        // honours Plasma's system-wide animation-speed preference (the osd.*
-        // profiles ship hardcoded fallbacks tuned for the in-shell OSD).
-        readonly property int showDuration: Kirigami.Units.shortDuration
-        readonly property int hideDuration: Math.round(Kirigami.Units.shortDuration * 0.8)
-        readonly property real showScaleFrom: 0.9
-        readonly property real hideScaleTo: 0.95
-        readonly property real showOvershoot: 1.1
-    }
-
-    // Scale uses osd.pop (OutBack overshoot) to preserve the
-    // "pop" feel from the pre-PhosphorMotion easing.type=OutBack
-    // overshoot=1.2 design.
-    ParallelAnimation {
-        id: showAnimation
-
-        PhosphorMotionAnimation {
-            target: root
-            properties: "opacity"
-            from: 0
-            to: 1
-            profile: "osd.show"
-            durationOverride: metrics.showDuration
-        }
-
-        PhosphorMotionAnimation {
-            target: container
-            properties: "scale"
-            from: metrics.showScaleFrom
-            to: 1
-            profile: "osd.pop"
-            durationOverride: metrics.showDuration
-        }
-
-    }
-
-    // Hide animation
-    SequentialAnimation {
-        id: hideAnimation
-
-        ParallelAnimation {
-            PhosphorMotionAnimation {
-                target: root
-                properties: "opacity"
-                to: 0
-                profile: "osd.hide"
-                durationOverride: metrics.hideDuration
-            }
-
-            PhosphorMotionAnimation {
-                target: container
-                properties: "scale"
-                to: metrics.hideScaleTo
-                profile: "osd.hide"
-                durationOverride: metrics.hideDuration
-            }
-
-        }
-
-        ScriptAction {
-            script: {
-                // Flip dismissed so the host Window's flags binding engages
-                // Qt.WindowTransparentForInput. The host listens for the
-                // dismissedChanged transition to true and re-emits its own
-                // public dismissed() signal to C++ — preserves the existing
-                // signal contract without duplicating it on the content.
-                root.dismissed = true;
-            }
-        }
-
+        readonly property int previewWidth: Kirigami.Units.gridUnit * 10
     }
 
     Shortcut {

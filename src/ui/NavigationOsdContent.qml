@@ -262,10 +262,16 @@ Window {
         onRequest: root.dismissRequested()
     }
 
-    // Content wrapper. Opacity defaults to 1 — the SurfaceAnimator drives
-    // window.contentItem opacity for show/hide.
-    Item {
-        id: contentWrapper
+    // Shadow effect
+    MultiEffect {
+        source: container
+        anchors.fill: container
+        shadowEnabled: true
+        shadowColor: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.5)
+        shadowBlur: 1
+        shadowVerticalOffset: 4
+        shadowHorizontalOffset: 0
+    }
 
     // Main container - matches LayoutOsd format exactly
     // Accessible.name / .description live on the root Item so a screen
@@ -286,12 +292,12 @@ Window {
 
         anchors.centerIn: parent
         // Text-only: size based on message content
-        width: Math.max(messageLabel.implicitWidth + Kirigami.Units.gridUnit * 3, 160)
+        width: Math.max(messageLabel.implicitWidth + Kirigami.Units.gridUnit * 3, Kirigami.Units.gridUnit * 10)
         height: messageLabel.implicitHeight + Kirigami.Units.gridUnit * 2.5
         color: Qt.rgba(root.backgroundColor.r, root.backgroundColor.g, root.backgroundColor.b, 0.95)
         radius: Kirigami.Units.gridUnit * 1.5
         border.color: Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0.15)
-        border.width: 1
+        border.width: Math.max(1, Math.round(Kirigami.Units.devicePixelRatio))
 
         // Message label - informative text-based feedback
         Label {
@@ -316,6 +322,7 @@ Window {
     MouseArea {
         anchors.fill: parent
         onClicked: dismiss.fire()
+        Accessible.name: i18n("Dismiss notification")
     }
 
 }
