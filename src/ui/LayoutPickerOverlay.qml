@@ -25,12 +25,50 @@ import org.plasmazones.common as QFZCommon
  * clicks at its screen position.
  */
 Window {
-    // Aliases let the C++ writeQmlProperty(window, "...", ...) callsites in
-    // overlayservice/snapassist.cpp continue to address the same names
-    // without knowing they're now stored on the inner content Item.
-    // `_pickerDismissed` keeps its underscored name to match snapassist.cpp:417's
-    // existing read; the inner content's property is `dismissed`, uniform
-    // with the OSD content components.
+    id: root
+
+    // OSD-style content lifecycle gate — see ZoneSelectorWindow's
+    // `loaded` property for the rationale. C++ toggles this false→true
+    // around each surface->show() so the LayoutPickerContent inside the
+    // Loader is re-instantiated and its inner shaderAnchor is a fresh
+    // QQuickItem per show. Without this, the persistent shaderAnchor's
+    // QQuickItemLayer state survives across shows and subsequent
+    // vertex-shader transitions sample stale FBO content.
+    property bool loaded: false
+    // Data properties live on root (not aliased to the inner content)
+    // because the Loader-driven LayoutPickerContent is destroyed +
+    // recreated on every show — aliases would break each time the
+    // content is unloaded. The inner content's bindings reach for
+    // root.* via QML lexical scope inside the Component below.
+    property var layouts: []
+    property string activeLayoutId: ""
+    property bool globalAutoAssign: false
+    property real screenAspectRatio: 16 / 9
+    property color backgroundColor: "white"
+    property color textColor: "black"
+    property color highlightColor: "blue"
+    property color inactiveColor: "gray"
+    property color borderColor: "black"
+    property real activeOpacity: 0.7
+    property real inactiveOpacity: 0.3
+    property string fontFamily: ""
+    property real fontSizeScale: 1
+    property int fontWeight: Font.Normal
+    property bool fontItalic: false
+    property bool fontUnderline: false
+    property bool fontStrikeout: false
+    property bool locked: false
+    property int selectedIndex: -1
+    /// Logically-shown gate — written by C++ alongside Surface::show/hide
+    /// so a logically-hidden picker (still Qt-visible under
+    /// keepMappedOnHide=true) doesn't silently respond to stray
+    /// accelerator deliveries.
+    property bool _shortcutsActive: false
+    /// Idempotency latch for `dismissRequested`. Reset by C++ on every
+    /// show (QML's `on<Name>Changed` handler form does not work for
+    /// underscore-prefixed properties, so the reset can't be tied to
+    /// `_shortcutsActive`'s change signal).
+    property bool _dismissed: false
 
     id: root
 
@@ -154,87 +192,51 @@ Window {
     // Vulkan swapchain — see file-level comment.
     visible: false
 
-    // Layout constants — match ZoneSelectorLayout (zoneselectorlayout.h)
-    QtObject {
-        id: metrics
-
-        // Container chrome
-        readonly property int containerPadding: Kirigami.Units.gridUnit * 2
-        readonly property int paddingSide: Kirigami.Units.gridUnit
-        readonly property int containerRadius: Kirigami.Units.largeSpacing * 2
-        readonly property int indicatorSpacing: Kirigami.Units.gridUnit
-        // Card preview
-        readonly property int previewWidth: 160
-    }
-
-    // Keyboard handling (Escape is handled by C++ eventFilter for reliable Wayland support).
-    // All Shortcuts gate on root._shortcutsActive — see the property doc for
-    // why this matters under keepMappedOnHide=true.
-    Shortcut {
-        sequence: "Return"
-        enabled: root._shortcutsActive
-        onActivated: confirmSelection()
-    }
-
-    Shortcut {
-        sequence: "Enter"
-        enabled: root._shortcutsActive
-        onActivated: confirmSelection()
-    }
-
-    Shortcut {
-        sequence: "Left"
-        enabled: root._shortcutsActive
-        onActivated: moveSelection(-1, 0)
-    }
-
-    Shortcut {
-        sequence: "Right"
-        enabled: root._shortcutsActive
-        onActivated: moveSelection(1, 0)
-    }
-
-    Shortcut {
-        sequence: "Up"
-        enabled: root._shortcutsActive
-        onActivated: moveSelection(0, -1)
-    }
-
-    Shortcut {
-        sequence: "Down"
-        enabled: root._shortcutsActive
-        onActivated: moveSelection(0, 1)
-    }
-
-    // Content wrapper. Opacity defaults to 1 — the SurfaceAnimator drives
-    // window.contentItem opacity for show/hide so this child stays at 1
-    // and inherits visibility from the parent fade.
-    Item {
-        id: contentWrapper
-
+    Loader {
         anchors.fill: parent
+        active: root.loaded
+        sourceComponent: contentComp
+    }
 
-        // Backdrop — click outside to dismiss (transparent, no dim). The
-        // C++ side hooks dismissRequested() to OverlayService::hideLayoutPicker,
-        // which calls Surface::hide() and drives the animator. Route through
-        // _requestDismiss so rapid clicks during the fade-out window collapse
-        // into a single dismissRequested per show cycle.
-        MouseArea {
+    Component {
+        id: contentComp
+
+        LayoutPickerContent {
             anchors.fill: parent
-            onClicked: root._requestDismiss()
-            Accessible.name: i18n("Dismiss layout picker")
-            Accessible.role: Accessible.Button
+            // Bind data from root via QML lexical scope (the Component
+            // is declared inside ZoneSelectorWindow / LayoutPickerOverlay,
+            // so `root` resolves at component-instantiation time).
+            layouts: root.layouts
+            activeLayoutId: root.activeLayoutId
+            globalAutoAssign: root.globalAutoAssign
+            screenAspectRatio: root.screenAspectRatio
+            backgroundColor: root.backgroundColor
+            textColor: root.textColor
+            highlightColor: root.highlightColor
+            inactiveColor: root.inactiveColor
+            borderColor: root.borderColor
+            activeOpacity: root.activeOpacity
+            inactiveOpacity: root.inactiveOpacity
+            fontFamily: root.fontFamily
+            fontSizeScale: root.fontSizeScale
+            fontWeight: root.fontWeight
+            fontItalic: root.fontItalic
+            fontUnderline: root.fontUnderline
+            fontStrikeout: root.fontStrikeout
+            locked: root.locked
+            selectedIndex: root.selectedIndex
+            _shortcutsActive: root._shortcutsActive
+            _dismissed: root._dismissed
+            // Forward content's internal signals to the Window's public ones
+            // — preserves snapassist.cpp's existing
+            // SIGNAL(layoutSelected(QString)) / SIGNAL(dismissRequested())
+            // connection targets.
+            onLayoutSelected: function(layoutId) {
+                root.layoutSelected(layoutId);
+            }
+            onDismissRequested: root.dismissRequested()
         }
-        // Re-emit dismissed() exactly once when the hide animation's
-        // ScriptAction flips the content's dismissed back to true. Matches
-        // the original file's behavior where dismissed() fired alongside
-        // _pickerDismissed = true in the same ScriptAction. Initial value
-        // (true) does not trigger this handler.
-        onDismissedChanged: {
-            if (content.dismissed)
-                root.dismissed();
 
-        }
     }
 
 }
