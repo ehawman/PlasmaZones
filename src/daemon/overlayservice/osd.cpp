@@ -375,8 +375,8 @@ void OverlayService::showDisabledOsd(const QString& reason, const QString& scree
     // is unloaded the moment the mode write below switches to "layout-osd",
     // so its bindings to those properties are gone too. Keep this in mind
     // if a future LayoutOsdContent ever grows a binding that touches
-    // navigation-mode properties — see the matching note in
-    // NotificationOverlay.qml's caveat block.
+    // navigation-mode properties. See the matching note in
+    // PassiveOverlayShell.qml's caveat block.
     LayoutOsdContentParams p;
     p.name = reason; // shown in nameLabel when disabled
     p.screenAspectRatio = aspectRatio;
@@ -409,9 +409,11 @@ void OverlayService::showDisabledOsd(const QString& reason, const QString& scree
     qCInfo(lcOverlay) << "Disabled OSD: reason=" << reason << "screen=" << screenId;
 }
 
-// hideLayoutOsd / hideNavigationOsd (formerly Q_SLOTS connected to the QML
-// dismissed() signal) are intentionally gone. The Phase-5 dismiss path is:
-//   QML dismissTimer → dismissRequested() signal → Surface::hide() slot
+// hideLayoutOsd / hideNavigationOsd (formerly Q_SLOTS connected to a QML
+// `dismissed()` signal) are intentionally gone. The Phase-5 dismiss path is:
+//   QML dismissTimer → loaded content `dismissRequested()` signal
+//     → host PassiveOverlayShell re-emits dismissRequested()
+//     → wired by createWarmedOsdSurface to Surface::hide() (string-based)
 //     → SurfaceAnimator::beginHide drives the visual fade
 //     → Surface::Impl flips Qt::WindowTransparentForInput on the QWindow
 // No C++ slot needs to run on dismiss; the QQuickWindow stays Qt-visible
@@ -422,7 +424,7 @@ void OverlayService::showDisabledOsd(const QString& reason, const QString& scree
 
 // Hot-plug hook installed by warmUpNotifications. The single
 // m_notificationsWarmed flag gates whether new screens get a per-screen
-// NotificationOverlay window after the initial warm-up.
+// passive overlay shell after the initial warm-up.
 void OverlayService::ensureOsdScreenAddedConnected()
 {
     if (m_screenAddedConnected) {
@@ -436,23 +438,10 @@ void OverlayService::ensureOsdScreenAddedConnected()
         const QString physId = Phosphor::Screens::ScreenIdentity::identifierFor(screen);
         const QStringList ids = mgr2 ? mgr2->virtualScreenIdsFor(physId) : QStringList{physId};
         for (const QString& sid : ids) {
-            ensureNotificationWindowFor(sid, screen);
+            ensurePassiveShellFor(sid, screen);
         }
     });
     m_screenAddedConnected = true;
-}
-
-OverlayService::PerScreenOverlayState* OverlayService::ensureNotificationWindowFor(const QString& effectiveId,
-                                                                                   QScreen* physScreen)
-{
-    // Post-shell-migration: OSD content rides the unified passive shell
-    // rather than its own notification surface. Keep the
-    // ensureNotificationWindowFor name as a thin alias to preserve the
-    // call-site vocabulary (showLayoutOsd, showNavigationOsd) while the
-    // implementation routes through ensurePassiveShellFor — caller
-    // semantics ("guarantee a per-screen OSD host exists, then return
-    // the state") are unchanged.
-    return ensurePassiveShellFor(effectiveId, physScreen);
 }
 
 OverlayService::PerScreenOverlayState* OverlayService::ensurePassiveShellFor(const QString& effectiveId,
@@ -477,7 +466,7 @@ OverlayService::PerScreenOverlayState* OverlayService::ensurePassiveShellFor(con
                                            "passive shell", effectiveId);
     if (!surface) {
         qCWarning(lcOverlay) << "Failed to create passive overlay shell for screen=" << effectiveId
-                             << "— suppressing further attempts until screen is replugged";
+                             << ": suppressing further attempts until screen is replugged";
         m_notificationCreationFailed.insert(effectiveId);
         return nullptr;
     }
@@ -496,27 +485,27 @@ OverlayService::PerScreenOverlayState* OverlayService::ensurePassiveShellFor(con
         if (!state.passiveShellOsdSlot) {
             qCWarning(lcOverlay)
                 << "PassiveOverlayShell on screen=" << effectiveId
-                << "did not expose `osdSlotItem` — OSD content writes will fall through. Check QML resource.";
+                << "did not expose `osdSlotItem`: OSD content writes will fall through. Check QML resource.";
         }
         state.passiveShellSnapAssistSlot = qvariant_cast<QQuickItem*>(window->property("snapAssistSlotItem"));
         if (!state.passiveShellSnapAssistSlot) {
             qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
-                                 << "did not expose `snapAssistSlotItem` — snap-assist on this screen will fail.";
+                                 << "did not expose `snapAssistSlotItem`: snap-assist on this screen will fail.";
         }
         state.passiveShellLayoutPickerSlot = qvariant_cast<QQuickItem*>(window->property("layoutPickerSlotItem"));
         if (!state.passiveShellLayoutPickerSlot) {
             qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
-                                 << "did not expose `layoutPickerSlotItem` — picker on this screen will fail.";
+                                 << "did not expose `layoutPickerSlotItem`: picker on this screen will fail.";
         }
         state.passiveShellZoneSelectorSlot = qvariant_cast<QQuickItem*>(window->property("zoneSelectorSlotItem"));
         if (!state.passiveShellZoneSelectorSlot) {
             qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
-                                 << "did not expose `zoneSelectorSlotItem` — selector on this screen will fail.";
+                                 << "did not expose `zoneSelectorSlotItem`: selector on this screen will fail.";
         }
         state.passiveShellMainOverlaySlot = qvariant_cast<QQuickItem*>(window->property("mainOverlaySlotItem"));
         if (!state.passiveShellMainOverlaySlot) {
             qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
-                                 << "did not expose `mainOverlaySlotItem` — main overlay on this screen will fail.";
+                                 << "did not expose `mainOverlaySlotItem`: main overlay on this screen will fail.";
         }
 
         // Wire QML signals → animator-driven slot hide / forward.
@@ -537,7 +526,7 @@ OverlayService::PerScreenOverlayState* OverlayService::ensurePassiveShellFor(con
     return &state;
 }
 
-// Pre-create the per-screen NotificationOverlay surface for every effective
+// Pre-create the per-screen passive overlay shell for every effective
 // screen the manager knows about, then mark notifications warmed and ensure
 // the screenAdded hot-plug hook is installed.
 void OverlayService::warmUpNotifications()
@@ -548,14 +537,14 @@ void OverlayService::warmUpNotifications()
         QScreen* physScreen =
             m_screenManager ? m_screenManager->physicalQScreenFor(sid) : Utils::findScreenAtPosition(QPoint(0, 0));
         if (physScreen) {
-            auto* state = ensureNotificationWindowFor(sid, physScreen);
+            auto* state = ensurePassiveShellFor(sid, physScreen);
             if (state && state->passiveShellSurface) {
                 ++createdCount;
             }
         }
     }
     m_notificationsWarmed = true;
-    qCInfo(lcOverlay) << "Pre-warmed NotificationOverlay windows for" << createdCount << "of" << effectiveIds.size()
+    qCInfo(lcOverlay) << "Pre-warmed passive overlay shell windows for" << createdCount << "of" << effectiveIds.size()
                       << "effective screens";
     ensureOsdScreenAddedConnected();
 }
@@ -601,8 +590,8 @@ void OverlayService::onOsdDismissRequested()
     // emitted, then run an animator-driven slot-hide. Sender-based
     // resolution rather than carrying the screen id through the signal
     // because layer-shell QML signals are parameter-less per the
-    // existing project convention (mirrors NotificationOverlay's prior
-    // dismissRequested → Surface::hide() wiring).
+    // existing project convention (dismissRequested → Surface::hide()
+    // wiring lives in createWarmedOsdSurface).
     QObject* senderObj = sender();
     auto* senderWindow = qobject_cast<QQuickWindow*>(senderObj);
     if (!senderWindow) {
@@ -960,28 +949,10 @@ void OverlayService::showNavigationOsd(bool success, const QString& action, cons
 // showNavigationOsd() itself (the OSD's ~1000 ms dismiss timer is far
 // longer than the dedup window, so any dismiss is always past the
 // relevant timeout by the time it fires — no manual clear needed).
-
-void OverlayService::createNavigationOsdWindow(const QString& screenId, QScreen* physScreen)
-{
-    // Phase 5: keepMappedOnHide + dismissRequested wiring done inside
-    // createWarmedOsdSurface (same rationale as createLayoutOsdWindow).
-    const bool ok =
-        createOsdWindowImpl(screenId, physScreen, PzRoles::NavigationOsd, QStringLiteral("navigation-osd"),
-                            QUrl(QStringLiteral("qrc:/ui/NavigationOsd.qml")), "navigation OSD",
-                            &PerScreenOverlayState::navigationOsdSurface, &PerScreenOverlayState::navigationOsdWindow,
-                            &PerScreenOverlayState::navigationOsdPhysScreen);
-    if (!ok) {
-        m_navigationOsdCreationFailed.insert(screenId, true);
-        return;
-    }
-    m_navigationOsdCreationFailed.remove(screenId);
-}
-
-void OverlayService::destroyNavigationOsdWindow(const QString& screenId)
-{
-    destroyOsdWindowImpl(screenId, &PerScreenOverlayState::navigationOsdSurface,
-                         &PerScreenOverlayState::navigationOsdWindow, &PerScreenOverlayState::navigationOsdPhysScreen);
-    m_navigationOsdCreationFailed.remove(screenId);
-}
+//
+// The previous per-mode createNavigationOsdWindow / destroyNavigationOsdWindow
+// pair is gone post-Phase-2: navigation OSDs share the per-screen passive
+// overlay shell created by ensurePassiveShellFor above, so a single
+// create/destroy pair serves both OSD modes.
 
 } // namespace PlasmaZones
