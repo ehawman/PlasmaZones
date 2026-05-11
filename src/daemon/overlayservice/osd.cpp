@@ -425,11 +425,186 @@ void OverlayService::showDisabledOsd(const QString& reason, const QString& scree
 // screen-removal / shutdown.
 
 // Hot-plug hook installed by warmUpNotifications. The single
-// ensureOsdScreenAddedConnected / ensurePassiveShellFor / wirePassiveShellSlots /
-// warmUpNotifications / destroyPassiveShell / unwirePassiveShellSlots are
-// extracted to overlayservice/shellhost_bridge.cpp - they're the daemon's
-// bridge to PhosphorOverlay::ShellHost, not OSD-specific. Keeps this TU
-// under the project's <800-line guideline.
+// m_notificationsWarmed flag gates whether new screens get a per-screen
+// passive overlay shell after the initial warm-up.
+void OverlayService::ensureOsdScreenAddedConnected()
+{
+    if (m_screenAddedConnected) {
+        return;
+    }
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen* screen) {
+        if (!m_notificationsWarmed) {
+            return;
+        }
+        auto* mgr2 = m_screenManager;
+        const QString physId = Phosphor::Screens::ScreenIdentity::identifierFor(screen);
+        const QStringList ids = mgr2 ? mgr2->virtualScreenIdsFor(physId) : QStringList{physId};
+        for (const QString& sid : ids) {
+            ensurePassiveShellFor(sid, screen);
+        }
+    });
+    m_screenAddedConnected = true;
+}
+
+OverlayService::PerScreenOverlayState* OverlayService::ensurePassiveShellFor(const QString& effectiveId,
+                                                                             QScreen* physScreen)
+{
+    auto it = m_screenStates.find(effectiveId);
+    if (it != m_screenStates.end() && it->passiveShellSurface) {
+        // Ensure the shell window defaults to click-through even on
+        // re-entry (e.g., after screen power-cycle where the shell
+        // survived but the flag may have been set to false by a modal
+        // popup or hide function).
+        if (auto* window = it->passiveShellWindow) {
+            window->setFlag(Qt::WindowTransparentForInput, true);
+        }
+        return &it.value();
+    }
+
+    // Spam-guard re-uses the notification slot — failure to create a
+    // shell on a given screen suppresses retries until the screen is
+    // hot-plug-cycled, same lifecycle the now-obsolete notification
+    // surface used.
+    if (m_notificationCreationFailed.contains(effectiveId)) {
+        return (it == m_screenStates.end()) ? nullptr : &it.value();
+    }
+
+    const auto role =
+        PzRoles::makePerInstanceRole(PzRoles::PassiveShell, effectiveId, m_surfaceManager->nextScopeGeneration());
+    auto* surface = createWarmedOsdSurface(role, QUrl(QStringLiteral("qrc:/ui/PassiveOverlayShell.qml")), physScreen,
+                                           "passive shell", effectiveId);
+    if (!surface) {
+        qCWarning(lcOverlay) << "Failed to create passive overlay shell for screen=" << effectiveId
+                             << ": suppressing further attempts until screen is replugged";
+        m_notificationCreationFailed.insert(effectiveId);
+        return nullptr;
+    }
+
+    auto& state = m_screenStates[effectiveId];
+    state.passiveShellSurface = surface;
+    state.passiveShellWindow = surface->window();
+    state.notificationPhysScreen = physScreen;
+
+    // Default the shell window to click-through. The shell starts in a
+    // state where no modal popup is active, so it should never steal
+    // clicks unless a modal slot (snap-assist / layout picker) is
+    // explicitly shown. Setting this as the default means that even if
+    // syncPassiveShellSurfaceState is missed (e.g., during screen
+    // power-cycle reconnection where ensurePassiveShellFor returns an
+    // existing entry without re-syncing), the overlay remains
+    // click-through by default rather than inheriting a stale
+    // wantTransparent=false from a prior modal popup.
+    if (auto* window = surface->window()) {
+        window->setFlag(Qt::WindowTransparentForInput, true);
+    }
+
+    // Cache the per-content slot Items — exposed as `osdSlotItem` /
+    // `snapAssistSlotItem` on the shell window root via QML aliases.
+    // Per-show writeQmlProperty / animator beginShow target these Items
+    // directly.
+    if (auto* window = surface->window()) {
+        state.passiveShellOsdSlot = qvariant_cast<QQuickItem*>(window->property("osdSlotItem"));
+        if (!state.passiveShellOsdSlot) {
+            qCWarning(lcOverlay)
+                << "PassiveOverlayShell on screen=" << effectiveId
+                << "did not expose `osdSlotItem`: OSD content writes will fall through. Check QML resource.";
+        }
+        state.passiveShellSnapAssistSlot = qvariant_cast<QQuickItem*>(window->property("snapAssistSlotItem"));
+        if (!state.passiveShellSnapAssistSlot) {
+            qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
+                                 << "did not expose `snapAssistSlotItem`: snap-assist on this screen will fail.";
+        }
+        state.passiveShellLayoutPickerSlot = qvariant_cast<QQuickItem*>(window->property("layoutPickerSlotItem"));
+        if (!state.passiveShellLayoutPickerSlot) {
+            qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
+                                 << "did not expose `layoutPickerSlotItem`: picker on this screen will fail.";
+        }
+        state.passiveShellZoneSelectorSlot = qvariant_cast<QQuickItem*>(window->property("zoneSelectorSlotItem"));
+        if (!state.passiveShellZoneSelectorSlot) {
+            qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
+                                 << "did not expose `zoneSelectorSlotItem`: selector on this screen will fail.";
+        }
+        state.passiveShellMainOverlaySlot = qvariant_cast<QQuickItem*>(window->property("mainOverlaySlotItem"));
+        if (!state.passiveShellMainOverlaySlot) {
+            qCWarning(lcOverlay) << "PassiveOverlayShell on screen=" << effectiveId
+                                 << "did not expose `mainOverlaySlotItem`: main overlay on this screen will fail.";
+        }
+
+        // Wire QML signals → animator-driven slot hide / forward.
+        QObject::connect(window, SIGNAL(osdDismissRequested()), this, SLOT(onOsdDismissRequested()));
+        QObject::connect(window, SIGNAL(snapAssistDismissRequested()), this, SLOT(onSnapAssistDismissRequested()));
+        QObject::connect(window, SIGNAL(snapAssistWindowSelected(QString, QString, QString)), this,
+                         SLOT(onSnapAssistWindowSelected(QString, QString, QString)));
+        QObject::connect(window, SIGNAL(layoutPickerSelected(QString)), this, SLOT(onLayoutPickerSelected(QString)));
+        QObject::connect(window, SIGNAL(layoutPickerDismissRequested()), this, SLOT(onLayoutPickerDismissRequested()));
+        QObject::connect(window, SIGNAL(zoneSelectorZoneSelected(QString, int, QVariant)), this,
+                         SLOT(onZoneSelected(QString, int, QVariant)));
+    }
+
+    // Prime the wl_surface map + Vulkan swapchain init + first-frame
+    // render so the very first user-triggered slot show doesn't race
+    // the FBO capture used by shader-exclusive transitions.
+    primeSurfaceRenderPipeline(surface);
+    return &state;
+}
+
+// Pre-create the per-screen passive overlay shell for every effective
+// screen the manager knows about, then mark notifications warmed and ensure
+// the screenAdded hot-plug hook is installed.
+void OverlayService::warmUpNotifications()
+{
+    const QStringList effectiveIds = (m_screenManager ? m_screenManager->effectiveScreenIds() : QStringList());
+    int createdCount = 0;
+    for (const QString& sid : effectiveIds) {
+        QScreen* physScreen =
+            m_screenManager ? m_screenManager->physicalQScreenFor(sid) : Utils::findScreenAtPosition(QPoint(0, 0));
+        if (physScreen) {
+            auto* state = ensurePassiveShellFor(sid, physScreen);
+            if (state && state->passiveShellSurface) {
+                ++createdCount;
+            }
+        }
+    }
+    m_notificationsWarmed = true;
+    qCInfo(lcOverlay) << "Pre-warmed passive overlay shell windows for" << createdCount << "of" << effectiveIds.size()
+                      << "effective screens";
+    ensureOsdScreenAddedConnected();
+}
+
+void OverlayService::destroyPassiveShell(const QString& screenId)
+{
+    // Tear down the per-screen passive shell. The shell's QQuickWindow
+    // owns every slot QQuickItem as a scene-graph descendant, so the
+    // deleteLater on passiveShellSurface tears them all down too —
+    // null all slot pointers defensively so any signal handler that
+    // runs before the screen-state entry is purged from m_screenStates
+    // doesn't dereference a dangling QQuickItem*.
+    auto it = m_screenStates.find(screenId);
+    if (it == m_screenStates.end()) {
+        return;
+    }
+    if (it->passiveShellSurface) {
+        it->passiveShellSurface->deleteLater();
+    }
+    it->passiveShellSurface = nullptr;
+    it->passiveShellWindow = nullptr;
+    it->passiveShellOsdSlot = nullptr;
+    it->passiveShellSnapAssistSlot = nullptr;
+    it->passiveShellLayoutPickerSlot = nullptr;
+    it->passiveShellZoneSelectorSlot = nullptr;
+    it->passiveShellMainOverlaySlot = nullptr;
+    // Per-content sentinels: tearing the shell down ends every
+    // slot's lifecycle on this screen, so the "context active"
+    // flags must follow.
+    QObject::disconnect(it->overlayGeomConnection);
+    it->overlayGeomConnection = {};
+    it->overlayPhysScreen = nullptr;
+    it->overlayGeometry = QRect();
+    it->labelsTextureHash = 0;
+    it->zoneSelectorPhysScreen = nullptr;
+    it->zoneSelectorGeometry = QRect();
+    it->notificationPhysScreen = nullptr;
+}
 
 void OverlayService::onOsdDismissRequested()
 {
