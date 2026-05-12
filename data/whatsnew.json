@@ -1,6 +1,146 @@
 {
     "releases": [
         {
+            "version": "3.0.0",
+            "date": "2026-05-12",
+            "highlights": [
+                "Virtual screens for ultrawide monitors — subdivide a physical monitor into independent logical screens with their own layouts, autotile state, snap-assist, OSDs, shortcuts, and per-desktop / per-activity assignments; new swap and rotate actions with a confirmation OSD",
+                "Animation App Rules — assign motion curves, shader overrides, and per-event timings to specific apps, with a two-layer resolver that gives widgets distinctive tunings even when they share a parent rule",
+                "New animation engine with vertex-shader plumbing and live-texture sampling, plus 47 ported transition shaders: 28 from niri (niri_compat), 9 from Burn-My-Windows (bmw_compat), 10 BMW-inspired originals, neon-city audio-reactive cityscape, Matrix rain, 3D chrome-protocol, and user-texture support",
+                "Unified PassiveOverlayShell — OSDs, snap-assist, layout picker, zone selector, and zone overlay all run in one click-through shell with independent slot animations and explicit z-order, replacing the legacy NotificationOverlay",
+                "Krohnkite-style autotile — drag a tiled window onto another to reorder slots live, and a new Unlimited overflow lets the stack grow past the algorithm's natural cap instead of evicting windows",
+                "Animations settings overhauled into drill-down sub-pages with motion sets (themed override bundles), per-event shader picker, generic shader browser, and a separate Snapping Shaders page",
+                "What's New dialog — this dialog now ships in the settings app and opens on first launch after every upgrade, surfacing per-release highlights without needing to read the changelog",
+                "Layout ordering for cycling — cycle shortcuts now follow a user-configurable order set per-mode under Settings → Snapping / Tiling → Ordering, instead of the implicit save-time order",
+                "Per-mode disable lists — snapping and autotiling each have their own exclusion lists for monitors, virtual desktops, and activities, with the disabled-context OSD pointing the user at the right toggle",
+                "Hold/Toggle controls now work in always-active mode (#249) — bind e.g. Right Mouse Button to activate when always-active is off and deactivate when on, FancyZones-style",
+                "Global \"auto-assign new windows for all layouts\" master toggle (#370) and a separate \"Desktop switch OSD\" toggle (#372)",
+                "Drag protocol rewritten so the daemon owns all drag routing decisions (#310) — eliminates the ~40s dead-drag stalls reported when settings reload mid-drag",
+                "Meta-F float toggle now runs daemon-local (#310) — sub-50ms keypress-to-toggle instead of stalling on D-Bus backpressure across four hops",
+                "Native-feeling wheel scroll across every settings page using Kirigami.WheelHandler for Plasma-aware scroll speed",
+                "New phosphor-* libraries (LGPL) extract the daemon, engine, animation pipeline, screen / workspace / placement services, and a phosphor-compositor SDK with DaemonClient so third-party Wayland compositors can host the placement / tiling / overlay services without depending on KWin",
+                "Fixed snap-assist showing windows from other virtual desktops as occupied (#323) — the drag-path occupancy filter now scopes to the current desktop",
+                "Fixed per-activity layout assignments losing to per-monitor defaults in the layout registry precedence order",
+                "Fixed the Layouts context menu eventually failing to open after enough show/hide cycles, and a cycle-triggered resnap that affected windows on other virtual desktops"
+            ]
+        },
+        {
+            "version": "2.8.7",
+            "date": "2026-04-14",
+            "highlights": [
+                "New BUILD_KWIN_EFFECT CMake option (default ON) lets packagers build PlasmaZones on distros with KWin < 6.6 (Debian 13, Ubuntu 24.04, Fedora 40) by skipping just the C++ effect plugin (#321, thanks @iubayb)",
+                "Fixed Qt 6.8 build failure from a Qt 6.9-only QWaylandWindow::updateExposure() call — now guarded with a QT_VERSION check and a public-API fallback (#321)"
+            ]
+        },
+        {
+            "version": "2.8.6",
+            "date": "2026-04-11",
+            "highlights": [
+                "Fixed Emby and other Electron/CEF apps silently breaking after mid-session WM_CLASS rename (#271) — float toggle, focus navigation, and snap operations now survive class mutations",
+                "New WindowRegistry decouples runtime state from mutable app classes; daemon always reads the live class instead of a frozen first-seen string"
+            ]
+        },
+        {
+            "version": "2.8.5",
+            "date": "2026-04-10",
+            "highlights": [
+                "Fixed master window ballooning to 100% on every notification (#271) — 75ms debounce coalesces spurious KWin minimize/unminimize cycles triggered by plasmashell popups",
+                "Filtered Plasma shell surfaces (notification popups, emoji picker, krunner) out of autotile tracking entirely",
+                "Settings toggle now recovers the systemd unit from failed state, so users can re-enable PlasmaZones after killing a terminal-run daemon without logging out"
+            ]
+        },
+        {
+            "version": "2.8.4",
+            "date": "2026-04-09",
+            "highlights": [
+                "Fixed startup race where ephemeral windows (Steam splash, Electron notifications) bypassed the autotile size filter",
+                "New --log-file flag for easy file-based log capture",
+                "Autotile eligibility diagnostics show window properties at debug level"
+            ]
+        },
+        {
+            "version": "2.8.3",
+            "date": "2026-04-09",
+            "highlights": [
+                "New --debug flag for easy diagnostic log capture (plasmazonesd --debug)",
+                "Deeper autotile debug logging for diagnosing the intermittent ratio bug (#271)"
+            ]
+        },
+        {
+            "version": "2.8.2",
+            "date": "2026-04-08",
+            "highlights": [
+                "Fixed autotile windows being pushed off-screen when their minimum size exceeds the assigned zone",
+                "Reverted min-size clearing regression from 2.8.1 that triggered the off-screen centering",
+                "Added diagnostic logging for autotile retiles, min-sizes, zone geometries, and window eligibility"
+            ]
+        },
+        {
+            "version": "2.8.1",
+            "date": "2026-04-08",
+            "highlights": [
+                "Fixed autotile ratio getting stuck after notification auto-dismiss (e.g., media player notifications)",
+                "Stale window min-sizes are now cleared on screen geometry changes to prevent split ratio override"
+            ]
+        },
+        {
+            "version": "2.8.0",
+            "date": "2026-04-07",
+            "highlights": [
+                "Support report generator for quick bug report archives",
+                "Autotiled windows now survive layout switches, mode toggles, and daemon restarts",
+                "Visual OSD feedback when toggling on a disabled desktop or screen",
+                "Config migrated to v2 nested schema with automatic migration from v1",
+                "Assignments and session state split to dedicated files for cleaner configs",
+                "Daemon toggle now enables systemd service for autostart on login",
+                "Fixed assignment persistence and tiling order across daemon restarts",
+                "Fixed window restore after config v2 migration"
+            ]
+        },
+        {
+            "version": "2.7.1",
+            "date": "2026-04-06",
+            "highlights": [
+                "Scripted algorithms with @param metadata now get auto-generated UI controls (sliders, switches, combo boxes)",
+                "Configurable ratio step size for master ratio keyboard adjustments",
+                "Per-screen master ratio and count overrides now persist correctly",
+                "Fixed shader dark band at adjacent zone edges in Aretha Shell",
+                "Reset to defaults now clears per-algorithm autotile settings",
+                "Editor shader error box restored, shader category duplication fixed"
+            ]
+        },
+        {
+            "version": "2.7.0",
+            "date": "2026-04-04",
+            "highlights": [
+                "Config migrated from INI to JSON format with automatic migration on first launch",
+                "Dragging a window off autotile now keeps it where you dropped it",
+                "Master ratio and count shortcuts show actual values in the OSD",
+                "Shortcut-adjusted ratio and count now persist across reboots",
+                "Small utility windows like the emoji picker no longer enter the autotile tree",
+                "Focus-follows-mouse no longer steals focus through under-size windows",
+                "Tumbleweed Drift shader gains sand streams, stronger audio reactivity, and faster animation",
+                "Snap assist, overlay, and shortcut stability improvements"
+            ]
+        },
+        {
+            "version": "2.6.0",
+            "date": "2026-04-03",
+            "highlights": [
+                "Tumbleweed Drift shader with openSUSE desert landscape and audio-reactive dust effects",
+                "Neon Venom and Chrome Protocol shaders",
+                "Voxel terrain now uses depth buffer and multipass rendering",
+                "Shader engine gains depth buffer support, per-channel filter/wrapping, and presets",
+                "Autotile JS API adds per-window context, custom parameters, and lifecycle hooks",
+                "Layout ordering settings for snapping and tiling cycle",
+                "Focus-follows-mouse no longer steals focus through excluded or overlay windows",
+                "Shortcut-adjusted master ratio and count now save to disk",
+                "Layout picker no longer overwrites the global default when selecting per-screen",
+                "What's New dialog shown on first launch after update",
+                "Vulkan and rendering pipeline stability fixes"
+            ]
+        },
+        {
             "version": "2.5.3",
             "date": "2026-04-01",
             "highlights": [
