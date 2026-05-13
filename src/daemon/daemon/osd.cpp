@@ -152,6 +152,9 @@ void Daemon::showLayoutOsd(PhosphorZones::Layout* layout, const QString& screenI
 
 void Daemon::showLockedOsd(const QString& screenId)
 {
+    if (shouldSuppressOsd()) {
+        return;
+    }
     OsdStyle style = m_settings ? m_settings->osdStyle() : OsdStyle::Preview;
     if (style == OsdStyle::None) {
         return;
@@ -163,6 +166,9 @@ void Daemon::showLockedOsd(const QString& screenId)
 
 void Daemon::showLockedPreviewOsd(const QString& screenId)
 {
+    if (shouldSuppressOsd()) {
+        return;
+    }
     OsdStyle style = m_settings ? m_settings->osdStyle() : OsdStyle::Preview;
     if (style == OsdStyle::None) {
         return;
@@ -181,6 +187,69 @@ void Daemon::showLockedPreviewOsd(const QString& screenId)
 
     // Fall back to text OSD
     showLockedOsd(screenId);
+}
+
+void Daemon::showContextDisabledOsd(const QString& screenId, int desktop, const QString& activity,
+                                    DisabledReason reason)
+{
+    if (shouldSuppressOsd()) {
+        return;
+    }
+    OsdStyle style = m_settings ? m_settings->osdStyle() : OsdStyle::Preview;
+    if (style == OsdStyle::None) {
+        return;
+    }
+
+    if (reason == DisabledReason::NotDisabled) {
+        qCWarning(lcDaemon) << "showContextDisabledOsd called but context is not disabled"
+                            << "screen=" << screenId << "desktop=" << desktop;
+        return;
+    }
+
+    QString reasonText;
+    switch (reason) {
+    case DisabledReason::MonitorDisabled:
+        reasonText = PzI18n::tr("Disabled on this monitor");
+        break;
+    case DisabledReason::DesktopDisabled: {
+        QString desktopLabel;
+        if (m_virtualDesktopManager) {
+            const QStringList names = m_virtualDesktopManager->desktopNames();
+            if (desktop > 0 && desktop <= names.size()) {
+                desktopLabel = names[desktop - 1];
+            }
+        }
+        if (desktopLabel.isEmpty()) {
+            desktopLabel = PzI18n::tr("Desktop %1").arg(desktop);
+        }
+        reasonText = PzI18n::tr("Disabled on %1").arg(desktopLabel);
+        break;
+    }
+    case DisabledReason::ActivityDisabled: {
+        QString activityLabel;
+        if (m_activityManager && !activity.isEmpty()) {
+            activityLabel = m_activityManager->activityName(activity);
+        }
+        if (activityLabel.isEmpty()) {
+            reasonText = PzI18n::tr("Disabled on this activity");
+        } else {
+            reasonText = PzI18n::tr("Disabled on %1").arg(activityLabel);
+        }
+        break;
+    }
+    case DisabledReason::NotDisabled:
+        Q_UNREACHABLE();
+    }
+
+    if (style == OsdStyle::Preview && m_overlayService) {
+        m_overlayService->showDisabledOsd(reasonText, screenId);
+        qCInfo(lcDaemon) << "Showing disabled preview OSD:" << reasonText << "screen=" << screenId;
+        return;
+    }
+
+    // Fall back to text OSD
+    showKdeTextOsd(QStringLiteral("dialog-cancel"), reasonText);
+    qCInfo(lcDaemon) << "Showing disabled text OSD:" << reasonText << "screen=" << screenId;
 }
 
 void Daemon::showLayoutOsdForAlgorithm(const QString& algorithmId, const QString& displayName, const QString& screenId)
@@ -419,6 +488,9 @@ void Daemon::showDesktopSwitchOsd(int desktop, const QString& activity)
     // Skip during startup — the initial activity/desktop detection fires
     // before start() completes and should not produce an OSD flash.
     if (!m_running) {
+        return;
+    }
+    if (shouldSuppressOsd()) {
         return;
     }
     if (!m_settings || !m_settings->showOsdOnDesktopSwitch() || !m_overlayService || !m_layoutManager
