@@ -781,6 +781,8 @@ jobs:
           # Update version and hash. Use the same awk-anchored array
           # rewrite as the source PKGBUILD (below) so future additional
           # `source=` entries don't silently leave a stale second hash.
+          # Also pin _kwin_ver to the exact KWin this binary was built
+          # against — the effect plugin IID embeds KWin's version string.
           sed -i "s/^pkgver=.*/pkgver=$VERSION/" PKGBUILD
           sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
           awk -v sum="$SHA256" '
@@ -802,6 +804,7 @@ jobs:
             in_block { next }
             { print }
           ' PKGBUILD > PKGBUILD.new && mv PKGBUILD.new PKGBUILD
+          sed -i "s/^_kwin_ver=.*/_kwin_ver=$KWIN_VERSION/" PKGBUILD
 
           # Generate .SRCINFO (mount files read-only to avoid chown breaking host git).
           # Enumerate inputs explicitly rather than `cp /build/*` so a future

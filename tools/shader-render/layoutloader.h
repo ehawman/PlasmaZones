@@ -49,8 +49,6 @@ struct Zone
  * stability); consumers that need pixel-space rects multiply by the render
  * resolution at the call site.
  */
-bool loadLayoutZones(const QString& layoutPath,
-                     const QSize& resolution,
-                     QVector<Zone>& outZones);
+bool loadLayoutZones(const QString& layoutPath, const QSize& resolution, QVector<Zone>& outZones);
 
 } // namespace PlasmaZones::ShaderRender

@@ -4,21 +4,31 @@
 import QtQuick
 import QtQuick.Controls
 import org.kde.kirigami as Kirigami
-import org.phosphor.animation
 import org.plasmazones.common as QFZCommon
 
 /**
- * Layout picker content — Item-rooted body for use either inside the
- * standalone LayoutPickerOverlay Window or inside the unified
- * NotificationOverlay host that swaps OSD/picker modes via Loader.
+ * Layout picker content — Item-rooted body for use inside the standalone
+ * LayoutPickerOverlay Window. The picker uses CenteredModal layer-shell
+ * role (exclusive keyboard, distinct anchors), so it can't share a
+ * wl_surface with the OSDs in NotificationOverlay; the extraction is
+ * still worthwhile for code-shape consistency with the OSD content
+ * components and to keep future "lazy-create on shortcut" refactors
+ * clean.
  *
- * Owns the modal picker's data properties, animations, dismiss state, show /
- * hide functions, keyboard navigation, and content tree (backdrop + popup
- * frame + title + grid of layout cards). The hosting Window is a thin shell
- * that forwards C++ property writes via aliases, exposes a legacy
- * `_pickerDismissed` alias for snapassist.cpp:417's existing read, binds
- * Qt.WindowTransparentForInput to `dismissed`, and re-emits the
- * `layoutSelected(string)` and `dismissed()` signals to C++.
+ * Phase 5: surface lifecycle + show/hide animations are driven entirely
+ * by PhosphorAnimationLayer::SurfaceAnimator (registered for
+ * PzRoles::LayoutPicker with `osd.show` / `osd.pop` / `osd.hide`
+ * profiles). PhosphorLayer::Surface handles `Qt.WindowTransparentForInput`
+ * on the underlying QWindow during the hide cycle, and OverlayService::
+ * showLayoutPicker / hideLayoutPicker drive `Surface::show()` /
+ * `Surface::hide()` directly.
+ *
+ * This Item only owns:
+ *   - Data properties written by C++ (layouts, activeLayoutId, locked, …)
+ *   - Keyboard navigation state (selectedIndex + Shortcuts)
+ *   - The visible content tree (backdrop + popup frame + grid of cards)
+ *   - The `_dismissed` latch + `dismissRequested` signal that C++ wires
+ *     to Surface::hide() (via the host Window's signal forwarding)
  */
 Item {
     // Keyboard handling. All Shortcuts gate on root._shortcutsActive — see
@@ -108,7 +118,7 @@ Item {
     readonly property int cardHeight: previewHeight + metrics.containerPadding + metrics.paddingSide
     readonly property int cardSpacing: metrics.indicatorSpacing
 
-    // Internal signal — host Window re-emits to its public layoutSelected(string).
+    // Internal signals — host Window re-emits to its public signals.
     signal layoutSelected(string layoutId)
     /// User-initiated dismiss request (backdrop click, Escape, in-flight
     /// race). C++ event filter and OverlayService::hideLayoutPicker
@@ -121,7 +131,8 @@ Item {
         if (_dismissed)
             return;
 
-        hideAnimation.start();
+        _dismissed = true;
+        root.dismissRequested();
     }
 
     function moveSelection(dx, dy) {
@@ -151,12 +162,6 @@ Item {
         }
     }
 
-    // Animated by show/hide animations. Item.opacity works on Wayland where
-    // Window.opacity does not — the previous standalone LayoutPickerOverlay
-    // wrapped the content in a contentWrapper Item for exactly this reason;
-    // now that the root IS that Item, the wrapper layer is gone.
-    opacity: 0
-
     // Layout constants — match ZoneSelectorLayout (zoneselectorlayout.h)
     QtObject {
         id: metrics
@@ -172,38 +177,46 @@ Item {
 
     Shortcut {
         sequence: "Return"
+        enabled: root._shortcutsActive
         onActivated: confirmSelection()
     }
 
     Shortcut {
         sequence: "Enter"
+        enabled: root._shortcutsActive
         onActivated: confirmSelection()
     }
 
     Shortcut {
         sequence: "Left"
+        enabled: root._shortcutsActive
         onActivated: moveSelection(-1, 0)
     }
 
     Shortcut {
         sequence: "Right"
+        enabled: root._shortcutsActive
         onActivated: moveSelection(1, 0)
     }
 
     Shortcut {
         sequence: "Up"
+        enabled: root._shortcutsActive
         onActivated: moveSelection(0, -1)
     }
 
     Shortcut {
         sequence: "Down"
+        enabled: root._shortcutsActive
         onActivated: moveSelection(0, 1)
     }
 
-    // Backdrop — click outside to dismiss (transparent, no dim)
+    // Backdrop — click outside to dismiss. _requestDismiss collapses
+    // multiple rapid clicks during the fade-out window into a single
+    // dismissRequested per show cycle.
     MouseArea {
         anchors.fill: parent
-        onClicked: root.hide()
+        onClicked: root._requestDismiss()
         Accessible.name: i18n("Dismiss layout picker")
         Accessible.role: Accessible.Button
     }

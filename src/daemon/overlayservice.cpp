@@ -3,7 +3,6 @@
 
 #include "overlayservice/internal.h"
 #include "overlayservice.h"
-#include "overlayservice/qml_property_names.h"
 #include "snapassistthumbnailprovider.h"
 
 #include <PhosphorAudio/CavaSpectrumProvider.h>
@@ -532,7 +531,7 @@ PhosphorZones::Layout* OverlayService::resolveScreenLayout(const QString& screen
     return screenLayout;
 }
 
-void OverlayService::setCurrentVirtualDesktop(int desktop)
+void OverlayService::hideDisabledAndRefresh()
 {
     // Hide overlay + zone-selector slots on screens where the current
     // context is disabled. Post-shell-migration the wl_surface stays
@@ -569,27 +568,21 @@ void OverlayService::setCurrentVirtualDesktop(int desktop)
     }
 }
 
+void OverlayService::setCurrentVirtualDesktop(int desktop)
+{
+    if (m_currentVirtualDesktop != desktop) {
+        m_currentVirtualDesktop = desktop;
+        qCInfo(lcOverlay) << "Virtual desktop changed to" << desktop;
+        hideDisabledAndRefresh();
+    }
+}
+
 void OverlayService::setCurrentActivity(const QString& activityId)
 {
     if (m_currentActivity != activityId) {
         m_currentActivity = activityId;
         qCInfo(lcOverlay) << "Activity changed activity=" << activityId;
-
-        // Update zone selector windows with the new active layout for this activity
-        if (!m_zoneSelectorWindows.isEmpty()) {
-            for (const QString& selectorScreenId : m_zoneSelectorWindows.keys()) {
-                updateZoneSelectorWindow(selectorScreenId);
-            }
-        }
-        // Also refresh overlay windows when visible (symmetry with desktop; overlay shows per-activity layout)
-        if (m_visible && !m_overlayWindows.isEmpty()) {
-            for (const QString& screenId : m_overlayWindows.keys()) {
-                QScreen* physScreen = m_overlayPhysScreens.value(screenId);
-                if (physScreen) {
-                    updateOverlayWindow(screenId, physScreen);
-                }
-            }
-        }
+        hideDisabledAndRefresh();
     }
 }
 

@@ -453,6 +453,7 @@ private:
     void destroyOverlayWindow(QScreen* screen);
     void dismissOverlayWindow(QScreen* screen);
     void updateOverlayWindow(QScreen* screen);
+    void recreateOverlayWindowsOnTypeMismatch();
 
     /**
      * @brief Create/destroy/update overlay windows keyed by screen ID
@@ -718,8 +719,7 @@ private:
     bool m_prepareForSleepConnected = false;
 
     // Deduplicate navigation feedback (prevent duplicate OSDs from Qt signal + D-Bus signal)
-    QString m_lastNavigationAction;
-    QString m_lastNavigationReason;
+    QString m_lastNavigationActionKey; // "action:reason" composite key
     QString m_lastNavigationScreenId;
     QElapsedTimer m_lastNavigationTime;
 

@@ -381,7 +381,6 @@ void OverlayService::showShaderPreview(int x, int y, int width, int height, cons
     m_shaderPreviewScreen = screen;
     m_shaderPreviewShaderId = shaderId;
     m_shaderPreviewScreenId = screenId;
-    m_shaderPreviewWindow->setScreen(screen);
 
     auto* handle = m_shaderPreviewSurface ? m_shaderPreviewSurface->transport() : nullptr;
     if (!handle) {

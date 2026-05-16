@@ -22,12 +22,12 @@ namespace {
 // override.  Mirrors the Phosphor brand palette the site galleries
 // use, so the preview reads as "this matches the rest of the docs."
 const std::array<QColor, 6> kFillCycle = {{
-    QColor::fromRgbF(0.13f, 0.83f, 0.93f, 0.35f),  // cyan-400
-    QColor::fromRgbF(0.66f, 0.33f, 0.97f, 0.35f),  // brand-purple
-    QColor::fromRgbF(0.20f, 0.83f, 0.60f, 0.35f),  // emerald-400
-    QColor::fromRgbF(0.98f, 0.44f, 0.52f, 0.35f),  // rose-400
-    QColor::fromRgbF(0.38f, 0.65f, 0.98f, 0.35f),  // link
-    QColor::fromRgbF(0.75f, 0.52f, 0.99f, 0.35f),  // purple-400
+    QColor::fromRgbF(0.13f, 0.83f, 0.93f, 0.35f), // cyan-400
+    QColor::fromRgbF(0.66f, 0.33f, 0.97f, 0.35f), // brand-purple
+    QColor::fromRgbF(0.20f, 0.83f, 0.60f, 0.35f), // emerald-400
+    QColor::fromRgbF(0.98f, 0.44f, 0.52f, 0.35f), // rose-400
+    QColor::fromRgbF(0.38f, 0.65f, 0.98f, 0.35f), // link
+    QColor::fromRgbF(0.75f, 0.52f, 0.99f, 0.35f), // purple-400
 }};
 
 // Clamp a normalized rect-component into [0, 1] and warn on out-of-range. The
@@ -46,9 +46,7 @@ double clampNormalized(double value, const char* field, int zoneIdx)
 
 } // namespace
 
-bool loadLayoutZones(const QString& layoutPath,
-                     const QSize& /*resolution*/,
-                     QVector<Zone>& outZones)
+bool loadLayoutZones(const QString& layoutPath, const QSize& /*resolution*/, QVector<Zone>& outZones)
 {
     // The contract is "fill the out vector with zones from the JSON". A caller
     // that pre-populates the vector would otherwise see false-positive success
@@ -58,11 +56,13 @@ bool loadLayoutZones(const QString& layoutPath,
     outZones.clear();
 
     QFile f(layoutPath);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
     QJsonParseError err{};
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
     f.close();
-    if (err.error != QJsonParseError::NoError || !doc.isObject()) return false;
+    if (err.error != QJsonParseError::NoError || !doc.isObject())
+        return false;
 
     const QJsonObject obj = doc.object();
     const QJsonArray zoneArr = obj.value(QLatin1String("zones")).toArray();
@@ -70,7 +70,8 @@ bool loadLayoutZones(const QString& layoutPath,
     int idx = 0;
 
     for (const auto& v : zoneArr) {
-        if (!v.isObject()) continue;
+        if (!v.isObject())
+            continue;
         const QJsonObject z = v.toObject();
         const QJsonObject geom = z.value(QLatin1String("relativeGeometry")).toObject();
 
@@ -88,13 +89,11 @@ bool loadLayoutZones(const QString& layoutPath,
 
         // Per-zone color overrides if the layout supplies them, else
         // the brand-cycle fallback so adjacent zones remain distinct.
-        zone.fillColor   = parseHexColor(
-            z.value(QLatin1String("highlightColor")).toString(),
-            kFillCycle[idx % kFillCycle.size()]);
-        zone.borderColor = parseHexColor(
-            z.value(QLatin1String("borderColor")).toString(),
-            QColor::fromRgbF(0.9f, 0.93f, 1.0f, 0.55f));
-        zone.borderWidth  = z.value(QLatin1String("borderWidth")).toDouble(1.5);
+        zone.fillColor =
+            parseHexColor(z.value(QLatin1String("highlightColor")).toString(), kFillCycle[idx % kFillCycle.size()]);
+        zone.borderColor =
+            parseHexColor(z.value(QLatin1String("borderColor")).toString(), QColor::fromRgbF(0.9f, 0.93f, 1.0f, 0.55f));
+        zone.borderWidth = z.value(QLatin1String("borderWidth")).toDouble(1.5);
         zone.borderRadius = z.value(QLatin1String("borderRadius")).toDouble(8.0);
         // The renderer cycles isHighlighted through zones over time
         // (see Renderer::render's frame loop) so each zone gets a

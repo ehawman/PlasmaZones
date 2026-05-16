@@ -201,8 +201,6 @@ void OverlayService::showSnapAssist(const QString& screenId, const PhosphorProto
         shellWindow->setWidth(screenGeom.width());
         shellWindow->setHeight(screenGeom.height());
     }
-    // Apply virtual screen positioning (anchors + margins) after configureLayerSurface
-    updateWindowScreenPosition(m_snapAssistWindow, screenId);
 
     // OSD-style content lifecycle: toggle `loaded` false→true so the
     // Loader re-instantiates SnapAssistContent with a fresh shaderAnchor

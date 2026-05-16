@@ -373,29 +373,22 @@ void WindowDragAdaptor::dragStopped(const QString& windowId, int cursorX, int cu
         && anyTriggerHeld(snapAssistTriggers, static_cast<Qt::KeyboardModifiers>(modifiers), mouseButtons);
     const bool requestSnapAssist = actuallySnapped && snapAssistFeatureOn
         && (snapAssistBySetting || snapAssistByTrigger) && releaseScreen && m_layoutManager && m_windowTracking;
-    bool keepEscapeForSnapAssist = false;
     if (requestSnapAssist) {
-        Layout* layout = m_layoutManager->resolveLayoutForScreen(releaseScreenId);
-        if (layout) {
-            // Use screen-filtered occupancy — without this, zones occupied on
-            // other screens appear occupied here when layouts share zone IDs.
-            QSet<QUuid> occupied = m_windowTracking->service()->buildOccupiedZoneSet(releaseScreenId);
-            EmptyZoneList emptyZones = GeometryUtils::buildEmptyZoneList(layout, releaseScreenId, releaseScreen,
-                                                                         m_settings, [&occupied](const Zone* z) {
-                                                                             return !occupied.contains(z->id());
-                                                                         });
-            if (!emptyZones.isEmpty()) {
-                snapAssistRequestedOut = true;
-                emptyZonesOut = emptyZones;
-            }
-        }
+        // Snap assist compute is deferred to after the endDrag reply returns —
+        // the caller schedules computeAndEmitSnapAssist() via QTimer::singleShot(0)
+        // so the compositor is unblocked before buildEmptyZoneList walks the
+        // zone list. Here we only flag the request; emptyZonesOut stays empty
+        // and the actual list arrives via the snapAssistReady signal.
+        snapAssistRequestedOut = true;
+        m_snapAssistPendingWindowId = windowId;
+        m_snapAssistPendingScreenId = releaseScreenId;
     }
 
     // Reset drag state for next operation.
     // If snap assist will be shown, keep the Escape shortcut registered so
     // KGlobalAccel can still dismiss it (the snap assist window may not have
     // Wayland keyboard focus yet when the user presses Escape).
-    resetDragState(/*keepEscapeShortcut=*/keepEscapeForSnapAssist);
+    resetDragState(/*keepEscapeShortcut=*/snapAssistRequestedOut);
 }
 
 void WindowDragAdaptor::computeAndEmitSnapAssist()

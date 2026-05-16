@@ -19,6 +19,7 @@
 
 #include "internal.h"
 #include "../overlayservice.h"
+#include "qml_property_names.h"
 
 #include <QCursor>
 #include <QGuiApplication>

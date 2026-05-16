@@ -79,11 +79,6 @@ Q_SIGNALS:
     void openSettingsRequested();
     void previousLayoutRequested();
     void nextLayoutRequested();
-
-    /**
-     * @brief Emitted when quick layout shortcut is triggered
-     * @param number PhosphorZones::Layout number (1-9)
-     */
     void quickLayoutRequested(int number);
 
     void moveWindowRequested(NavigationDirection direction);
@@ -92,11 +87,6 @@ Q_SIGNALS:
     void restoreWindowSizeRequested();
     void toggleWindowFloatRequested();
     void swapWindowRequested(NavigationDirection direction);
-
-    /**
-     * @brief Emitted when snap to zone by number is requested
-     * @param zoneNumber PhosphorZones::Zone number (1-9)
-     */
     void snapToZoneRequested(int zoneNumber);
     void rotateWindowsRequested(bool clockwise);
     void cycleWindowsInZoneRequested(bool forward);
@@ -116,133 +106,6 @@ Q_SIGNALS:
 
     void swapVirtualScreenRequested(NavigationDirection direction);
     void rotateVirtualScreensRequested(bool clockwise);
-
-    /**
-     * @brief Emitted when deferred shortcut registration completes
-     */
-    void shortcutsRegistered();
-
-private Q_SLOTS:
-    void onOpenEditor();
-    void onOpenSettings();
-    void onPreviousLayout();
-    void onNextLayout();
-    void onQuickLayout(int number);
-    void updateEditorShortcut();
-    void updateSettingsShortcut();
-    void updatePreviousLayoutShortcut();
-    void updateNextLayoutShortcut();
-    void updateQuickLayoutShortcut(int index);
-
-    // Keyboard navigation slots
-    void onMoveWindowLeft();
-    void onMoveWindowRight();
-    void onMoveWindowUp();
-    void onMoveWindowDown();
-    void onFocusZoneLeft();
-    void onFocusZoneRight();
-    void onFocusZoneUp();
-    void onFocusZoneDown();
-    void onPushToEmptyZone();
-    void onRestoreWindowSize();
-    void onToggleWindowFloat();
-
-    // Swap window slots
-    void onSwapWindowLeft();
-    void onSwapWindowRight();
-    void onSwapWindowUp();
-    void onSwapWindowDown();
-
-    // Swap virtual screen slots
-    void onSwapVirtualScreenLeft();
-    void onSwapVirtualScreenRight();
-    void onSwapVirtualScreenUp();
-    void onSwapVirtualScreenDown();
-
-    // Rotate virtual screens slots
-    void onRotateVirtualScreensClockwise();
-    void onRotateVirtualScreensCounterclockwise();
-
-    // Update navigation shortcuts from settings
-    void updateMoveWindowLeftShortcut();
-    void updateMoveWindowRightShortcut();
-    void updateMoveWindowUpShortcut();
-    void updateMoveWindowDownShortcut();
-    void updateFocusZoneLeftShortcut();
-    void updateFocusZoneRightShortcut();
-    void updateFocusZoneUpShortcut();
-    void updateFocusZoneDownShortcut();
-    void updatePushToEmptyZoneShortcut();
-    void updateRestoreWindowSizeShortcut();
-    void updateToggleWindowFloatShortcut();
-
-    // Update swap window shortcuts from settings
-    void updateSwapWindowLeftShortcut();
-    void updateSwapWindowRightShortcut();
-    void updateSwapWindowUpShortcut();
-    void updateSwapWindowDownShortcut();
-
-    // Update swap virtual screen shortcuts from settings
-    void updateSwapVirtualScreenLeftShortcut();
-    void updateSwapVirtualScreenRightShortcut();
-    void updateSwapVirtualScreenUpShortcut();
-    void updateSwapVirtualScreenDownShortcut();
-
-    // Update rotate virtual screens shortcuts from settings
-    void updateRotateVirtualScreensClockwiseShortcut();
-    void updateRotateVirtualScreensCounterclockwiseShortcut();
-
-    // Snap to PhosphorZones::Zone by Number
-    void onSnapToZone(int zoneNumber);
-    void updateSnapToZoneShortcut(int index);
-
-    // Rotate Windows
-    void onRotateWindowsClockwise();
-    void onRotateWindowsCounterclockwise();
-    void updateRotateWindowsClockwiseShortcut();
-    void updateRotateWindowsCounterclockwiseShortcut();
-
-    // Cycle Windows in PhosphorZones::Zone
-    void onCycleWindowForward();
-    void onCycleWindowBackward();
-    void updateCycleWindowForwardShortcut();
-    void updateCycleWindowBackwardShortcut();
-
-    // Resnap to New PhosphorZones::Layout
-    void onResnapToNewLayout();
-    void updateResnapToNewLayoutShortcut();
-
-    // Snap All Windows
-    void onSnapAllWindows();
-    void updateSnapAllWindowsShortcut();
-
-    // PhosphorZones::Layout Picker
-    void onLayoutPicker();
-    void updateLayoutPickerShortcut();
-
-    // Toggle PhosphorZones::Layout Lock
-    void onToggleLayoutLock();
-    void updateToggleLayoutLockShortcut();
-
-    // Autotile shortcuts
-    void onToggleAutotile();
-    void onFocusMaster();
-    void onSwapWithMaster();
-    void onIncreaseMasterRatio();
-    void onDecreaseMasterRatio();
-    void onIncreaseMasterCount();
-    void onDecreaseMasterCount();
-    void onRetile();
-
-    // Update autotile shortcuts from settings
-    void updateToggleAutotileShortcut();
-    void updateFocusMasterShortcut();
-    void updateSwapMasterShortcut();
-    void updateIncMasterRatioShortcut();
-    void updateDecMasterRatioShortcut();
-    void updateIncMasterCountShortcut();
-    void updateDecMasterCountShortcut();
-    void updateRetileShortcut();
 
 private:
     struct Entry

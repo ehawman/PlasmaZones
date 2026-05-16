@@ -5,18 +5,24 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
-import org.phosphor.animation
 import org.plasmazones.common as QFZCommon
 
 /**
- * Layout OSD content — Item-rooted body for use either inside the standalone
- * LayoutOsd Window or inside the unified NotificationOverlay host that swaps
- * OSD/picker modes via Loader.
+ * Layout OSD content — Item-rooted body for use inside the unified
+ * NotificationOverlay host that swaps OSD modes via Loader.
  *
- * Owns the layout-preview toast's data properties, animations, dismiss timer,
- * show/hide functions, and content tree. The hosting Window is a thin shell
- * that forwards C++ property writes via aliases and binds
- * Qt.WindowTransparentForInput to the public `dismissed` state.
+ * Phase 5: surface lifecycle + show/hide animations are driven entirely by
+ * PhosphorAnimationLayer::SurfaceAnimator (registered for the notification
+ * scope with the shared OSD config — `osd.show` / `osd.pop` / `osd.hide`).
+ * The library handles the visual fade by animating Window.contentItem
+ * opacity + scale on the host surface, and PhosphorLayer::Surface handles
+ * `Qt.WindowTransparentForInput` on the underlying QWindow during hide.
+ *
+ * This Item only owns:
+ *   - Data properties written by C++ (layoutId, zones, locked, …)
+ *   - The visible content tree (zone preview + lock/disabled overlays + name row)
+ *   - The auto-dismiss Timer + dismissRequested signal that C++ wires to
+ *     Surface::hide() (via the unified host's signal forwarding)
  */
 Item {
     id: root
@@ -61,12 +67,11 @@ Item {
             return safeAspectRatio;
         }
     }
-    // Timing
+    // Auto-dismiss interval. Show/hide fade shapes are owned by the
+    // SurfaceAnimator's `osd.show` / `osd.pop` / `osd.hide` profile JSONs;
+    // tune the JSONs to adjust the appear/disappear feel rather than
+    // re-introducing per-window duration overrides here.
     property int displayDuration: 1500
-    // ms before auto-hide. Show/hide fade shapes are driven by the
-    // "osd.show" / "osd.hide" / "osd.pop" profile JSONs — tune those
-    // to adjust the appear/disappear feel rather than re-introducing
-    // per-window duration overrides here.
     // Theme colors
     property color backgroundColor: Kirigami.Theme.backgroundColor
     property color textColor: Kirigami.Theme.textColor
@@ -100,11 +105,6 @@ Item {
         dismiss.restart();
     }
 
-    // Animated by show/hide animations. Item.opacity works on Wayland where
-    // Window.opacity does not — the previous standalone LayoutOsd.qml wrapped
-    // the content in a contentWrapper Item for exactly this reason; now that
-    // the root IS that Item, the wrapper layer is gone.
-    opacity: 0
     Accessible.name: root.disabled ? root.disabledReason : i18n("Layout indicator")
 
     // Auto-dismiss timer + idempotency latch. See OsdDismissable.qml for

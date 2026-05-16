@@ -3,8 +3,6 @@
 
 #include <PhosphorAnimation/Easing.h>
 
-#include "logging.h"
-
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QStringList>

@@ -74,12 +74,6 @@ ApplicationWindow {
         "hasChildren": true,
         "hasDividerAfter": true
     }, {
-        "name": "apprules",
-        "label": i18n("App Rules"),
-        "iconName": "application-x-executable",
-        "hasChildren": false,
-        "hasDividerAfter": false
-    }, {
         "name": "exclusions",
         "label": i18n("Exclusions"),
         "iconName": "dialog-cancel",
@@ -132,6 +126,10 @@ ApplicationWindow {
             "name": "snapping-assignments",
             "label": i18n("Assignments"),
             "iconName": "view-list-details"
+        }, {
+            "name": "snapping-apprules",
+            "label": i18n("App Rules"),
+            "iconName": "application-x-executable"
         }, {
             "name": "snapping-ordering",
             "label": i18n("Priority"),
@@ -255,7 +253,6 @@ ApplicationWindow {
         "tiling-assignments": "TilingAssignmentsPage.qml",
         "tiling-shortcuts": "TilingQuickShortcutsPage.qml",
         "tiling-ordering": "TilingOrderingPage.qml",
-        "apprules": "AssignmentsAppRulesPage.qml",
         "exclusions": "ExclusionsPage.qml",
         "editor": "EditorPage.qml",
         "general": "GeneralPage.qml",
@@ -1196,8 +1193,6 @@ ApplicationWindow {
                             // Pulsing glow when running
                             SequentialAnimation {
                                 id: daemonPulse
-
-                                property Item target: daemonDot
 
                                 loops: settingsController.daemonRunning ? Animation.Infinite : 0
                                 running: settingsController.daemonRunning

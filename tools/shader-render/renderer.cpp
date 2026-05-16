@@ -64,15 +64,13 @@ QImage buildLabelsImage(const QVector<Zone>& zones, const QSize& resolution)
 
     constexpr int kGridUnit = 8;
     for (const auto& z : zones) {
-        const QRectF px(z.rect.x() * resolution.width(),
-                        z.rect.y() * resolution.height(),
-                        z.rect.width() * resolution.width(),
-                        z.rect.height() * resolution.height());
-        if (px.width() <= 0 || px.height() <= 0) continue;
+        const QRectF px(z.rect.x() * resolution.width(), z.rect.y() * resolution.height(),
+                        z.rect.width() * resolution.width(), z.rect.height() * resolution.height());
+        if (px.width() <= 0 || px.height() <= 0)
+            continue;
 
         const QString text = QString::number(z.zoneNumber);
-        const qreal fontPixelSize = qMax<qreal>(kGridUnit,
-            qMin(px.width(), px.height()) * 0.25);
+        const qreal fontPixelSize = qMax<qreal>(kGridUnit, qMin(px.width(), px.height()) * 0.25);
         QFont font;
         font.setPixelSize(static_cast<int>(fontPixelSize));
         font.setWeight(QFont::Bold);
@@ -81,11 +79,9 @@ QImage buildLabelsImage(const QVector<Zone>& zones, const QSize& resolution)
         path.addText(0, 0, font, text);
         const QRectF textBounds = path.boundingRect();
         const QPointF center = px.center();
-        path.translate(center.x() - textBounds.center().x(),
-                       center.y() - textBounds.center().y());
+        path.translate(center.x() - textBounds.center().x(), center.y() - textBounds.center().y());
 
-        const QPen outlinePen(QColor(0, 0, 0, 200), 2.0,
-                              Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        const QPen outlinePen(QColor(0, 0, 0, 200), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
         painter.setPen(outlinePen);
         painter.setBrush(Qt::NoBrush);
         painter.drawPath(path);
@@ -111,11 +107,19 @@ class RenderEffect : public PhosphorRendering::ShaderEffect
     Q_OBJECT
 public:
     explicit RenderEffect(QQuickItem* parent = nullptr)
-        : PhosphorRendering::ShaderEffect(parent) {}
+        : PhosphorRendering::ShaderEffect(parent)
+    {
+    }
     explicit RenderEffect(QQuickItem* parent, const QString& vertPath)
-        : PhosphorRendering::ShaderEffect(parent), m_vertexShaderPath(vertPath) {}
+        : PhosphorRendering::ShaderEffect(parent)
+        , m_vertexShaderPath(vertPath)
+    {
+    }
 
-    void setVertexShaderPath(const QString& p) { m_vertexShaderPath = p; }
+    void setVertexShaderPath(const QString& p)
+    {
+        m_vertexShaderPath = p;
+    }
 
     /// Total zone count + currently-highlighted count. Zone-aware shaders
     /// gate their per-zone loops on these via common.glsl's zoneCount.
@@ -191,7 +195,6 @@ protected:
         return node;
     }
 
-
 private:
     QString m_vertexShaderPath;
     bool m_vertexLoaded = false;
@@ -244,9 +247,11 @@ void seedShaderEffect(PhosphorRendering::ShaderEffect& effect, const ShaderMetad
         effect.setBufferFeedback(md.bufferFeedback);
         effect.setBufferScale(md.bufferScale);
         effect.setBufferWrap(md.bufferWrap);
-        if (!md.bufferWraps.isEmpty()) effect.setBufferWraps(md.bufferWraps);
+        if (!md.bufferWraps.isEmpty())
+            effect.setBufferWraps(md.bufferWraps);
         effect.setBufferFilter(md.bufferFilter);
-        if (!md.bufferFilters.isEmpty()) effect.setBufferFilters(md.bufferFilters);
+        if (!md.bufferFilters.isEmpty())
+            effect.setBufferFilters(md.bufferFilters);
     }
     effect.setUseDepthBuffer(md.depthBuffer);
     if (md.wallpaper) {

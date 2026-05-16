@@ -56,7 +56,10 @@ public:
         return true;
     }
 
-    bool finalize() override { return true; }
+    bool finalize() override
+    {
+        return true;
+    }
 
 private:
     QString m_stem;
@@ -96,13 +99,19 @@ public:
 
         QStringList args = {
             QStringLiteral("-y"),
-            QStringLiteral("-f"), QStringLiteral("rawvideo"),
-            QStringLiteral("-pix_fmt"), QStringLiteral("rgba"),
-            QStringLiteral("-s"), QStringLiteral("%1x%2").arg(m_size.width()).arg(m_size.height()),
-            QStringLiteral("-r"), QString::number(m_fps),
-            QStringLiteral("-i"), QStringLiteral("pipe:0"),
+            QStringLiteral("-f"),
+            QStringLiteral("rawvideo"),
+            QStringLiteral("-pix_fmt"),
+            QStringLiteral("rgba"),
+            QStringLiteral("-s"),
+            QStringLiteral("%1x%2").arg(m_size.width()).arg(m_size.height()),
+            QStringLiteral("-r"),
+            QString::number(m_fps),
+            QStringLiteral("-i"),
+            QStringLiteral("pipe:0"),
             QStringLiteral("-an"),
-            QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+            QStringLiteral("-pix_fmt"),
+            QStringLiteral("yuv420p"),
         };
         switch (m_format) {
         case OutputFormat::Webm:

@@ -73,10 +73,9 @@ WindowDragAdaptor::WindowDragAdaptor(IOverlayService* overlay, PhosphorZones::IZ
                 onLayoutChanged();
             });
 
-    // Escape shortcut to cancel overlay during drag (registered when drag starts, unregistered when drag ends)
-    m_cancelOverlayAction = new QAction(PzI18n::tr("Cancel PhosphorZones::Zone Overlay"), this);
-    m_cancelOverlayAction->setObjectName(QStringLiteral("cancel_overlay_during_drag"));
-    connect(m_cancelOverlayAction, &QAction::triggered, this, &WindowDragAdaptor::cancelSnap);
+    // Escape shortcut to cancel overlay during drag: bound into the Registry
+    // on drag start (see registerCancelOverlayShortcut) and released on end
+    // so the global Escape grab doesn't persist between drags.
 
     // When snap assist is dismissed (selection, timeout, etc.), unregister the Escape shortcut
     // that was kept alive during dragStopped() for the snap assist phase

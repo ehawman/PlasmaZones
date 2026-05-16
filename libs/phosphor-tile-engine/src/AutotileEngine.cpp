@@ -1083,10 +1083,10 @@ void AutotileEngine::setInitialWindowOrder(const QString& screenId, const QStrin
     });
 }
 
-void AutotileEngine::clearSavedFloatingForWindows(const QStringList& rawWindowIds)
+void AutotileEngine::clearSavedFloatingForWindows(const QStringList& windowIds)
 {
-    for (const QString& id : windowIds) {
-        removeSavedFloatingEntry(id);
+    for (const QString& raw : windowIds) {
+        removeSavedFloatingEntry(canonicalizeWindowId(raw));
     }
 }
 
@@ -2020,7 +2020,7 @@ void AutotileEngine::handoffRelease(const QString& windowId)
     m_windowToStateKey.remove(canonical);
 }
 
-void AutotileEngine::setWindowFloat(const QString& windowId, bool shouldFloat)
+void AutotileEngine::setWindowFloat(const QString& rawWindowId, bool shouldFloat)
 {
     if (!warnIfEmptyWindowId(rawWindowId, shouldFloat ? "floatWindow" : "unfloatWindow")) {
         return;

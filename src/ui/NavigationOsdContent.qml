@@ -7,52 +7,43 @@ import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 
 /**
- * Navigation OSD content — Item-rooted body for use either inside the
- * standalone NavigationOsd Window or inside the unified NotificationOverlay
- * host that swaps OSD/picker modes via Loader.
+ * Navigation OSD content — Item-rooted body for use inside the unified
+ * NotificationOverlay host that swaps OSD modes via Loader.
  *
- * Owns the toast's data properties, animations, dismiss timer, show/hide
- * functions, and content tree. The hosting Window is a thin shell that
- * forwards C++ property writes via aliases and binds Qt.WindowTransparentForInput
- * to the public `dismissed` state.
+ * Phase 5: surface lifecycle + show/hide animations are driven entirely by
+ * PhosphorAnimationLayer::SurfaceAnimator (registered for the notification
+ * scope with the shared OSD config — `osd.show` / `osd.pop` / `osd.hide`).
+ * The library handles the visual fade by animating Window.contentItem
+ * opacity + scale on the host surface, and PhosphorLayer::Surface handles
+ * `Qt.WindowTransparentForInput` on the underlying QWindow during hide.
+ *
+ * This Item only owns:
+ *   - Data properties written by C++ (action, reason, zones, …)
+ *   - Computed messageText + container layout
+ *   - The auto-dismiss Timer + dismissRequested signal that C++ wires to
+ *     Surface::hide() (via the unified host's signal forwarding)
  */
-Window {
-    // Note: Accessible properties moved to container (Window doesn't support Accessible)
-    // contentWrapper
-    // (No signals — see matching comment in LayoutOsd.qml. The dismiss
-    // mechanism is the _osdDismissed flip in hideAnimation's ScriptAction.)
-    // Phase 5: surface lifecycle + show/hide animations are entirely library-
-    // driven. PhosphorAnimationLayer::SurfaceAnimator (registered for
-    // PzRoles::NavigationOsd, same shape as LayoutOsd) drives Window.contentItem
-    // opacity + scale via its `osd.show` / `osd.pop` / `osd.hide` profiles;
-    // PhosphorLayer::Surface handles `Qt.WindowTransparentForInput` on the
-    // underlying QWindow during the hide cycle.
-
+Item {
     id: root
 
-    // Navigation feedback data
+    // ── Data properties ───────────────────────────────────────────────────
     property bool success: true
     property string action: "" // "move", "focus", "push", "restore", "float", "swap", "rotate", "snap", "cycle", "algorithm", "swap_vs", "rotate_vs"
     property string reason: "" // Failure reason if !success, direction for rotation (clockwise/counterclockwise), or float state (floated/unfloated)
-    // Zone data
     property var zones: []
     property var highlightedZoneIds: [] // Zone IDs involved (target zones)
     property string sourceZoneId: "" // Source zone for move/swap operations
     property int windowCount: 1 // Number of windows affected (for rotation)
-    // Timing
+    // Auto-dismiss interval. Show/hide fade shapes are owned by the
+    // SurfaceAnimator's `osd.show` / `osd.pop` / `osd.hide` profile JSONs;
+    // tune the JSONs to adjust the appear/disappear feel rather than
+    // re-introducing per-window duration overrides here.
     property int displayDuration: 1000
-    // ms before auto-hide (shorter than layout OSD). Show/hide fade
-    // shapes are driven by the "osd.show" / "osd.hide" / "osd.pop"
-    // profile JSONs — tune those rather than re-introducing per-window
-    // duration overrides here.
     // Theme colors
     property color backgroundColor: Kirigami.Theme.backgroundColor
     property color textColor: Kirigami.Theme.textColor
     property color highlightColor: Kirigami.Theme.highlightColor
     property color errorColor: Kirigami.Theme.negativeTextColor
-    // Per-instance fade overrides forwarded from the host Window.
-    property int fadeInDuration: -1
-    property int fadeOutDuration: -1
     // Get target zone number (first highlighted zone)
     readonly property int targetZoneNumber: {
         if (highlightedZoneIds && highlightedZoneIds.length > 0)
@@ -185,8 +176,10 @@ Window {
     readonly property int contentDesiredWidth: Math.round(container.width) + Math.round(Kirigami.Units.gridUnit * 2.5)
     readonly property int contentDesiredHeight: Math.round(container.height) + Math.round(Kirigami.Units.gridUnit * 2.5)
 
-    /// Auto-dismiss request emitted by the dismissTimer. C++ side hooks this
-    /// to OverlayService → Surface::hide().
+    /// Auto-dismiss request emitted by the dismissTimer / click MouseArea.
+    /// The unified NotificationOverlay host re-emits this as its own
+    /// `dismissRequested` so OverlayService::createWarmedOsdSurface's
+    /// connect to Surface::hide() drives the library animator's beginHide.
     signal dismissRequested()
 
     /// Restart the auto-dismiss timer from C++ on every show. Forwards to

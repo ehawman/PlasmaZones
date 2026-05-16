@@ -170,7 +170,7 @@ void WindowTrackingAdaptor::saveState()
 
     // Float state is ephemeral (session-only) — do NOT persist across restarts.
     // Clear any stale entry from older versions so restored sessions start clean.
-    tracking->deleteKey(ConfigKeys::floatingWindowsKey());
+    tracking->deleteKey(ConfigKeys::obsoleteFloatingWindowsKey());
 
     // Save pre-float zone assignments (for unfloating after session restore).
     // Runtime keys are full window IDs; convert to the CURRENT app class so

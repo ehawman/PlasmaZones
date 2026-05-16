@@ -32,17 +32,17 @@ struct ShaderMetadata
 
     // Resolved absolute paths.  metadataloader fills these from the
     // metadata.json's directory + relative filename fields.
-    QString fragmentShader;            ///< .frag (required)
-    QString vertexShader;              ///< .vert (optional)
-    QString bufferShader;              ///< single-buffer multipass
-    QStringList bufferShaders;         ///< multi-buffer multipass
+    QString fragmentShader; ///< .frag (required)
+    QString vertexShader; ///< .vert (optional)
+    QString bufferShader; ///< single-buffer multipass
+    QStringList bufferShaders; ///< multi-buffer multipass
 
-    bool wallpaper      = false;
-    bool multipass      = false;
+    bool wallpaper = false;
+    bool multipass = false;
     bool bufferFeedback = false;
-    bool depthBuffer    = false;
-    qreal bufferScale   = 1.0;
-    QString bufferWrap   = QStringLiteral("clamp");
+    bool depthBuffer = false;
+    qreal bufferScale = 1.0;
+    QString bufferWrap = QStringLiteral("clamp");
     QStringList bufferWraps;
     QString bufferFilter = QStringLiteral("linear");
     QStringList bufferFilters;

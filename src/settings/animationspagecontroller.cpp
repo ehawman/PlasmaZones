@@ -953,7 +953,7 @@ bool AnimationsPageController::setShaderOverride(const QString& path, const QStr
     // This is intentionally distinct from `clearShaderOverride`, which
     // removes the override entry entirely so resolution falls through
     // to the parent. Without this distinction, an
-    // AnimationEventCard's "Override OFF" toggle on `panel.popup`
+    // AnimationEventCard's "Override OFF" toggle on `popup`
     // (cleared override) cannot stop the parent's dissolve from
     // cascading down to every popup event — exactly the user-reported
     // "I disabled all popups but dissolve still plays" bug. The

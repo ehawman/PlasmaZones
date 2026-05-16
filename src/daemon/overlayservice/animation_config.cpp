@@ -326,7 +326,7 @@ void OverlayService::applyShaderProfilesToAnimator(const PAS::ShaderProfileTree&
     // this is wasted work the explicit gate eliminates.
     if (lcOverlay().isDebugEnabled()) {
         namespace PP = PhosphorAnimation::ProfilePaths;
-        qCDebug(lcOverlay).nospace() << "applyShaderProfilesToAnimator — overrides=" << tree.overriddenPaths().size()
+        qCDebug(lcOverlay).nospace() << "applyShaderProfilesToAnimator: overrides=" << tree.overriddenPaths().size()
                                      << " resolved: osd.show=" << resolveShaderEffect(tree, PP::OsdShow)
                                      << " osd.hide=" << resolveShaderEffect(tree, PP::OsdHide)
                                      << " zoneSelector.show=" << resolveShaderEffect(tree, PP::PopupZoneSelectorShow)

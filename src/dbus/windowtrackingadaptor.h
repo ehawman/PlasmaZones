@@ -91,7 +91,7 @@ public:
      * destination VS). Reading the live screenAssignment closes that gap
      * without requiring a separate signal/cache invalidation path.
      */
-    Q_INVOKABLE QString lastActiveScreenName() const;
+    Q_INVOKABLE QString lastActiveScreenName() const override;
 
     /**
      * @brief Last screen the cursor was on, reported by the KWin effect

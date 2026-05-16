@@ -399,14 +399,7 @@ void EditorController::setAspectRatioClass(int cls)
 // Shared helper: resolve m_targetScreen to a QScreen*, falling back to primary.
 static QScreen* findTargetScreen(const QString& targetScreen)
 {
-    // Get the target screen size for fixed geometry coordinate conversion.
-    // Editor runs as a separate process where ScreenManager is unavailable,
-    // so iterate QGuiApplication::screens() directly.
-    if (!m_targetScreen.isEmpty()) {
-        // For virtual screen IDs, resolve to the physical QScreen.
-        // The editor covers the full physical monitor; virtual screen geometry
-        // is proportional, so the physical geometry is the correct reference.
-        const QString physId = VirtualScreenId::extractPhysicalId(m_targetScreen);
+    if (!targetScreen.isEmpty()) {
         for (QScreen* screen : QGuiApplication::screens()) {
             if (Phosphor::Screens::ScreenIdentity::identifierFor(screen) == targetScreen
                 || screen->name() == targetScreen) {

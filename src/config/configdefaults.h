@@ -486,6 +486,49 @@ public:
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
+    // Animation Window Filtering Settings
+    //
+    // Mirrors the snapping/tiling Exclusion settings but lives in its own
+    // `Animations.WindowFiltering` group so a user can disable animations
+    // for an app while still snapping it (or vice versa). The defaults
+    // are deliberately permissive — every window animates unless the
+    // user opts in to a filter — because animations don't have the
+    // user-data-loss risk that drives the conservative snapping defaults.
+    // App rules with a matching classPattern override the filter at the
+    // resolver layer, so a class-targeted rule can re-enable animations
+    // for an otherwise-excluded app.
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    static bool animationExcludeTransientWindows()
+    {
+        return false;
+    }
+    static int animationMinimumWindowWidth()
+    {
+        return 0;
+    }
+    static constexpr int animationMinimumWindowWidthMin()
+    {
+        return 0;
+    }
+    static constexpr int animationMinimumWindowWidthMax()
+    {
+        return 2000;
+    }
+    static int animationMinimumWindowHeight()
+    {
+        return 0;
+    }
+    static constexpr int animationMinimumWindowHeightMin()
+    {
+        return 0;
+    }
+    static constexpr int animationMinimumWindowHeightMax()
+    {
+        return 2000;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
     // PhosphorZones::Zone Selector Settings
     // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1310,34 +1353,38 @@ public:
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Virtual Screen Shortcuts
+    //
+    // VS-scope shortcuts escalate their window-scope counterpart with an
+    // extra Shift: swap-window (Meta+Ctrl+Alt+Arrow) → swap-VS adds Shift;
+    // rotate-window (Meta+Ctrl+]) → rotate-VS adds Shift+Alt. The Alt is
+    // mandatory: Meta+Ctrl+Shift+Arrow / Meta+Ctrl+Shift+[ ] are KWin's own
+    // built-in "Window One Desktop to the *" defaults, so dropping it lets
+    // KWin grab the chord and the VS action silently never fires.
     // ═══════════════════════════════════════════════════════════════════════════
 
     static QString swapVirtualScreenLeftShortcut()
     {
-        return QStringLiteral("Meta+Ctrl+Shift+Left");
+        return QStringLiteral("Meta+Ctrl+Alt+Shift+Left");
     }
     static QString swapVirtualScreenRightShortcut()
     {
-        return QStringLiteral("Meta+Ctrl+Shift+Right");
+        return QStringLiteral("Meta+Ctrl+Alt+Shift+Right");
     }
     static QString swapVirtualScreenUpShortcut()
     {
-        return QStringLiteral("Meta+Ctrl+Shift+Up");
+        return QStringLiteral("Meta+Ctrl+Alt+Shift+Up");
     }
     static QString swapVirtualScreenDownShortcut()
     {
-        return QStringLiteral("Meta+Ctrl+Shift+Down");
+        return QStringLiteral("Meta+Ctrl+Alt+Shift+Down");
     }
     static QString rotateVirtualScreensClockwiseShortcut()
     {
-        // +Shift over the window rotate (Meta+Ctrl+]) escalates from zone
-        // scope to VS scope, mirroring how swap-window → swap-VS adds one
-        // extra Shift modifier.
-        return QStringLiteral("Meta+Ctrl+Shift+]");
+        return QStringLiteral("Meta+Ctrl+Alt+]");
     }
     static QString rotateVirtualScreensCounterclockwiseShortcut()
     {
-        return QStringLiteral("Meta+Ctrl+Shift+[");
+        return QStringLiteral("Meta+Ctrl+Alt+[");
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
