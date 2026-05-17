@@ -594,22 +594,12 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
         connect(kw, &KWin::Window::windowClassChanged, this, pushLatest);
         connect(kw, &KWin::Window::desktopFileNameChanged, this, pushLatest);
         connect(kw, &KWin::Window::captionChanged, this, pushLatest);
-
-        // Diagnostic dump on identity change — but ONLY for class / desktop-file,
-        // never caption. CEF/Electron apps (Steam included) map with a
-        // placeholder class and swap in the real one here, so re-dumping on
-        // those catches the final classification the filters act on. Caption
-        // is deliberately excluded: it feeds no filter, and terminals /
-        // browsers (and this very tool's progress spinner) rewrite their title
-        // every frame — dumping on captionChanged floods the journal with
-        // identical blocks. See logWindowDiagnostics().
-        auto logIdentityChange = [this, safeW]() {
-            if (safeW && !safeW->isDeleted()) {
-                logWindowDiagnostics(safeW, "identityChanged");
-            }
-        };
-        connect(kw, &KWin::Window::windowClassChanged, this, logIdentityChange);
-        connect(kw, &KWin::Window::desktopFileNameChanged, this, logIdentityChange);
+        // Per-window virtual-desktop / activity / role changes also refresh the
+        // registry so context-aware rule resolution sees current values. Same
+        // record-only contract: no retroactive re-evaluation of committed state.
+        connect(kw, &KWin::Window::desktopsChanged, this, pushLatest);
+        connect(kw, &KWin::Window::activitiesChanged, this, pushLatest);
+        connect(kw, &KWin::Window::windowRoleChanged, this, pushLatest);
     }
 
     // Detect drag start/end via KWin's per-window signals instead of polling.
