@@ -571,11 +571,14 @@ void WindowTrackingService::windowClosed(const QString& windowId)
         // indiscriminately by every later blank-class window. Drop it.
         && PhosphorIdentity::WindowId::isValidAppId(appId)) {
         const QString screenId = m_snapState->screenForWindow(windowId);
-        // A stuck-sticky window (no recorded desktop) yields desktop=0 — the
-        // predicate's caller short-circuits the desktop-disabled check on
-        // desktop <= 0, so sticky windows fall through the monitor-disabled
-        // gate only. That's intentional: a sticky window isn't "on" any one
-        // desktop.
+        // SnapState::desktopForWindow returns 0 (all-desktops / unknown
+        // sentinel) for untracked windows. The disabled-context predicate
+        // short-circuits its desktop-disabled check on desktop <= 0, so
+        // sticky and untracked windows fall through the monitor-disabled
+        // gate only — intentional: a sticky window isn't "on" any one
+        // desktop. The restore path treats 0 as "don't constrain on
+        // desktop" too, so a value of 0 carried into the PendingRestore
+        // entry won't migrate the window to a wrong desktop on reopen.
         const int desktop = m_snapState->desktopForWindow(windowId);
 
         // Disabled-context gate (discussion #461 item 2). When the closing
@@ -604,12 +607,6 @@ void WindowTrackingService::windowClosed(const QString& windowId)
             PendingRestore entry;
             entry.zoneIds = zoneIds;
             entry.screenId = screenId;
-
-            // SnapState::desktopForWindow returns 0 (all-desktops / unknown
-            // sentinel) for untracked windows; the restore path treats that
-            // as "don't constrain on desktop" and will not migrate the
-            // window to a wrong desktop on reopen.
-            int desktop = m_snapState->desktopForWindow(windowId);
             entry.virtualDesktop = desktop;
 
             // Save the layout ID to ensure we only restore if the same layout is active
