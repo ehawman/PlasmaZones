@@ -100,20 +100,24 @@ void StagingService::clearAll()
     m_tilingQuickSlots.clear();
 }
 
+// Snapping and tiling slots are mutually exclusive in the unified Window Rule
+// model: a single context (screen × desktop × activity) carries either a
+// snapping layout OR a tiling algorithm, never both. Staging one therefore
+// clears the other so the flush emits a coherent `setAssignmentEntry` with
+// matching engine mode. The earlier per-page "Snapping > Assignments" and
+// "Tiling > Assignments" flows treated the two slots as independent fields,
+// but those pages were retired by the Window Rule refactor — callers now
+// stage via `stageAssignmentEntry` (Overview page composite write) or via
+// the Window Rule pipeline. The per-field `stageSnapping` / `stageTiling`
+// entry points are kept for any future single-slot mutator that wants the
+// mutually-exclusive contract.
 void StagingService::stageSnapping(const QString& screen, int desktop, const QString& activity, const QString& layoutId)
 {
     auto& e = assignmentEntry(screen, desktop, activity);
     e.fullCleared = false;
     e.stagedMode = std::nullopt;
     e.snappingLayoutId = layoutId;
-    // Snap and tile are independent fields — editing the snap slot from
-    // the "Snapping > Assignments" page must NOT clobber a previously
-    // staged tile update for the same context, and (more importantly)
-    // must NOT flip the rendered mode at that context. The flush emits
-    // a `setSnappingLayoutEntry` D-Bus call that updates only the snap
-    // field on the daemon side; the tile field and the rendered mode
-    // are preserved there. (Per-context mode flips remain the explicit
-    // privilege of the Overview page via `stageAssignmentEntry`.)
+    e.tilingAlgorithmId = std::nullopt;
 }
 
 void StagingService::stageTiling(const QString& screen, int desktop, const QString& activity, const QString& layoutId)
@@ -122,9 +126,7 @@ void StagingService::stageTiling(const QString& screen, int desktop, const QStri
     e.fullCleared = false;
     e.stagedMode = std::nullopt;
     e.tilingAlgorithmId = layoutId;
-    // See `stageSnapping`: snap and tile are independent. The flush
-    // emits `setTilingAlgorithmEntry`, which updates only the tile
-    // field and preserves snap + mode on the daemon side.
+    e.snappingLayoutId = std::nullopt;
 }
 
 void StagingService::stageFullClear(const QString& screen, int desktop, const QString& activity)

@@ -1,57 +1,12 @@
 {
     "releases": [
         {
-            "version": "3.0.17",
-            "date": "2026-06-18",
+            "version": "Unreleased",
             "highlights": [
-                "Fixed PlasmaZones holding back KWin upgrades on Fedora/Debian/Arch — the package no longer pins KWin to the exact version it was built against, so a newer KWin no longer strands Plasma in a half-upgraded state ('No KScreen backend found' / black screen at login). The packages now require kwin >= 6.7.0; the drag-overlay effect simply doesn't load until PlasmaZones is rebuilt, while core tiling keeps working"
-            ]
-        },
-        {
-            "version": "3.0.16",
-            "date": "2026-06-18",
-            "highlights": [
-                "Now supports KDE Plasma 6.7 (KDE Frameworks 6.26, Qt 6.10, KWin 6.7) — the KWin effect is ported to the 6.7 effect API. Plasma 6.6 is no longer supported (#638)",
-                "Reworked in-process snap-assist thumbnail capture for KWin 6.7, which removed the offscreen-QML readback the old path used — thumbnails now render via an offscreen GLFramebuffer (#638)"
-            ]
-        },
-        {
-            "version": "3.0.15",
-            "date": "2026-05-28",
-            "highlights": [
-                "Fixed the zone-selector popup switching the active layout on hover when snap-assist was up — dragging a window past the top of the screen no longer resnaps every other tiled window into a different layout (#542)",
-                "Removed: switching the autotile algorithm by hovering the zone-selector popup. Use NextLayout / QuickLayout1–9 / Layout Picker (Meta+Alt+Space) instead (#542)"
-            ]
-        },
-        {
-            "version": "3.0.14",
-            "date": "2026-05-27",
-            "highlights": [
-                "Fixed intermittent DPMS-wake autotile orphan reassignment on dual-monitor setups — KWin's screenAdded/screenRemoved signals now latch the screen-change-in-progress flag early enough to catch the per-window outputChanged race (#527, #536)"
-            ]
-        },
-        {
-            "version": "3.0.13",
-            "date": "2026-05-26",
-            "highlights": [
-                "Fixed windows from disabled monitors being pulled into the active autotile zone after DPMS sleep — the autotile path now skips KWin's orphan-window reassignment, matching the existing snapping-side guard (#527, #528)"
-            ]
-        },
-        {
-            "version": "3.0.12",
-            "date": "2026-05-25",
-            "highlights": [
-                "Fixed focus-follows-mouse stealing focus from active floating and overflow windows when the cursor wandered onto an underlying tiled window — pauses until a tiled window becomes active (#461, #525)"
-            ]
-        },
-        {
-            "version": "3.0.11",
-            "date": "2026-05-24",
-            "highlights": [
-                "Fixed focus-follows-mouse activating tiled windows underneath an active emoji picker, notification popup, or krunner — pauses until a tileable window becomes active (#461, #521)",
-                "Fixed stale pending-restore entries for excluded apps growing session.json and logging on every daemon start (#461, #521)",
-                "Fixed drag artifacts, post-snap flicker, and a gray decoration ring during snap drags on hybrid Intel+NVIDIA setups (#516, #523)",
-                "Skip redundant layer-shell setter messages across virtual-desktop switches (#522)"
+                "New Window Rules page: one place to manage everything that used to live across Snapping Assignments, Tiling Assignments, Animations App Rules, and the per-mode disabled-apps lists",
+                "Browse, add, edit, duplicate, drag-reorder, and disable rules from a single list. Each rule matches windows by class, title, role, app ID, desktop, activity, or screen — combined with AND, OR, and NOT — and applies snapping, tiling, animation, or exclusion actions",
+                "What you'll see different: the old Snapping Assignments, Tiling Assignments, and Animations → App Rules pages are gone. Everything they did now lives at Settings → Window Rules",
+                "Your existing assignments, animation app rules, and per-monitor / per-desktop / per-activity disable settings were migrated automatically on first launch. If something looks off, your old configuration is preserved on disk under your config folder and can be restored manually"
             ]
         },
         {
