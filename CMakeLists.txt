@@ -101,15 +101,17 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS
     ShaderTools
     Svg
 )
-
-# Qt 6.5+ resource-prefix policy. NEW = use `:/qt/qml/` as the QML
-# module resource prefix. Set at the top level so every qt_add_qml_module
-# call across libs/ examples/ src/ inherits it; without this, each
-# qt_add_qml_module emits a QTP0001 dev warning on every configure.
-# Unguarded: QT_MIN_VERSION 6.6 (line 73 above) guarantees qt_policy
-# exists. The src/CMakeLists.txt sibling QTP0004 call follows the same
-# unguarded pattern.
-qt_policy(SET QTP0001 NEW)
+# Silence Qt 6.6+ deprecation warnings on qt_add_qml_module: opt into
+# the new default for resource-prefix derivation (QTP0001) and the new
+# default for QML module dependency resolution (QTP0004). These are
+# the NEW behaviours we already rely on across phosphor-* and src/
+# qt_add_qml_module calls.
+if(POLICY QTP0001)
+    qt_policy(SET QTP0001 NEW)
+endif()
+if(POLICY QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
 # GuiPrivate (QRhi) and ShaderToolsPrivate (QShaderBaker) required for daemon zone overlay.
 # Some distros (Fedora) create these targets inside Qt6GuiConfig.cmake rather than providing
 # standalone config files, so only call find_package if the target doesn't already exist.
