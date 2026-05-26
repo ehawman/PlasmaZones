@@ -103,11 +103,6 @@ void LayoutAdaptor::assignLayoutToScreen(const QString& screenId, const QString&
     QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->assignLayoutById(resolvedId, 0, QString(), layoutId);
     m_changedScreenIds.insert(resolvedId);
-    // Field marker "entry" — assignLayoutToScreen accepts either a snap
-    // UUID or an "autotile:<algo>" id and switches the entry's mode to
-    // match, so the OSD should reflect the entry's effective active
-    // layout (mode-resolved), not just one slot.
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, 0, QString(), QLatin1String("entry")));
 
     // Update global active layout when assigning to the primary screen (manual layouts only)
     if (layout) {
@@ -125,7 +120,6 @@ void LayoutAdaptor::clearAssignment(const QString& screenId)
     QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->clearAssignment(resolvedId);
     m_changedScreenIds.insert(resolvedId);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, 0, QString(), QLatin1String("entry")));
 }
 
 void LayoutAdaptor::setAllScreenAssignments(const QVariantMap& assignments)
@@ -140,7 +134,9 @@ void LayoutAdaptor::setAllScreenAssignments(const QVariantMap& assignments)
                 continue;
             }
         }
-        parsedAssignments[Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName)] = layoutId;
+        const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName);
+        parsedAssignments[resolvedId] = layoutId;
+        m_changedScreenIds.insert(resolvedId);
     }
 
     m_layoutManager->setAllScreenAssignments(parsedAssignments);
@@ -275,7 +271,6 @@ void LayoutAdaptor::assignLayoutToScreenDesktop(const QString& screenId, int vir
     QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->assignLayoutById(resolvedId, virtualDesktop, QString(), layoutId);
     m_changedScreenIds.insert(resolvedId);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, virtualDesktop, QString(), QLatin1String("entry")));
     qCInfo(lcDbusLayout) << "Assigned layout" << layoutId << "to screen" << screenId << "(id:" << resolvedId
                          << ") on desktop" << virtualDesktop;
 
@@ -285,10 +280,9 @@ void LayoutAdaptor::assignLayoutToScreenDesktop(const QString& screenId, int vir
 
 void LayoutAdaptor::clearAssignmentForScreenDesktop(const QString& screenId, int virtualDesktop)
 {
-    QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
+    const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->clearAssignment(resolvedId, virtualDesktop, QString());
     m_changedScreenIds.insert(resolvedId);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, virtualDesktop, QString(), QLatin1String("entry")));
     qCInfo(lcDbusLayout) << "Cleared assignment for screen" << screenId << "on desktop" << virtualDesktop;
 }
 
@@ -416,8 +410,9 @@ void LayoutAdaptor::setAllDesktopAssignments(const QVariantMap& assignments)
                 continue;
             }
         }
-        parsedAssignments[qMakePair(Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName), virtualDesktop)] =
-            layoutId;
+        const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName);
+        parsedAssignments[qMakePair(resolvedId, virtualDesktop)] = layoutId;
+        m_changedScreenIds.insert(resolvedId);
     }
 
     m_layoutManager->setAllDesktopAssignments(parsedAssignments);
@@ -547,10 +542,9 @@ void LayoutAdaptor::assignLayoutToScreenActivity(const QString& screenId, const 
         }
     }
 
-    const QString resolvedActivityScreen = Phosphor::Screens::ScreenIdentity::idForName(screenId);
-    m_layoutManager->assignLayoutById(resolvedActivityScreen, 0, activityId, layoutId);
-    m_changedScreenIds.insert(resolvedActivityScreen);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedActivityScreen, 0, activityId, QLatin1String("entry")));
+    const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
+    m_layoutManager->assignLayoutById(resolvedId, 0, activityId, layoutId);
+    m_changedScreenIds.insert(resolvedId);
 
     qCInfo(lcDbusLayout) << "Assigned layout" << layoutId << "to screen" << screenId << "for activity" << activityId;
 
@@ -560,10 +554,9 @@ void LayoutAdaptor::assignLayoutToScreenActivity(const QString& screenId, const 
 
 void LayoutAdaptor::clearAssignmentForScreenActivity(const QString& screenId, const QString& activityId)
 {
-    QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
+    const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->clearAssignment(resolvedId, 0, activityId);
     m_changedScreenIds.insert(resolvedId);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, 0, activityId, QLatin1String("entry")));
     qCInfo(lcDbusLayout) << "Cleared assignment for screen" << screenId << "activity" << activityId;
 }
 
@@ -620,8 +613,9 @@ void LayoutAdaptor::setAllActivityAssignments(const QVariantMap& assignments)
                 continue;
             }
         }
-        parsedAssignments[qMakePair(Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName), activityId)] =
-            layoutId;
+        const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenIdOrName);
+        parsedAssignments[qMakePair(resolvedId, activityId)] = layoutId;
+        m_changedScreenIds.insert(resolvedId);
     }
 
     m_layoutManager->setAllActivityAssignments(parsedAssignments);
@@ -664,10 +658,9 @@ void LayoutAdaptor::assignLayoutToScreenDesktopActivity(const QString& screenId,
         }
     }
 
-    QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
+    const QString resolvedId = Phosphor::Screens::ScreenIdentity::idForName(screenId);
     m_layoutManager->assignLayoutById(resolvedId, virtualDesktop, activityId, layoutId);
     m_changedScreenIds.insert(resolvedId);
-    m_changedAssignmentKeys.append(encodeChangedKey(resolvedId, virtualDesktop, activityId, QLatin1String("entry")));
 
     qCInfo(lcDbusLayout) << "Assigned layout" << layoutId << "to screen" << screenId << "desktop" << virtualDesktop
                          << "activity" << activityId;
