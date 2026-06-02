@@ -5,16 +5,17 @@
 
 #include <PhosphorProtocol/ServiceConstants.h>
 
-#include <core/region.h>
-#include <core/rendertarget.h>
-#include <core/renderviewport.h>
-#include <effect/effect.h>
-#include <effect/effecthandler.h>
-#include <effect/effectwindow.h>
-#include <opengl/glframebuffer.h>
+// epoxy MUST precede any other GL/EGL include so it can interpose the
+// function pointers. It also pulls in the EGL/GL types and the
+// EGL_MESA_image_dma_buf_export entry points used by exportTextureToDmabuf.
+#include <epoxy/gl.h>
+#include <epoxy/egl.h>
+
+#include <effect/offscreenquickview.h>
 #include <opengl/gltexture.h>
 
 #include <cstring>
+#include <unistd.h>
 
 #include <QByteArray>
 #include <QDBusConnection>
@@ -22,6 +23,7 @@
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusUnixFileDescriptor>
 #include <QImage>
 #include <QLoggingCategory>
 #include <QPoint>
@@ -48,7 +50,12 @@ constexpr int RENDER_RETRY_MS = 64;
 
 SnapAssistThumbnailCapture::SnapAssistThumbnailCapture(QObject* parent)
     : QObject(parent)
+    , m_dmabufEnabled(qEnvironmentVariableIsSet("PLASMAZONES_DMABUF_THUMBNAILS"))
 {
+    if (m_dmabufEnabled) {
+        qCInfo(lcSnapAssistCapture) << "PLASMAZONES_DMABUF_THUMBNAILS set — snap-assist thumbnails will be exported "
+                                       "as dma-bufs (experimental zero-copy path).";
+    }
 }
 
 SnapAssistThumbnailCapture::~SnapAssistThumbnailCapture() = default;
@@ -179,31 +186,30 @@ QImage SnapAssistThumbnailCapture::grabWindowImage(KWin::EffectWindow* w, QSize 
     if (!KWin::effects->makeOpenGLContextCurrent()) {
         return {};
     }
-
-    QImage result;
-    auto texture = KWin::GLTexture::allocate(GL_RGBA8, fbSize);
-    if (texture) {
-        KWin::GLFramebuffer fbo(texture.get());
-        KWin::RenderTarget renderTarget(&fbo);
-        // renderRect = the window's logical geometry; scale maps it onto the
-        // fbSize device target so the window fills the FBO at thumbnail size.
-        KWin::RenderViewport viewport(wg, scale, renderTarget, QPoint());
-
-        KWin::GLFramebuffer::pushFramebuffer(&fbo);
-        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-
-        KWin::WindowPaintData data;
-        // Route through effects->drawWindow (the same entry the effect's own
-        // paintWindow uses) so the full draw chain renders the window's live
-        // texture into our bound FBO. infinite() repaints the whole target.
-        KWin::effects->drawWindow(renderTarget, viewport, w, KWin::Effect::PAINT_WINDOW_TRANSFORMED,
-                                  KWin::Region::infinite(), data);
-        KWin::GLFramebuffer::popFramebuffer();
-
-        // toImage() yields Format_RGBA8888_Premultiplied; GL's framebuffer
-        // origin is bottom-left, so flip to a top-down QImage.
-        result = texture->toImage().flipped(Qt::Vertical);
+    // ExportMode::Image: bufferAsImage() returns a usable QImage after
+    // each render. Leave visibility at its default (true) — OffscreenQuickView's
+    // setVisible(false) calls releaseResources() on the underlying QQuickWindow,
+    // which tears down the scene graph and stops rendering. With visible=false
+    // m_scene->update() would no-op and bufferAsImage() returns null, so every
+    // candidate would post-empty and snap-assist would strand on icons. The
+    // window is offscreen by construction — there's no wl_surface mapping to
+    // worry about — so visible=true here just keeps the QSGRenderContext live
+    // for the WindowThumbnail QSGTextureNode to render against.
+    //
+    // Disable automatic repaint — we drive update() explicitly once per
+    // capture so we know exactly which frame we're reading back.
+    // Texture export mode for the dma-buf path (bufferAsTexture); Image mode
+    // for the raw-pixel path (bufferAsImage). The two are mutually exclusive
+    // on one scene — Texture mode leaves bufferAsImage blank — so the mode is
+    // fixed by the gate latched at construction.
+    const auto exportMode =
+        m_dmabufEnabled ? KWin::OffscreenQuickView::ExportMode::Texture : KWin::OffscreenQuickView::ExportMode::Image;
+    m_scene = std::make_unique<KWin::OffscreenQuickScene>(exportMode);
+    m_scene->setAutomaticRepaint(false);
+    const QUrl url = thumbnailQmlUrl();
+    m_scene->setSource(url);
+    if (!m_scene->rootItem()) {
+        qCWarning(lcSnapAssistCapture) << "Failed to load thumbnail QML scene from" << url.toString();
     }
     KWin::effects->doneOpenGLContextCurrent();
 
@@ -230,11 +236,47 @@ void SnapAssistThumbnailCapture::processNext()
 void SnapAssistThumbnailCapture::attemptCapture(Pending p, int delayMs, int retriesLeft)
 {
     QTimer::singleShot(delayMs, this, [this, p, retriesLeft]() {
-        // Resolve the EffectWindow fresh each attempt: the candidate may have
-        // closed between queueing and firing, in which case findWindow returns
-        // null and grabWindowImage yields a null image (handled below).
-        KWin::EffectWindow* w = KWin::effects ? KWin::effects->findWindow(p.internalId) : nullptr;
-        QImage image = grabWindowImage(w, p.maxSize);
+        // Bail out if the scene was torn down between schedule and fire (Qt
+        // resource teardown during shutdown), or if it lost its root item
+        // (the QML scene failed to reload after a hot-resource update).
+        // Either way, drop @c m_busy and re-enter the queue loop so a future
+        // captureCandidates() can dispatch fresh work — leaving m_busy=true
+        // would silently wedge the queue forever.
+        if (!m_scene || !m_scene->rootItem()) {
+            qCDebug(lcSnapAssistCapture) << "attemptCapture: scene torn down — aborting" << p.internalId.toString();
+            dropQueueAndIdle();
+            // No follow-up @c processNext kick: @c dropQueueAndIdle has
+            // already cleared the queue, so re-entering would be a no-op
+            // on an empty queue. The next @ref captureCandidates call
+            // will re-dispatch from scratch (and will hit the same
+            // scene-torn-down path inside @ref processNext if the scene
+            // never recovers, which logs at warning and discards cleanly).
+            return;
+        }
+        m_scene->update();
+
+        if (m_dmabufEnabled) {
+            // Zero-copy path: export the freshly-rendered FBO texture as a
+            // dma-buf and hand the fd to the daemon. bufferAsTexture() requires
+            // KWin's GL context to be current, which update() above guarantees.
+            KWin::GLTexture* texture = m_scene->bufferAsTexture();
+            const DmabufExport exported = texture ? exportTextureToDmabuf(texture) : DmabufExport{};
+            if (!exported.ok && retriesLeft > 0) {
+                attemptCapture(p, RENDER_RETRY_MS, retriesLeft - 1);
+                return;
+            }
+            if (exported.ok) {
+                postThumbnailDmabuf(p.internalId, exported);
+            } else {
+                qCDebug(lcSnapAssistCapture)
+                    << "captureCandidates:" << p.internalId.toString()
+                    << "dma-buf export failed after retry — leaving handle unposted (icon fallback)";
+            }
+            QTimer::singleShot(0, this, &SnapAssistThumbnailCapture::processNext);
+            return;
+        }
+
+        QImage image = m_scene->bufferAsImage();
         if (image.isNull() && retriesLeft > 0) {
             // The window's first compositor frame after mapping is occasionally
             // not yet renderable. Wait one more frame interval — same Pending,
@@ -319,6 +361,115 @@ void SnapAssistThumbnailCapture::postThumbnail(const QUuid& internalId, const QI
                          if (!reply.value()) {
                              qCDebug(lcSnapAssistCapture)
                                  << "setSnapAssistThumbnail rejected by daemon for" << compositorHandle
+                                 << "— leaving handle out of recently-posted set so the next snap-assist re-captures.";
+                             return;
+                         }
+                         markRecentlyPosted(internalId);
+                     });
+}
+
+SnapAssistThumbnailCapture::DmabufExport
+SnapAssistThumbnailCapture::exportTextureToDmabuf(KWin::GLTexture* texture) const
+{
+    DmabufExport result;
+    if (!texture) {
+        return result;
+    }
+    // EGL display/context of the compositor's current GL backend. EGL_NO_*
+    // means KWin is not on an EGL/GL backend (e.g. a future Vulkan compositor
+    // backend) — there is nothing to export here, so the caller drops the
+    // candidate and snap-assist shows its icon.
+    EGLDisplay dpy = eglGetCurrentDisplay();
+    EGLContext ctx = eglGetCurrentContext();
+    if (dpy == EGL_NO_DISPLAY || ctx == EGL_NO_CONTEXT) {
+        qCDebug(lcSnapAssistCapture) << "exportTextureToDmabuf: no current EGL context (non-EGL backend)";
+        return result;
+    }
+    if (texture->target() != GL_TEXTURE_2D) {
+        qCDebug(lcSnapAssistCapture) << "exportTextureToDmabuf: unexpected texture target" << texture->target();
+        return result;
+    }
+    // Wrap the GL texture as an EGLImage, then export its backing dma-buf.
+    const EGLImageKHR image =
+        eglCreateImageKHR(dpy, ctx, EGL_GL_TEXTURE_2D_KHR,
+                          reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(texture->texture())), nullptr);
+    if (image == EGL_NO_IMAGE_KHR) {
+        qCDebug(lcSnapAssistCapture) << "exportTextureToDmabuf: eglCreateImageKHR failed";
+        return result;
+    }
+    int fourcc = 0;
+    int numPlanes = 0;
+    EGLuint64KHR modifier = 0;
+    if (!eglExportDMABUFImageQueryMESA(dpy, image, &fourcc, &numPlanes, &modifier) || numPlanes != 1) {
+        qCDebug(lcSnapAssistCapture) << "exportTextureToDmabuf: query failed or unsupported plane count" << numPlanes;
+        eglDestroyImageKHR(dpy, image);
+        return result;
+    }
+    int fd = -1;
+    EGLint stride = 0;
+    EGLint offset = 0;
+    const bool exported = eglExportDMABUFImageMESA(dpy, image, &fd, &stride, &offset);
+    // The exported fd holds its own reference to the underlying buffer, so it
+    // outlives the EGLImage — destroy the image regardless of success.
+    eglDestroyImageKHR(dpy, image);
+    if (!exported || fd < 0) {
+        qCDebug(lcSnapAssistCapture) << "exportTextureToDmabuf: eglExportDMABUFImageMESA failed";
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        return result;
+    }
+    result.ok = true;
+    result.fd = fd;
+    result.width = texture->size().width();
+    result.height = texture->size().height();
+    result.fourcc = static_cast<uint32_t>(fourcc);
+    result.modifier = static_cast<uint64_t>(modifier);
+    result.stride = static_cast<uint32_t>(stride);
+    result.offset = static_cast<uint32_t>(offset);
+    return result;
+}
+
+void SnapAssistThumbnailCapture::postThumbnailDmabuf(const QUuid& internalId, const DmabufExport& exported)
+{
+    // SPIKE SYNC CAVEAT: the exported dma-buf aliases KWin's reused
+    // OffscreenQuickScene FBO — there is no fence. Captures are sequential
+    // (one in flight at a time) and the daemon imports before the next
+    // capture's update() overwrites the buffer; the D-Bus round-trip latency
+    // dwarfs the GPU import, so the race window is negligible for the opt-in
+    // spike. A buffer pool + explicit fences are a later increment.
+    const QString compositorHandle = internalId.toString();
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        PhosphorProtocol::Service::Name, PhosphorProtocol::Service::ObjectPath,
+        PhosphorProtocol::Service::Interface::Overlay, QStringLiteral("setSnapAssistThumbnailDmabuf"));
+    // QDBusUnixFileDescriptor dup()s the fd in its constructor; we close our
+    // original after queuing the call.
+    msg << compositorHandle << exported.width << exported.height << static_cast<uint>(exported.fourcc)
+        << static_cast<qulonglong>(exported.modifier) << static_cast<uint>(exported.stride)
+        << static_cast<uint>(exported.offset) << QVariant::fromValue(QDBusUnixFileDescriptor(exported.fd));
+
+    QDBusPendingCall pending =
+        QDBusConnection::sessionBus().asyncCall(msg, PhosphorProtocol::Service::SnapAssistThumbnailPostTimeoutMs);
+    ::close(exported.fd);
+
+    auto* watcher = new QDBusPendingCallWatcher(pending, this);
+    // Same accepted-gated recently-posted contract as the raw-pixel path: only
+    // mark the handle when the daemon confirms it imported+stored the buffer,
+    // so a rejection (dma-buf disabled, import unsupported, auth failure)
+    // re-captures on the next snap-assist instead of stranding on an icon.
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                     [this, internalId, compositorHandle](QDBusPendingCallWatcher* w) {
+                         w->deleteLater();
+                         QDBusPendingReply<bool> reply = *w;
+                         if (reply.isError()) {
+                             qCDebug(lcSnapAssistCapture) << "setSnapAssistThumbnailDmabuf D-Bus call failed for"
+                                                          << compositorHandle << ":" << reply.error().message();
+                             return;
+                         }
+                         if (!reply.value()) {
+                             qCDebug(lcSnapAssistCapture)
+                                 << "setSnapAssistThumbnailDmabuf rejected by daemon for" << compositorHandle
                                  << "— leaving handle out of recently-posted set so the next snap-assist re-captures.";
                              return;
                          }
