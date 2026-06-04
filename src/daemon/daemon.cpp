@@ -37,6 +37,7 @@
 #include <array>
 
 #include "overlayservice.h"
+#include "unifiedlayoutcontroller.h"
 #include "modetracker.h"
 #include "unifiedlayoutcontroller.h"
 #include "shortcutmanager.h"

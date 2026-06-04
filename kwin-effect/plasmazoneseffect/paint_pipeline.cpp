@@ -4,6 +4,7 @@
 #include "../plasmazoneseffect.h"
 #include "../compositorclock.h"
 #include "shader_internal.h"
+#include "shader_resolve.h"
 #include "window_query.h"
 
 #include <core/output.h>
