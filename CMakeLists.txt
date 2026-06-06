@@ -269,9 +269,14 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# Translations (Qt Linguist). Extracted to cmake/PhosphorTranslations.cmake
-# (included in this scope) to keep this file under the 800-line cap. See
-# that file for the update-ts / lrelease detail.
+# Translations (Qt Linguist)
+#
+# Daemon and editor use Qt Linguist (.ts/.qm).  lupdate scans source files
+# directly - i18n()/i18nc() are backed by Q_DECLARE_TR_FUNCTIONS(plasmazones)
+# in p_i18n.h, so lupdate recognizes them as tr() calls.
+#
+#   make update-ts   - run lupdate to refresh .ts from source
+#   make (default)   - compiles translations/*/*.ts → .qm
 # ---------------------------------------------------------------------------
 include(cmake/PhosphorTranslations.cmake)
 
