@@ -269,14 +269,11 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# Translations (Qt Linguist)
-#
-# Daemon and editor use Qt Linguist (.ts/.qm).  lupdate scans source files
-# directly - i18n()/i18nc() are backed by Q_DECLARE_TR_FUNCTIONS(plasmazones)
-# in p_i18n.h, so lupdate recognizes them as tr() calls.
-#
-#   make update-ts   - run lupdate to refresh .ts from source
-#   make (default)   - compiles translations/*/*.ts → .qm
+# Translations (Qt Linguist). Extracted to cmake/PhosphorTranslations.cmake
+# (included in this scope) to keep this file's growth in check — it has
+# since crept past the 800-line cap again; the next self-contained block
+# to outgrow its section should be extracted the same way. See that file
+# for the update-ts / lrelease detail.
 # ---------------------------------------------------------------------------
 find_package(Qt6LinguistTools QUIET)
 
@@ -480,9 +477,20 @@ set(PHOSPHOR_ENGINE_TARGETS
 # nowhere to be fixed without a full rewrite.
 #
 # Refuse to configure if any engine target ever picks up a Qml/Quick
-# link. Cheap guardrail; failures here mean someone added a dependency
-# that drags Qml in transitively or wired a target up wrong.
-foreach(_p_engine_lib PhosphorZones PhosphorSnapEngine PhosphorTileEngine PhosphorEngine)
+# link. Cheap guardrail over the targets' DIRECT link lists only — an
+# intermediate in-tree lib that PUBLICly links Qt6::Qml would pass
+# undetected (the engine target's own entries name the lib, not Qml).
+# Failures here mean someone linked Qml/Quick onto an engine target
+# directly or wired a target up wrong.
+#
+# Track whether ANY entry matched a real target so the firewall can't
+# silently degrade to a no-op if PHOSPHOR_ENGINE_TARGETS goes stale
+# (e.g. an engine lib gets renamed but the list doesn't follow). A
+# zero-match firewall would let a future Qml link through unnoticed,
+# which is exactly the failure mode the rationale above is designed
+# to prevent.
+set(_p_engine_matched_any FALSE)
+foreach(_p_engine_lib IN LISTS PHOSPHOR_ENGINE_TARGETS)
     if(TARGET ${_p_engine_lib})
         get_target_property(_p_engine_links ${_p_engine_lib} LINK_LIBRARIES)
         if(_p_engine_links)
