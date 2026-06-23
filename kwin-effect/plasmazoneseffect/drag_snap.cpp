@@ -5,6 +5,7 @@
 
 #include "../autotilehandler.h"
 #include "../dragtracker.h"
+#include "../navigationhandler.h"
 #include "../snaphandler.h"
 #include "../windowanimator.h"
 #include "shader_resolve.h"
@@ -75,7 +76,7 @@ void PlasmaZonesEffect::tryAsyncSnapCall(const QString& interface, const QString
                         // `window` is non-null inside this branch (guarded by the
                         // `reply.argumentAt<4>() && window` check above), so the
                         // ternary fall-through to QRectF() is unreachable.
-                        m_snapHandler->ensurePreSnapGeometryStored(window, windowId, window->frameGeometry());
+                        m_snapHandler->ensurePreSnapGeometryStored(window, windowId, QRectF(window->frameGeometry()));
                     applyWindowGeometry(window, geo, false, skipAnimation);
                     // Async snap (keyboard / empty-zone / last-zone / auto-fill)
                     // committed — record in snapping's border set, but only for
@@ -106,26 +107,7 @@ void PlasmaZonesEffect::tryAsyncSnapCall(const QString& interface, const QString
                 if (onComplete)
                     onComplete();
                 return;
-            }
-            if (reply.argumentAt<4>() && window) {
-                QRect geo(reply.argumentAt<0>(), reply.argumentAt<1>(), reply.argumentAt<2>(), reply.argumentAt<3>());
-                qCInfo(lcEffect) << method << "snapping" << windowId << "to:" << geo;
-                if (storePreSnap)
-                    ensurePreSnapGeometryStored(window, windowId, window ? QRectF(window->frameGeometry()) : QRectF());
-                applySnapGeometry(window, geo, false, skipAnimation);
-                // args[1] is screenId (e.g. for snapToEmptyZone, snapToLastZone)
-                if (onSnapSuccess && args.size() >= 2) {
-                    onSnapSuccess(windowId, args[1].toString());
-                }
-                if (onComplete)
-                    onComplete();
-                return;
-            }
-            if (fallback)
-                fallback();
-            if (onComplete)
-                onComplete();
-        });
+            });
 }
 
 void PlasmaZonesEffect::repaintSnapRegions(KWin::EffectWindow* window, const QRectF& oldFrame, const QRect& newGeo)

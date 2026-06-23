@@ -52,6 +52,7 @@
 #include "../helpers/IsolatedConfigGuard.h"
 
 #include <PhosphorWindowRules/ContextRuleBridge.h>
+#include <PhosphorWindowRules/ExclusionRules.h>
 #include <PhosphorWindowRules/WindowRule.h>
 #include <PhosphorWindowRules/WindowRuleSet.h>
 
@@ -858,9 +859,9 @@ private Q_SLOTS:
 
         // The rule is sliced into the Exclude rule set the daemon/effect
         // consume — i.e. it actually participates in the exclusion gate.
-        const auto set = PhosphorWindowRule::WindowRuleSet::loadFromFile(ConfigDefaults::windowRulesFilePath());
+        const auto set = PhosphorWindowRules::WindowRuleSet::loadFromFile(ConfigDefaults::windowRulesFilePath());
         QVERIFY(set.has_value());
-        QCOMPARE(PhosphorWindowRule::ExclusionRules::excludeRulesFrom(*set).count(), 1);
+        QCOMPARE(PhosphorWindowRules::ExclusionRules::excludeRulesFrom(*set).count(), 1);
     }
 
     // ─── Superseding: assignments.json retired to .migrated ───────────────

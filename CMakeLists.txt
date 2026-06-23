@@ -278,90 +278,7 @@ endif()
 # to outgrow its section should be extracted the same way. See that file
 # for the update-ts / lrelease detail.
 # ---------------------------------------------------------------------------
-find_package(Qt6LinguistTools QUIET)
-
-# Source files for lupdate string extraction (daemon + autotile + editor)
-set(PLASMAZONESD_I18N_SOURCES
-    ${CMAKE_SOURCE_DIR}/src/daemon/main.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/daemon.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/daemon/osd.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/overlayservice.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/shortcutmanager.cpp
-    ${CMAKE_SOURCE_DIR}/src/dbus/windowdragadaptor.cpp
-    ${CMAKE_SOURCE_DIR}/src/dbus/windowdragadaptor/drag.cpp
-)
-file(GLOB PLASMAZONESD_AUTOTILE_SOURCES
-    "${CMAKE_SOURCE_DIR}/src/autotile/algorithms/*.cpp"
-)
-list(APPEND PLASMAZONESD_I18N_SOURCES ${PLASMAZONESD_AUTOTILE_SOURCES})
-file(GLOB PLASMAZONESD_QML "${CMAKE_SOURCE_DIR}/src/ui/*.qml")
-
-file(GLOB PLASMAZONES_EDITOR_I18N_SOURCES
-    "${CMAKE_SOURCE_DIR}/src/editor/main.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/EditorController.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/gaps.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/shader.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/layout.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/selection.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/multiselect.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/visibility.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/clipboard.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/zones.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/zoneops.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/controller/settings.cpp"
-    "${CMAKE_SOURCE_DIR}/src/editor/undo/commands/*.cpp"
-)
-file(GLOB PLASMAZONES_EDITOR_QML "${CMAKE_SOURCE_DIR}/src/editor/qml/*.qml")
-
-# KCM QML sources (also covered by lupdate now)
-file(GLOB_RECURSE KCM_PLASMAZONES_QML "${CMAKE_SOURCE_DIR}/kcm/*.qml")
-list(APPEND KCM_PLASMAZONES_QML ${CMAKE_SOURCE_DIR}/src/shared/AspectRatioBadge.qml)
-list(APPEND KCM_PLASMAZONES_QML ${CMAKE_SOURCE_DIR}/src/shared/CategoryBadge.qml)
-
-# All sources for lupdate (daemon + editor + KCM - same translation context)
-set(_all_i18n_sources
-    ${PLASMAZONESD_I18N_SOURCES} ${PLASMAZONESD_QML}
-    ${PLASMAZONES_EDITOR_I18N_SOURCES} ${PLASMAZONES_EDITOR_QML}
-    ${KCM_PLASMAZONES_QML}
-)
-
-# Collect per-language .ts files (plasmazones_de.ts, plasmazones_fr.ts, etc.)
-# Flat layout: translations/plasmazones_<lang>.ts → plasmazones_<lang>.qm
-file(GLOB TRANSLATION_TS_FILES "${CMAKE_SOURCE_DIR}/translations/plasmazones_*.ts")
-# Exclude the English source template from compilation (it has no translations)
-list(FILTER TRANSLATION_TS_FILES EXCLUDE REGEX "plasmazones_en\\.ts$")
-
-# --- update-ts target: lupdate scans source directly ---
-# PI18n::tr() uses Q_DECLARE_TR_FUNCTIONS(plasmazones) - lupdate
-# recognizes tr() natively.  No custom scripts or intermediate files.
-if(Qt6LinguistTools_FOUND)
-    # All .ts files to update (en template + per-language)
-    file(GLOB _all_ts_files "${CMAKE_SOURCE_DIR}/translations/plasmazones_*.ts")
-
-    add_custom_target(update-ts
-        COMMENT "Updating .ts translation files from source (lupdate)"
-        COMMAND Qt6::lupdate
-            -I ${CMAKE_SOURCE_DIR}/src
-            ${_all_i18n_sources}
-            -ts ${_all_ts_files}
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-else()
-    add_custom_target(update-ts
-        COMMAND ${CMAKE_COMMAND} -E echo "Qt6LinguistTools not found; install qt6-tools-dev"
-    )
-endif()
-
-# --- Compile .ts → .qm and install ---
-# Output: plasmazones_de.qm, plasmazones_fr.qm, etc.
-# QTranslator::load(locale, "plasmazones", "_", dir) finds these by name.
-if(Qt6LinguistTools_FOUND AND TRANSLATION_TS_FILES)
-    qt_add_lrelease(plasmazones_translations
-        TS_FILES ${TRANSLATION_TS_FILES}
-        QM_FILES_OUTPUT_VARIABLE QM_FILES
-    )
-    install(FILES ${QM_FILES} DESTINATION ${KDE_INSTALL_DATADIR}/plasmazones/translations)
-endif()
+include(cmake/PhosphorTranslations.cmake)
 
 
 # Generate version header with compile-time version info
@@ -500,13 +417,14 @@ set(PHOSPHOR_ENGINE_TARGETS
 set(_p_engine_matched_any FALSE)
 foreach(_p_engine_lib IN LISTS PHOSPHOR_ENGINE_TARGETS)
     if(TARGET ${_p_engine_lib})
+        set(_p_engine_matched_any TRUE)
         get_target_property(_p_engine_links ${_p_engine_lib} LINK_LIBRARIES)
         if(_p_engine_links)
             foreach(_p_link IN LISTS _p_engine_links)
                 if(_p_link MATCHES "(^|::)Qt6::(Qml|Quick)(Private)?$")
                     message(FATAL_ERROR
                         "Engine library '${_p_engine_lib}' links '${_p_link}'. "
-                        "Engine libs must stay QML-free — see comment above this "
+                        "Engine libs must stay QML-free, see comment above this "
                         "check in CMakeLists.txt for rationale.")
                 endif()
             endforeach()
@@ -517,14 +435,14 @@ foreach(_p_engine_lib IN LISTS PHOSPHOR_ENGINE_TARGETS)
                 if(_p_link MATCHES "(^|::)Qt6::(Qml|Quick)(Private)?$")
                     message(FATAL_ERROR
                         "Engine library '${_p_engine_lib}' publicly links '${_p_link}'. "
-                        "Engine libs must stay QML-free — see comment above this "
+                        "Engine libs must stay QML-free, see comment above this "
                         "check in CMakeLists.txt for rationale.")
                 endif()
             endforeach()
         endif()
     endif()
 endforeach()
-if(NOT _pz_engine_matched_any)
+if(NOT _p_engine_matched_any)
     message(FATAL_ERROR
         "Engine QML firewall matched zero targets from PHOSPHOR_ENGINE_TARGETS "
         "(${PHOSPHOR_ENGINE_TARGETS}). The firewall is a no-op in this state, "
@@ -933,15 +851,6 @@ add_custom_target(uninstall
 set_package_properties(WrapVulkanHeaders PROPERTIES TYPE OPTIONAL)
 
 # Feature summary (REQUIRED + OPTIONAL only; RUNTIME hidden to reduce noise)
-# (Vulkan is still used at runtime via QVulkanInstance — see
-# src/daemon/vulkan_support.cpp and the QVulkanInstance owners in
-# src/daemon/main.cpp + src/editor/main.cpp. There is no
-# find_package(Vulkan) at configure time because Qt Wayland loads the
-# Vulkan loader via QLibrary at runtime, so a build-time package check
-# would only false-positive on systems missing the runtime loader. The
-# previous `set_package_properties(WrapVulkanHeaders ...)` block here
-# was orphaned (no corresponding find_package(Vulkan) ever ran), so it
-# never appeared in feature_summary; removed in PR #546.)
 feature_summary(WHAT REQUIRED_PACKAGES_FOUND REQUIRED_PACKAGES_NOT_FOUND
                      OPTIONAL_PACKAGES_FOUND OPTIONAL_PACKAGES_NOT_FOUND
                 FATAL_ON_MISSING_REQUIRED_PACKAGES)

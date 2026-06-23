@@ -512,7 +512,7 @@ target_link_libraries(plasmazonesd
         # in daemon/contextresolverwiring.{h,cpp}) and lets D-Bus adaptors
         # + OverlayService borrow it via `Daemon::contextResolver()`.
         PhosphorContextResolver::PhosphorContextResolver
-        # Daemon is headless — runs under QGuiApplication. No Qt6::Widgets
+        # Daemon is headless: runs under QGuiApplication. No Qt6::Widgets
         # link: it was unused and pulled QtWidgets + xcb deps into a binary
         # that never instantiates a QWidget.
         Qt6::Quick

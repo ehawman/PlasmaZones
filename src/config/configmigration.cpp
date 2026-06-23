@@ -1812,11 +1812,12 @@ QStringList parseDisableList(const QString& csv)
 }
 
 /// Build a context rule from a v3 monitor disable-list entry (`screenId`).
-PhosphorWindowRules::WindowRule disableRuleForMonitor(const QString& screenId, PhosphorZones::AssignmentEntry::Mode mode)
+PhosphorWindowRules::WindowRule disableRuleForMonitor(const QString& screenId,
+                                                      PhosphorZones::AssignmentEntry::Mode mode)
 {
     const QString name = disableRulePrefixFor(mode) + screenId;
     return PhosphorWindowRules::ContextRuleBridge::makeDisableRule(name, screenId, 0, QString(),
-                                                                  PhosphorZones::modeToWireString(mode));
+                                                                   PhosphorZones::modeToWireString(mode));
 }
 
 /// Build a context rule from a v3 desktop disable-list entry (`screenId/N`).
@@ -1827,7 +1828,7 @@ PhosphorWindowRules::WindowRule disableRuleForMonitor(const QString& screenId, P
 /// truncated. This matches the `screenId/desktop` composite-key convention used
 /// by Settings::writeDisableEntries.
 std::optional<PhosphorWindowRules::WindowRule> disableRuleForDesktop(const QString& entry,
-                                                                    PhosphorZones::AssignmentEntry::Mode mode)
+                                                                     PhosphorZones::AssignmentEntry::Mode mode)
 {
     const int slash = entry.lastIndexOf(QLatin1Char('/'));
     if (slash <= 0 || slash == entry.size() - 1) {
@@ -1841,7 +1842,7 @@ std::optional<PhosphorWindowRules::WindowRule> disableRuleForDesktop(const QStri
     }
     const QString name = disableRulePrefixFor(mode) + screenId + disableRuleDesktopSuffix(desktop);
     return PhosphorWindowRules::ContextRuleBridge::makeDisableRule(name, screenId, desktop, QString(),
-                                                                  PhosphorZones::modeToWireString(mode));
+                                                                   PhosphorZones::modeToWireString(mode));
 }
 
 /// Build a context rule from a v3 activity disable-list entry
@@ -1856,7 +1857,7 @@ std::optional<PhosphorWindowRules::WindowRule> disableRuleForDesktop(const QStri
 /// suffix). Matches the live `Settings::writeDisableEntries` decoder in
 /// src/config/settings.cpp.
 std::optional<PhosphorWindowRules::WindowRule> disableRuleForActivity(const QString& entry,
-                                                                     PhosphorZones::AssignmentEntry::Mode mode)
+                                                                      PhosphorZones::AssignmentEntry::Mode mode)
 {
     const int slash = entry.lastIndexOf(QLatin1Char('/'));
     if (slash <= 0 || slash == entry.size() - 1) {
@@ -1866,7 +1867,7 @@ std::optional<PhosphorWindowRules::WindowRule> disableRuleForActivity(const QStr
     const QString activity = entry.mid(slash + 1);
     const QString name = disableRulePrefixFor(mode) + screenId + disableRuleActivitySuffix();
     return PhosphorWindowRules::ContextRuleBridge::makeDisableRule(name, screenId, 0, activity,
-                                                                  PhosphorZones::modeToWireString(mode));
+                                                                   PhosphorZones::modeToWireString(mode));
 }
 
 /// Parse one Assignment:* group name into (screenId, desktop, activity).
@@ -2056,7 +2057,7 @@ PhosphorWindowRules::WindowRule buildAnimationAppRule(const QJsonObject& source,
     rule.enabled = true;
     rule.priority = count - i;
     rule.match = PhosphorWindowRules::MatchExpression::makeLeaf(PhosphorWindowRules::Field::WindowClass,
-                                                               PhosphorWindowRules::Operator::Contains, classPattern);
+                                                                PhosphorWindowRules::Operator::Contains, classPattern);
     rule.actions.append(action);
     return rule;
 }
@@ -2219,9 +2220,9 @@ void appendExclusionRulesFromStash(QList<PhosphorWindowRules::WindowRule>& rules
 /// case-insensitively; the `Title Equals "Steam"` guard is likewise
 /// case-insensitive (see MatchTypes operator semantics). The id is a fixed
 /// deterministic UUIDv5 so a re-run never produces a duplicate.
-void appendSteamDefaultRule(QList<PhosphorWindowRule::WindowRule>& rules)
+void appendSteamDefaultRule(QList<PhosphorWindowRules::WindowRule>& rules)
 {
-    using namespace PhosphorWindowRule;
+    using namespace PhosphorWindowRules;
     WindowRule rule;
     rule.id = QUuid::createUuidV5(exclusionMigrationNamespace(),
                                   Detail::encodeSegment(QStringLiteral("steam-default-exclude")));

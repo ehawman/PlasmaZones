@@ -310,7 +310,7 @@ void PlasmaZonesEffect::prePaintWindow(KWin::RenderView* view, KWin::EffectWindo
         }
     }
 
-    OffscreenEffect::prePaintWindow(view, w, data, presentTime);
+    OffscreenEffect::prePaintWindow(view, w, data);
 }
 
 void PlasmaZonesEffect::paintWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,

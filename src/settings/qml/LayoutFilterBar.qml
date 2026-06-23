@@ -109,6 +109,28 @@ RowLayout {
     }
 
     signal filterSettingsChanged
+    // Emitted when search text is programmatically cleared (reset / view
+    // switch) so the page's search field — which now lives outside this
+    // component — can clear itself.
+    signal searchCleared
+
+    // Apply the page's search field text through the debounce. Called from the
+    // hosting page's SearchField since the field moved out to the search row.
+    function setSearchText(text) {
+        if (_resetting)
+            return;
+        searchDebounce.pendingText = text;
+        searchDebounce.restart();
+    }
+
+    // Open the filter checkbox menu for the current view mode. Invoked by the
+    // page's filter button (the button moved to the search row).
+    function popupFilterMenu() {
+        if (viewMode === 0)
+            snappingFilterMenu.popup();
+        else
+            tilingFilterMenu.popup();
+    }
 
     // Resets filter and search state to defaults.
     // Group-by and sort-by are intentionally preserved — they are visible in
@@ -241,45 +263,6 @@ RowLayout {
         Accessible.name: root.sortAscending ? i18n("Sort ascending") : i18n("Sort descending")
         ToolTip.visible: hovered
         ToolTip.text: root.sortAscending ? i18n("Ascending") : i18n("Descending")
-    }
-
-    Item {
-        Layout.fillWidth: true
-    }
-
-    // ── Search ──────────────────────────────────────────────────────────────
-    TextField {
-        id: searchField
-
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
-        placeholderText: root.viewMode === 0 ? i18n("Search layouts\u2026") : i18n("Search algorithms\u2026")
-        inputMethodHints: Qt.ImhNoPredictiveText
-        rightPadding: clearButton.visible ? clearButton.width + Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing
-        Accessible.name: root.viewMode === 0 ? i18n("Search layouts") : i18n("Search algorithms")
-        onTextChanged: {
-            // filterText is set by the debounce timer (or clear button) to keep
-            // the filter badge and grid rebuild in sync — avoid setting it here.
-            if (!root._resetting)
-                searchDebounce.restart();
-        }
-
-        ToolButton {
-            id: clearButton
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            visible: searchField.text.length > 0
-            icon.name: "edit-clear"
-            icon.width: Kirigami.Units.iconSizes.small
-            icon.height: Kirigami.Units.iconSizes.small
-            onClicked: {
-                searchField.clear();
-                searchDebounce.stop();
-                root.filterText = "";
-                root.filterSettingsChanged();
-            }
-            Accessible.name: i18n("Clear search")
-        }
     }
 
     Timer {

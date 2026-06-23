@@ -70,8 +70,9 @@ auto* autotile = new AutotileEngine(layoutRegistry,           // from phosphor-z
                                     screenManager,
                                     algorithmRegistry,        // from phosphor-tiles
                                     /*parent*/ daemon);
-autotile->setWindowRegistry(windowRegistry);
-autotile->setEngineSettings(autotileSettingsAdaptor);
+autotile->setWindowRegistry(windowRegistry);          // late-bound app-id resolver
+autotile->setEngineSettings(autotileSettingsAdaptor); // base-class settings wiring
+autotile->refreshConfigFromSettings();                // pull initial config from settings
 
 placementEngineRouter.bind("autotile", autotile);
 ```
