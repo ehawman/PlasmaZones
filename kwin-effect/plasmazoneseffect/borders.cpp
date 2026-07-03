@@ -21,20 +21,32 @@
 #include "window_query.h"
 
 #include <PhosphorCompositor/AutotileState.h>
-#include <PhosphorCompositor/DecorationDefaults.h>
-
-#include <PhosphorSurface/DecorationProfile.h>
-#include <PhosphorSurface/DecorationProfileTree.h>
-
-#include <QByteArray>
-#include <QColor>
-#include <QVariantMap>
-#include <QVector2D>
-#include <QVector4D>
+#include <PhosphorProtocol/WindowTypeEnum.h>
+#include <PhosphorRules/RuleAction.h>
 
 #include <optional>
 
 namespace PlasmaZones {
+
+namespace {
+
+// Resolve a config-default border-colour string against the live system colour
+// its `accent` sentinel maps to. Mirrors resolveWindowAppearance's rule colour
+// path: the sentinel yields @p systemColor (nullopt when that colour is not yet
+// known), an empty string contributes nothing, anything else parses as hex.
+std::optional<QColor> resolveDefaultBorderColor(const QString& value, const QColor& systemColor)
+{
+    if (value.isEmpty()) {
+        return std::nullopt;
+    }
+    if (value == PhosphorRules::BorderColorToken::Accent) {
+        return systemColor.isValid() ? std::optional<QColor>(systemColor) : std::nullopt;
+    }
+    const QColor color(value);
+    return color.isValid() ? std::optional<QColor>(color) : std::nullopt;
+}
+
+} // namespace
 
 void PlasmaZonesEffect::setupDecorationManager()
 {
@@ -109,36 +121,129 @@ void PlasmaZonesEffect::clearAllBorders()
     }
 }
 
+bool PlasmaZonesEffect::windowMatchesAppearanceScope(const QString& scope, KWin::EffectWindow* w,
+                                                     const QString& windowId) const
+{
+    if (!w) {
+        return false;
+    }
+    if (scope == QLatin1String("all")) {
+        return true;
+    }
+    if (scope == QLatin1String("tiled")) {
+        // A window occupying a snap zone OR managed by the autotile engine.
+        return isWindowSnapped(windowId) || m_autotileHandler->isTiledWindow(windowId);
+    }
+    if (scope == QLatin1String("normal")) {
+        return windowTypeFor(w) == PhosphorProtocol::WindowType::Normal && !windowIsTransient(w);
+    }
+    // Unknown / empty token: contribute no default (the settings side validates
+    // the token to one of the three above).
+    return false;
+}
+
+ResolvedWindowAppearance PlasmaZonesEffect::resolveEffectiveWindowAppearance(KWin::EffectWindow* w,
+                                                                             const QString& windowId) const
+{
+    // Start from the user rule appearance (per-slot optionals). resolveWindowAppearance
+    // returns nullopt when no rule fills any slot, including the empty-rule-set case;
+    // an empty struct then carries only the config-default fills below.
+    std::optional<ResolvedWindowAppearance> ruleOvr;
+    if (w && !m_shaderManager.animationRuleSet().isEmpty()) {
+        ruleOvr = resolveWindowAppearance(resolveRuleActions(w, windowId), m_borderAccentColor, m_borderInactiveColor);
+    }
+    ResolvedWindowAppearance out = ruleOvr.value_or(ResolvedWindowAppearance{});
+
+    const WindowAppearanceDefault& def = m_windowAppearanceDefault;
+
+    // Border slots: fill each slot the rules left unset from the config default,
+    // but only when the window matches the border scope. An engaged rule slot
+    // (even a rule value of false / 0) is left untouched — rules win per slot.
+    if (windowMatchesAppearanceScope(def.borderScope, w, windowId)) {
+        if (!out.showBorder) {
+            out.showBorder = def.showBorder;
+        }
+        if (!out.borderWidth) {
+            out.borderWidth = def.borderWidth;
+        }
+        if (!out.borderRadius) {
+            out.borderRadius = def.borderRadius;
+        }
+        if (!out.activeColor) {
+            out.activeColor = resolveDefaultBorderColor(def.activeColor, m_borderAccentColor);
+        }
+        if (!out.inactiveColor) {
+            out.inactiveColor = resolveDefaultBorderColor(def.inactiveColor, m_borderInactiveColor);
+        }
+    }
+    // Mirror the rule path: an unset inactive colour falls back to the active one
+    // so an active-only default keeps its border colour when the window unfocuses.
+    if (!out.inactiveColor) {
+        out.inactiveColor = out.activeColor;
+    }
+
+    // Title-bar slot: the config default only ever contributes a HIDE (true).
+    // A config value of false means "no opinion" (show the native title bar),
+    // NOT a force-show veto — that veto semantic (engaged false) is reserved for
+    // an explicit SetHideTitleBar=false rule, so leave the slot unset when the
+    // default is off. Fill only when the default hides AND the window is in scope.
+    if (!out.hideTitleBar && def.hideTitleBar && windowMatchesAppearanceScope(def.titleBarScope, w, windowId)) {
+        out.hideTitleBar = true;
+    }
+    return out;
+}
+
 void PlasmaZonesEffect::updateWindowBorder(const QString& windowId, KWin::EffectWindow* w)
 {
     // Remove existing border for this window first
     removeWindowBorder(windowId);
 
+    // Window appearance resolves as the config-backed default (gated by the
+    // border scope) with user rules overriding per slot. A window whose resolved
+    // appearance does not show a border draws nothing — borders are opt-in, the
+    // config default them off unless the user enabled them.
+    const ResolvedWindowAppearance ovr = resolveEffectiveWindowAppearance(w, windowId);
+
+    if (!ovr.showBorder || !*ovr.showBorder) {
+        return;
+    }
+
+    const int bw = ovr.borderWidth.value_or(0);
+    if (bw <= 0) {
+        return;
+    }
+
     if (!w || w->isMinimized() || w->isFullScreen()) {
         return;
     }
 
-    // APP-WINDOW GATE: decoration applies to application windows only. Reuse the
-    // same structural app-window filter that snapping / zone management already
-    // use (shouldHandleWindow) — exactly as the animation path reuses it via
-    // shouldAnimateWindow — so no border is ever painted onto a non-window surface
-    // (docks, panels, the desktop, popups, dialogs, OSDs, tooltips, notifications,
-    // portal / plasma-shell surfaces, our own overlays).
-    if (!shouldHandleWindow(w)) {
+    // Colour comes from the resolved appearance: the active colour when the
+    // window is focused, the inactive colour otherwise. The resolver already
+    // defaulted inactive to active when that slot was unset and resolved the
+    // accent sentinel to the live accent, so this is a straight focus-state pick.
+    // A rule can also scope a single colour by matching IsFocused.
+    const bool isFocused = (w == KWin::effects->activeWindow());
+    const QColor bc = (isFocused ? ovr.activeColor : ovr.inactiveColor).value_or(QColor());
+    if (!bc.isValid() || bc.alpha() == 0) {
         return;
     }
 
-    // BORDER appearance is owned by the WINDOW RULES (the rule-backed appearance
-    // model). resolveWindowAppearance reads the matched SetBorder* actions; the
-    // "border" surface-shader pack RENDERS that resolution. The pack is NOT
-    // inserted into the user's decoration tree — the rule's show-border flag is
-    // the sole border gate, and the resolved width / radius / colours ride the
-    // per-window override fields below (pushed by pushBorderUniforms, which picks
-    // active vs inactive colour by focus). The decoration tree contributes only
-    // the user's OWN pack chain (e.g. glow) composited on top.
-    const std::optional<ResolvedWindowAppearance> appearance =
-        resolveWindowAppearance(resolveRuleActions(w, windowId), m_borderAccentColor, m_borderInactiveColor);
-    const bool showBorder = appearance && appearance->showBorder.value_or(false);
+    // The OutlinedBorderItem draws the border OUTSIDE the innerRect, but the
+    // parent WindowItem clips children to the window frame.  Inset the innerRect
+    // by borderWidth so the border draws fully inside the frame (no clipping).
+    const QRectF frame = w->frameGeometry();
+    const KWin::RectF innerRect(bw, bw, frame.width() - 2.0 * bw, frame.height() - 2.0 * bw);
+    const int br = ovr.borderRadius.value_or(0);
+    // BorderOutline / OutlinedBorderItem paint the outline colour OPAQUE — the
+    // scene ignores the QColor alpha channel (verified: a #80…/#40… border drew
+    // fully solid). The scene DOES honour a per-item opacity, so split the colour:
+    // hand the outline an opaque RGB and drive the translucency through the item's
+    // setOpacity(). This makes a focused #80…/unfocused #40… border render at its
+    // intended 50% / 25% strength instead of a solid swatch.
+    const qreal borderOpacity = bc.alphaF();
+    QColor opaqueBc = bc;
+    opaqueBc.setAlpha(255);
+    const KWin::BorderOutline outline(bw, opaqueBc, KWin::BorderRadius(br));
 
     // User decoration packs from the tree. The "border" id is rule-owned, so an
     // explicit user "border" entry is dropped here (the rule path owns it).
@@ -237,13 +342,13 @@ void PlasmaZonesEffect::updateAllBorders()
 {
     clearAllBorders();
 
-    // Iterate all effect windows and (re-)create borders. updateWindowBorder
-    // fully self-gates now — the app-window filter (shouldHandleWindow) plus the
-    // resolved decoration chain decide whether a window decorates — so border
-    // creation is driven solely by that gate, NOT by tiling/snap membership or
-    // by whether any animation rule exists. The rule set is still consulted only
-    // for the title-bar override reconcile below.
-    const bool haveRules = !m_shaderManager.animationRuleSet().isEmpty();
+    // Iterate all effect windows and reconcile each window's border + title-bar
+    // from its effective appearance (config-backed default gated by scope, with
+    // user rules overriding per slot). updateWindowBorder / reconcileRuleHiddenTitleBar
+    // self-gate on that merged appearance, so this runs UNCONDITIONALLY — a
+    // config default border / hidden title bar must apply even with an empty rule
+    // set, and a per-window reconcile to the unset state clears a now-stale
+    // override left by a removed rule (so no bulk restore pass is needed here).
     const auto windows = KWin::effects->stackingOrder();
     for (KWin::EffectWindow* w : windows) {
         if (!w || w->isDeleted()) {
@@ -259,30 +364,15 @@ void PlasmaZonesEffect::updateAllBorders()
         // activation, and border refresh.
         m_decorationManager->resyncWindow(wid);
         // Border overlays are visual, so only build them for windows on the
-        // current desktop. Every on-desktop window is re-resolved; the gate
-        // inside updateWindowBorder (app-window filter + resolved chain) decides
-        // whether it actually decorates, so a floating application window picks
-        // up the window-node border default regardless of tiling/snap membership
-        // or whether any animation rule exists.
+        // current desktop. Title-bar hiding (setNoBorder) is a persistent
+        // decoration-state change that survives desktop switches, so reconcile
+        // it for ALL windows the appearance may hide — otherwise a hide (rule or
+        // config default) applying to a window on another virtual desktop would
+        // not take effect until that window is next activated.
         if (w->isOnCurrentDesktop()) {
             updateWindowBorder(wid, w);
         }
-        // Title-bar hiding (setNoBorder) is a persistent decoration-state change
-        // that survives desktop switches, so reconcile the rule override for ALL
-        // windows the rule may match — otherwise a SetHideTitleBar rule added
-        // while the matched window sits on another virtual desktop would not take
-        // effect until that window is next activated.
-        if (haveRules) {
-            reconcileRuleHiddenTitleBar(wid, w);
-        }
-    }
-    // When no rules remain, the per-window reconcile above is skipped (haveRules
-    // is false), so a Rule owner or force-show veto from a now-removed
-    // SetHideTitleBar rule would linger until effect teardown. Clear all rule
-    // overrides in that case — a no-op when the manager tracks none (the
-    // common no-rules path), so this costs nothing when nothing is overridden.
-    if (!haveRules) {
-        restoreAllRuleHiddenTitleBars();
+        reconcileRuleHiddenTitleBar(wid, w);
     }
 }
 
@@ -291,352 +381,22 @@ void PlasmaZonesEffect::reconcileRuleHiddenTitleBar(const QString& windowId, KWi
     if (!w || windowId.isEmpty()) {
         return;
     }
-    // Tri-state rule override, forwarded to the DecorationManager (Rule is the
-    // only owner kind now — there are no mode owners to defer to):
+    // Tri-state override, forwarded to the DecorationManager (Rule is the only
+    // owner kind now — there are no mode owners to defer to):
     //   unset → no owner, the title bar shows
-    //   true  → the rule hides the title bar
-    //   false → the rule FORCE-SHOWS (a veto pinning the decoration visible)
+    //   true  → hide the title bar (a rule, or the config default in scope)
+    //   false → FORCE-SHOW (a veto pinning the decoration visible — only an
+    //           explicit SetHideTitleBar=false rule; the config default never
+    //           contributes a force-show, see resolveEffectiveWindowAppearance)
     // The manager owns the capability gate and the geometry re-assert across
     // veto-driven decoration flips.
-    const std::optional<ResolvedWindowAppearance> ovr =
-        resolveWindowAppearance(resolveRuleActions(w, windowId), m_borderAccentColor, m_borderInactiveColor);
-    m_decorationManager->setRuleOverride(windowId, ovr ? ovr->hideTitleBar : std::nullopt);
+    const ResolvedWindowAppearance ovr = resolveEffectiveWindowAppearance(w, windowId);
+    m_decorationManager->setRuleOverride(windowId, ovr.hideTitleBar);
 }
 
 bool PlasmaZonesEffect::isWindowMarkedSnapped(const QString& windowId) const
 {
     return m_snapHandler->isTiledWindow(windowId);
-}
-
-QString PlasmaZonesEffect::resolveSurfacePathFor(const QString& windowId) const
-{
-    // MEMBERSHIP-only resolution: isTiledWindow tests bucket membership, and the
-    // resolved profile's effectiveChain() (an empty chain = no decoration) is the
-    // sole render gate (see updateWindowBorder) — there is no separate show-border
-    // gate. Autotile-first precedence; falls back to window.floating for an
-    // unmanaged window.
-    if (m_autotileHandler->isTiledWindow(windowId)) {
-        return QStringLiteral("window.tiled");
-    }
-    if (m_snapHandler->isTiledWindow(windowId)) {
-        return QStringLiteral("window.snapped");
-    }
-    return QStringLiteral("window.floating");
-}
-
-void PlasmaZonesEffect::seedDecorationTreeBaseline()
-{
-    // Mirror the daemon's ConfigDefaults::decorationProfileTree(): the decoration
-    // tree is the user-applied surface-shader pack stack only. Window border and
-    // title-bar appearance are owned by the window rules (resolved daemon-side and
-    // applied via the DecorationManager), not by this tree, so the baseline is
-    // empty/neutral and nothing is auto-inserted. The daemon's real fetch
-    // overwrites this whole tree once it arrives.
-    m_decorationTree = PhosphorSurfaceShaders::DecorationProfileTree{};
-}
-
-void PlasmaZonesEffect::restoreAllRuleHiddenTitleBars()
-{
-    // The authoritative window-rule state is gone (rule set emptied, daemon
-    // loss, effect teardown): clear every Rule owner and force-show veto so the
-    // manager restores each title bar to its native state.
-    m_decorationManager->clearAllRuleOverrides();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Surface shader (the window border / rounded-corner pack and any future surface
-// pack) — per-pack compile + registry search-path setup live in
-// surface_compile.cpp (compiledPack() / compiledPackForWindow() /
-// ensureSurfaceRegistryPaths()), reusing the shared GLSL include / param-preamble
-// / #define-PLASMAZONES_KWIN pipeline. The border is the first surface
-// shader pack: data/surface/border, loaded via SurfaceShaderRegistry.
-// ─────────────────────────────────────────────────────────────────────────────
-
-void PlasmaZonesEffect::reconcileBorderShader(const QString& windowId, KWin::EffectWindow* w)
-{
-    if (!w) {
-        return;
-    }
-    auto it = m_windowBorders.find(windowId);
-    // The presence of a WindowBorder entry IS the "wants border" gate now:
-    // updateWindowBorder only inserts one for a member window whose resolved
-    // profile declares a non-empty pack chain (border appearance moved into the
-    // pack's own params, so there is no host width/colour to test here).
-    const bool wantsBorder = (it != m_windowBorders.end());
-
-    // An in-flight animation transition owns the shader slot — the transition's
-    // begin already called setShader(animationShader) and redirect(). Leave it
-    // alone: the transition-end path re-applies the border shader (and keeps the
-    // redirect) when the border still exists. Just clear our ownership flag so
-    // the per-frame push and removeWindowBorder defer to the transition.
-    if (m_shaderManager.findTransition(w)) {
-        if (it != m_windowBorders.end()) {
-            it->shaderApplied = false;
-        }
-        return;
-    }
-
-    if (wantsBorder) {
-        // The redirect shader OffscreenData::paint runs to present this window:
-        //   single pack → the pack's own main shader (it blits the redirected
-        //                 surface through itself, sampling its buffer iChannels);
-        //   multi pack  → the passthrough present shader, which samples the
-        //                 pre-composited final FBO that paintWindow's
-        //                 renderSurfaceChainComposite produced (the per-pack mains
-        //                 ran as FBO passes there, not via OffscreenData).
-        // Both compile-on-first-use; a null result tears the redirect down rather
-        // than leave the window blitting a dead/stale shader forever (a just-ended
-        // transition hands the slot back here still redirected).
-        KWin::GLShader* redirectShader = nullptr;
-        if (it->chain.size() > 1) {
-            redirectShader = surfacePresentShader();
-        } else if (CompiledSurfacePack* const pack = compiledPackForWindow(windowId)) {
-            redirectShader = pack->shader.get();
-        }
-        if (!redirectShader) {
-            // setShader(nullptr)/unredirect are no-ops when the window was never
-            // redirected.
-            setShader(w, nullptr);
-            unredirect(w);
-            it->shaderApplied = false;
-            return;
-        }
-        // redirect() is idempotent for an already-redirected window; setShader()
-        // replaces any prior pointer. Re-applying the same shader is a no-op.
-        redirect(w);
-        setShader(w, redirectShader);
-        it->shaderApplied = true;
-    }
-    // No teardown branch here: !wantsBorder means there is no WindowBorder entry
-    // to act on (wantsBorder IS `it != end()`), and border removal always routes
-    // through removeWindowBorder, which clears the shader and unredirects.
-}
-
-void PlasmaZonesEffect::pushBorderUniforms(KWin::EffectWindow* w, const WindowBorder& wb, const QString& packId,
-                                           const CompiledSurfacePack& pack, qreal scale)
-{
-    // Every caller (drawWindow's idle blit, renderSurfaceChain's transition
-    // capture, renderSurfaceChainComposite's per-pack fold) has already resolved
-    // @p pack and @p wb, confirmed the border is applied, ruled out a transition
-    // owning the slot, and bound pack.shader, so this just computes and writes
-    // the uniforms onto the bound program. The border APPEARANCE is not a
-    // parameter here — it rides the pack's baked customParams/customColors,
-    // pushed below (with @p wb's per-window rule override when set).
-    KWin::GLShader* shader = pack.shader.get();
-
-    // The shader evaluates a rounded-rect SDF over the window FRAME to round the
-    // corners + draw the outline. It needs the expanded (redirected) texture size
-    // for the top-down pixel reconstruction, the frame rect placed within that
-    // texture (device px), and the logical-to-device scale so the pack can scale
-    // its own logical-px appearance params (border width / corner radius).
-    // windowExpandedSize is the redirected FBO extent in device px; expandedGeometry
-    // covers frame + drop shadow (falls back to frame when empty, e.g. a shadowless
-    // window). frameTopLeft = (frameGeometry.topLeft - expandedGeometry.topLeft) *
-    // scale is the frame's offset inside that texture (top-down device px), and
-    // frameSize = frameGeometry.size * scale its extent.
-    const QRectF frame = w->frameGeometry();
-    QRectF expanded = w->expandedGeometry();
-    if (expanded.isEmpty()) {
-        expanded = frame;
-    }
-    const QVector2D windowExpandedSize(static_cast<float>(expanded.width() * scale),
-                                       static_cast<float>(expanded.height() * scale));
-    const QVector2D frameTopLeft(static_cast<float>((frame.left() - expanded.left()) * scale),
-                                 static_cast<float>((frame.top() - expanded.top()) * scale));
-    const QVector2D frameSize(static_cast<float>(frame.width() * scale), static_cast<float>(frame.height() * scale));
-
-    // The caller has the border shader bound (a KWin::ShaderBinder). What
-    // carries the values into the eventual draw is PROGRAM-OBJECT persistence
-    // (uniform values survive the binder pop; OffscreenData::paint re-binds the
-    // same program) — the idle drawWindow caller's binder actually pops before
-    // its draw. Either way, setUniform writes to the currently bound program,
-    // so we must NOT bind/unbind here or the uniforms would land on the wrong
-    // (or no) program.
-    if (pack.uSurfaceSizeLoc >= 0) {
-        shader->setUniform(pack.uSurfaceSizeLoc, windowExpandedSize);
-    }
-    if (pack.uFrameTopLeftLoc >= 0) {
-        shader->setUniform(pack.uFrameTopLeftLoc, frameTopLeft);
-    }
-    if (pack.uFrameSizeLoc >= 0) {
-        shader->setUniform(pack.uFrameSizeLoc, frameSize);
-    }
-    // Logical-to-device scale: the pack multiplies its logical-px params by this.
-    if (pack.uScaleLoc >= 0) {
-        shader->setUniform(pack.uScaleLoc, static_cast<float>(scale));
-    }
-    // Focus flag: the pack mixes its active/inactive appearance params on this.
-    if (pack.uFocusedLoc >= 0) {
-        const float focused = (KWin::effects && w == KWin::effects->activeWindow()) ? 1.0f : 0.0f;
-        shader->setUniform(pack.uFocusedLoc, focused);
-    }
-    // Continuous time for an animated pack. -1 (static pack, e.g. the border)
-    // pushes nothing; postPaintScreen only drives the window to repaint when a
-    // pack actually references iTime (windowSurfaceAnimates), so a static
-    // decoration neither pays this push nor forces per-frame repaints.
-    if (pack.uTimeLoc >= 0) {
-        shader->setUniform(pack.uTimeLoc, surfaceShaderTimeSeconds());
-    }
-
-    // Pack-declared parameters (customParams / customColors). Seed from THIS
-    // window's resolved values (updateWindowBorder fills packParamValues from
-    // the window's own DecorationProfile), falling back to the compiled pack's
-    // baked baseline when the registry couldn't resolve the pack at update
-    // time. Only slots the shader actually references resolve to a valid
-    // location.
-    //
-    // Per-window border override: when the base "border" pack is driven by a
-    // window rule, push THIS window's rule-resolved width / radius / colours
-    // over even the per-window seed. The border pack lays its params out as
-    // customParams[0] = (borderWidth, cornerRadius, useSystemAccent, _) and
-    // colours as customColors[0]=active / customColors[1]=inactive, matching
-    // data/surface/border/metadata.json; the shader selects active vs inactive
-    // by uSurfaceFocused (pushed above). useSystemAccent is forced false
-    // because the rule colour is already accent-resolved
-    // (resolveWindowAppearance maps the accent sentinel to the live accent
-    // before it lands here).
-    const auto windowVals = wb.packParamValues.constFind(packId);
-    auto paramsValues = (windowVals != wb.packParamValues.constEnd()) ? windowVals->params : pack.customParamsValues;
-    auto colorsValues = (windowVals != wb.packParamValues.constEnd()) ? windowVals->colors : pack.customColorsValues;
-    // Rule override applies ONLY to the rule-owned "border" base pack — the
-    // composite fold routes every chain pack through here, and a user pack
-    // (e.g. glow) must keep its own slot-0 params.
-    if (wb.ruleBorder && packId == wb.basePackId) {
-        paramsValues[0] =
-            QVector4D(static_cast<float>(wb.ruleBorderWidth), static_cast<float>(wb.ruleBorderRadius), 0.0f, 0.0f);
-        const QColor& a = wb.ruleBorderActiveColor;
-        const QColor& i = wb.ruleBorderInactiveColor;
-        colorsValues[0] = QVector4D(static_cast<float>(a.redF()), static_cast<float>(a.greenF()),
-                                    static_cast<float>(a.blueF()), static_cast<float>(a.alphaF()));
-        colorsValues[1] = QVector4D(static_cast<float>(i.redF()), static_cast<float>(i.greenF()),
-                                    static_cast<float>(i.blueF()), static_cast<float>(i.alphaF()));
-    }
-    for (int slot = 0; slot < PhosphorSurfaceShaders::SurfaceShaderContract::kMaxCustomParams; ++slot) {
-        if (pack.customParamsLoc[slot] >= 0) {
-            shader->setUniform(pack.customParamsLoc[slot], paramsValues[slot]);
-        }
-    }
-    for (int slot = 0; slot < PhosphorSurfaceShaders::SurfaceShaderContract::kMaxCustomColors; ++slot) {
-        if (pack.customColorsLoc[slot] >= 0) {
-            shader->setUniform(pack.customColorsLoc[slot], colorsValues[slot]);
-        }
-    }
-}
-
-void PlasmaZonesEffect::drawWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
-                                   KWin::EffectWindow* w, int mask, const KWin::Region& deviceRegion,
-                                   KWin::WindowPaintData& data)
-{
-    // Apply the border shader passively for static bordered windows: bind it +
-    // set its uniforms, then let OffscreenEffect::drawWindow re-blit the
-    // redirected FBO through it. OffscreenData::paint re-binds the SAME program
-    // (the one from setShader in reconcileBorderShader), and uniform values
-    // persist in the program object across our ShaderBinder pop — so the values
-    // we set here are live for that blit. This is the KDE-Rounded-Corners model:
-    // the shader applies on every composite, idle included, with no re-render,
-    // and no forced per-frame repaints. Skip during a transition (the animation
-    // shader owns the setShader slot and paintWindow's transition branch drives
-    // it) and during snapshot capture.
-    //
-    // MULTIPASS surface packs additionally run their buffer passes
-    // (renderSurfaceBufferPasses) into per-window FBOs and bind the outputs as
-    // iChannel0..3 so the main pass can sample them. Single-pass packs (the
-    // border, pack.bufferPasses empty) skip all of this and take the cheap
-    // OffscreenData path unchanged.
-    //
-    // Texture-unit map for the idle border blit's multipass channels: start a
-    // few units PAST the animation path's user-texture / old-snapshot /
-    // surface-layer units (which live at 0..2+kMaxUserTextureSlots on the
-    // paintWindow transition path) so the two paths never collide even though
-    // they don't run for the same window at the same time. Unit 0 is uTexture0
-    // (KWin's OffscreenData::paint binds the redirected surface there); the
-    // buffer-output iChannelN go to kSurfaceChannelBaseUnit + N.
-    int boundChannels = 0; // # of iChannel units we bound (for post-draw cleanup)
-    constexpr int kSurfaceChannelBaseUnit = 3 + PhosphorAnimationShaders::AnimationShaderContract::kMaxUserTextureSlots;
-    if (!m_capturingSnapshot && !m_windowBorders.isEmpty() && !m_shaderManager.findTransition(w)) {
-        const QString wid = getWindowId(w);
-        const auto bit = m_windowBorders.constFind(wid);
-        if (bit != m_windowBorders.constEnd() && bit->shaderApplied && bit->chain.size() > 1) {
-            // MULTI-PACK present: the whole chain was already composited into a
-            // per-window FBO by paintWindow (renderSurfaceChainComposite). Bind the
-            // final slot to a high unit and point the present passthrough's uFinal
-            // at it. OffscreenData::paint re-binds the present program (the
-            // setShader one from reconcileBorderShader) for its blit, so the
-            // uniform persists; the texture stays bound until the post-draw cleanup.
-            KWin::GLShader* const present = surfacePresentShader();
-            const auto stateIt = m_surfaceMultipass.find(wid);
-            if (present && stateIt != m_surfaceMultipass.end()
-                && stateIt->second.compositeTex[stateIt->second.finalSlot]) {
-                const int unit = kSurfaceChannelBaseUnit;
-                KWin::ShaderBinder binder(present);
-                glActiveTexture(GL_TEXTURE0 + unit);
-                stateIt->second.compositeTex[stateIt->second.finalSlot]->bind();
-                if (m_surfacePresentFinalLoc >= 0) {
-                    present->setUniform(m_surfacePresentFinalLoc, unit);
-                }
-                glActiveTexture(GL_TEXTURE0);
-                boundChannels = 1; // unit kSurfaceChannelBaseUnit+0, freed in the cleanup below
-            }
-        } else if (bit != m_windowBorders.constEnd() && bit->shaderApplied) {
-            // Per-window resolved base pack — replaces the old single global
-            // m_borderShader. nullptr → compile failed/latched (render nothing).
-            CompiledSurfacePack* const pack = compiledPackForWindow(wid);
-            if (pack) {
-                // Multipass buffer outputs are rendered in paintWindow
-                // (renderSurfaceBufferPasses), NOT here. That render re-enters the
-                // draw chain (effects->drawWindow) to capture the raw surface;
-                // calling it from inside THIS drawWindow override would re-enter
-                // KWin's shared draw-window iterator while it is already mid-walk,
-                // corrupting it and crashing the OffscreenEffect::drawWindow below.
-                // paintWindow runs the capture on a fresh iterator; here we only bind
-                // the ready per-window buffer textures as iChannels.
-                const auto stateIt = m_surfaceMultipass.find(wid);
-                const bool channelsReady = !pack->bufferPasses.empty() && stateIt != m_surfaceMultipass.end()
-                    && !stateIt->second.bufferTex.empty();
-
-                KWin::ShaderBinder binder(pack->shader.get());
-                pushBorderUniforms(w, *bit, bit->basePackId, *pack, viewport.scale());
-
-                if (channelsReady) {
-                    const SurfaceMultipassState& state = stateIt->second;
-                    const int n = qMin(static_cast<int>(state.bufferTex.size()), 4);
-                    for (int i = 0; i < n; ++i) {
-                        if (!state.bufferTex[i]) {
-                            continue;
-                        }
-                        const int unit = kSurfaceChannelBaseUnit + i;
-                        glActiveTexture(GL_TEXTURE0 + unit);
-                        state.bufferTex[i]->bind();
-                        if (pack->iChannelLoc[i] >= 0) {
-                            pack->shader->setUniform(pack->iChannelLoc[i], unit);
-                        }
-                        if (pack->iChannelResolutionLoc[i] >= 0) {
-                            const QVector4D res(static_cast<float>(state.bufferTex[i]->width()),
-                                                static_cast<float>(state.bufferTex[i]->height()), 0.0f, 0.0f);
-                            pack->shader->setUniform(pack->iChannelResolutionLoc[i], res);
-                        }
-                        ++boundChannels;
-                    }
-                    // Restore GL_TEXTURE0 as the active unit so OffscreenData::paint
-                    // (which binds the redirected surface to unit 0 without a
-                    // preceding glActiveTexture) targets the right unit.
-                    glActiveTexture(GL_TEXTURE0);
-                }
-            }
-        }
-    }
-    KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-
-    // Unbind the multipass channel units we bound and restore GL_TEXTURE0 —
-    // texture hygiene mirroring paint_pipeline.cpp, so a stray bind doesn't leak
-    // into the next window's draw. No-op when boundChannels == 0 (single-pass).
-    for (int i = 0; i < boundChannels; ++i) {
-        glActiveTexture(GL_TEXTURE0 + kSurfaceChannelBaseUnit + i);
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-    if (boundChannels > 0) {
-        glActiveTexture(GL_TEXTURE0);
-    }
 }
 
 } // namespace PlasmaZones
