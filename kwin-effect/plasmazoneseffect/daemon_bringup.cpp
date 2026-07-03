@@ -805,50 +805,10 @@ void PlasmaZonesEffect::loadCachedSettings()
         m_cachedZoneSelectorEnabled = v.toBool();
     });
 
-    // Border / title-bar appearance is no longer pushed as per-mode settings.
-    // Border APPEARANCE (width / radius / colours / show) is sourced entirely
-    // from the per-surface decoration tree below (the border pack's params); the
-    // legacy autotile*/snapping* border-appearance keys are no longer consumed
-    // here. Rule-driven title-bar hiding is reconciled separately in
-    // updateWindowBorder / reconcileRuleHiddenTitleBar.
-
-    // Per-surface decoration profile tree (Stage 2a): the SSOT for each surface's
-    // shader-pack chain — whose emptiness is the border on/off gate (an empty
-    // chain = no border, replacing the legacy showBorder toggle) — plus the
-    // border pack's appearance params (width / radius / colours carried AS that
-    // pack's parameters, not separate decoration fields), keyed by surface path
-    // (window.tiled / window.snapped / window.floating). Supersedes both the
-    // old single-global surface-pack selection AND the autotile/snapping
-    // border-APPEARANCE feed — updateWindowBorder now resolves appearance from
-    // this tree. The autotile/snap BorderState is still maintained (it drives
-    // MEMBERSHIP — which windows are tiled/snapped — and the daemon's retile
-    // insets), but no longer feeds appearance.
-    //
-    // On change: drop every compiled pack (a chain edit may reference a new pack,
-    // and per-pack param VALUES are baked at compile time so they must recompile)
-    // and rebuild all borders against the new tree, then repaint.
-    loadSettingAsync(
-        QString(PhosphorProtocol::Service::SettingProperty::DecorationProfileTree), [this](const QVariant& v) {
-            const QJsonDocument doc = QJsonDocument::fromJson(v.toString().toUtf8());
-            if (!doc.isObject()) {
-                qCWarning(lcEffect) << "decorationProfileTreeJson is not a JSON object — keeping current tree";
-                return;
-            }
-            PhosphorSurfaceShaders::DecorationProfileTree tree =
-                PhosphorSurfaceShaders::DecorationProfileTree::fromJson(doc.object());
-            if (tree == m_decorationTree) {
-                return;
-            }
-            m_decorationTree = std::move(tree);
-            // Per-pack param values are baked at first compile, so a tree change that
-            // alters parameters[packId] requires a recompile of that pack — clear the
-            // whole compiled-pack cache (it lazily recompiles on the next paint).
-            m_compiledPacks.clear();
-            updateAllBorders();
-            if (KWin::effects) {
-                KWin::effects->addRepaintFull();
-            }
-        });
+    // Window border / title-bar appearance is pushed as unified config defaults
+    // (the window-appearance loaders above). Each slot is resolved as that config
+    // default, scope-gated, with per-window rule overrides layered on top inside
+    // updateWindowBorder / reconcileRuleHiddenTitleBar (resolveEffectiveWindowAppearance).
 
     loadSettingAsync(QStringLiteral("autotileFocusFollowsMouse"), [this](const QVariant& v) {
         m_autotileHandler->setFocusFollowsMouse(v.toBool());
