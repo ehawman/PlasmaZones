@@ -238,7 +238,9 @@ void PlasmaZonesEffect::updateWindowBorder(const QString& windowId, KWin::Effect
     // parent WindowItem clips children to the window frame.  Inset the innerRect
     // by borderWidth so the border draws fully inside the frame (no clipping).
     const QRectF frame = w->frameGeometry();
-    const KWin::RectF innerRect(bw, bw, frame.width() - 2.0 * bw, frame.height() - 2.0 * bw);
+    // Floor at 0 so a window narrower/shorter than 2*borderWidth can't produce a
+    // negative-size inner rect.
+    const KWin::RectF innerRect(bw, bw, qMax(0.0, frame.width() - 2.0 * bw), qMax(0.0, frame.height() - 2.0 * bw));
     const int br = ovr.borderRadius.value_or(0);
     // BorderOutline / OutlinedBorderItem paint the outline colour OPAQUE — the
     // scene ignores the QColor alpha channel (verified: a #80…/#40… border drew
@@ -263,71 +265,17 @@ void PlasmaZonesEffect::updateWindowBorder(const QString& windowId, KWin::Effect
         }
     }
 
-    // DECORATE GATE: render when the rule shows a border OR the tree declares user
-    // packs. Neither → nothing to render. The "border" base (when present) renders
-    // first; user packs composite over it (chain[1..]).
-    QStringList chain;
-    if (showBorder) {
-        chain.append(QStringLiteral("border"));
-    }
-    chain.append(userPacks);
-    if (chain.isEmpty()) {
-        return;
-    }
-    const QString basePackId = chain.first();
-
-    // Store the resolved chain. pushBorderUniforms reads live frameGeometry()/
-    // expandedGeometry() + viewport.scale() per frame so a resize/move/output-scale
-    // change needs no geometry-sync bookkeeping — the OffscreenEffect redirect
-    // already drives a fresh paint on every change.
-    WindowBorder wb;
-    wb.chain = chain;
-    wb.basePackId = basePackId;
-
-    // Resolve THIS window's param values for every pack in the chain. Windows
-    // on different surface paths (window.tiled / window.snapped /
-    // window.floating) can carry different per-pack overrides for the same
-    // pack id, while the shared CompiledSurfacePack bakes only the FIRST
-    // resolver's values — the render paths prefer these per-window arrays.
-    // They refresh on exactly the chain's triggers (tree change, tile/snap
-    // membership change) because they ride the same updateWindowBorder call.
-    // A pack the registry cannot resolve gets no entry; consumers fall back
-    // to the compiled pack's baked baseline.
-    ensureSurfaceRegistryPaths();
-    const QVariantMap allPackParams = resolvedProfile.effectiveParameters();
-    for (const QString& packId : std::as_const(chain)) {
-        const PhosphorSurfaceShaders::SurfaceShaderEffect eff = m_surfaceShaderRegistry.effect(packId);
-        if (!eff.isValid()) {
-            continue;
-        }
-        wb.packParamValues.insert(packId,
-                                  ShaderInternal::resolveSurfaceParamValues(eff, allPackParams.value(packId).toMap()));
-    }
-
-    if (showBorder) {
-        // Per-window border appearance from the rule. width / radius fall back to
-        // the shared DecorationDefaults when the rule sets only "show border"; an
-        // omitted colour falls back to the live system accent (matching the
-        // useSystemAccent default), and an unknown accent to the pack's metadata
-        // default colour. inactiveColor mirrors active when the rule omits it.
-        wb.ruleBorder = true;
-        wb.ruleBorderWidth = appearance->borderWidth.value_or(PhosphorCompositor::DecorationDefaults::BorderWidth);
-        wb.ruleBorderRadius = appearance->borderRadius.value_or(PhosphorCompositor::DecorationDefaults::BorderRadius);
-        const QColor accentOr =
-            m_borderAccentColor.isValid() ? m_borderAccentColor : QColor(QStringLiteral("#ff3daee9"));
-        wb.ruleBorderActiveColor = appearance->activeColor.value_or(accentOr);
-        wb.ruleBorderInactiveColor = appearance->inactiveColor.value_or(wb.ruleBorderActiveColor);
-    }
-
-    // Corner rounding and the outline are entirely the SHADER's job (the
-    // rounded-rect SDF in the border fragment shader), identically for decorated
-    // and borderless windows. It operates on the COMPOSITED redirected texture, so
-    // it never clips individual client subsurfaces — and crucially we do NOT touch
-    // the KWin window's own BorderRadius: setting it made KWin clip the client
-    // surface independently, which on a server-side-decorated window cut the inner
-    // surface and left the shader's corner inset behind KWin's. We draw no drop
-    // shadow: KWin does not render the shadow into this redirected texture (its
-    // expanded margin arrives transparent), so there is nothing here to reshape.
+    // Keep the border in sync when the window resizes or moves.
+    const QString wid = windowId; // capture by value
+    wb.geometryConnection = connect(w, &KWin::EffectWindow::windowFrameGeometryChanged, this,
+                                    [this, wid, bw](KWin::EffectWindow* ew, const QRectF& /*oldGeo*/) {
+                                        auto it = m_windowBorders.find(wid);
+                                        if (it != m_windowBorders.end() && it->item) {
+                                            const QRectF f = ew->frameGeometry();
+                                            it->item->setInnerRect(KWin::RectF(bw, bw, qMax(0.0, f.width() - 2.0 * bw),
+                                                                               qMax(0.0, f.height() - 2.0 * bw)));
+                                        }
+                                    });
 
     m_windowBorders.insert(windowId, wb);
 
