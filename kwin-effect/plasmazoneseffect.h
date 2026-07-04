@@ -792,6 +792,199 @@ private:
     void updateAllBorders();
     void clearAllBorders();
 
+    // ── Offscreen border shader (flush rounded corners + per-window outline) ──
+    //
+    // A bordered window is rendered THROUGH a MapTexture fragment shader that
+    // evaluates one rounded-rect SDF over the frame to clip the corners AND draw
+    // the `width` outline band, using KWin's own MVP so it is flush over the
+    // server-side decoration (the prior scene-graph OutlinedBorderItem composited
+    // UNDER the decoration and looked inset). Same path for decorated + borderless
+    // windows; it clips the COMPOSITED texture, never the client surface, so the
+    // window's own BorderRadius is left untouched (setting it inset the corner and
+    // clipped the inner surface). Coordinated with the per-window animation
+    // transition on the SAME OffscreenEffect setShader() slot — see borders.cpp.
+
+    /// Compile-on-first-use + cache the surface shader pack @p packId (window
+    /// border / rounded corners / glow / …) from data/surface via the
+    /// SurfaceShaderRegistry, keyed by pack id in m_compiledPacks. Returns the
+    /// cached CompiledSurfacePack (whose `shader` may be nullptr + `compileFailed`
+    /// set when the pack is missing or its compile failed — decoration then
+    /// no-ops for that pack), or nullptr only when there is no GL context yet.
+    /// The whole cache is cleared on a SurfaceShaderRegistry hot-reload
+    /// (effectsChanged) and on teardown.
+    ///
+    /// @p profile supplies the pack's parameter overrides (parameters[packId])
+    /// merged over the pack's declared defaults; baked into the compiled pack's
+    /// customParams/customColors VALUES at first compile (the cache is pack-keyed,
+    /// not pack+params-keyed — see CompiledSurfacePack).
+    CompiledSurfacePack* compiledPack(const QString& packId, const PhosphorSurfaceShaders::DecorationProfile& profile);
+
+    /// Resolve the CompiledSurfacePack for the window @p windowId's stored base
+    /// pack id (WindowBorder::basePackId), re-resolving its DecorationProfile from
+    /// the window's surface path to feed the pack's parameter overrides. Returns
+    /// nullptr when the window has no border entry, no GL context, or the pack's
+    /// compile failed (compileFailed latch / null shader) — the caller then
+    /// renders nothing for it. The single render-path lookup shared by
+    /// reconcileBorderShader / drawWindow / renderSurfaceChain /
+    /// renderSurfaceBufferPasses, replacing the old single m_borderShader.
+    CompiledSurfacePack* compiledPackForWindow(const QString& windowId);
+
+    /// Populate the surface-shader registry's search paths (the bundled
+    /// ${XDG_DATA_DIRS}/plasmazones/surface dirs + the user override) on first
+    /// use. One-shot: the registry's live-reload watcher then tracks pack edits.
+    void ensureSurfaceRegistryPaths();
+
+    /// Decide and apply the desired offscreen shader for @p windowId / @p w:
+    ///   • a transition is active (animation owns the slot) → leave it alone;
+    ///   • else the window has a border in m_windowBorders → redirect + set the
+    ///     border shader, marking the WindowBorder `shaderApplied`;
+    ///   • else if WE applied the border shader → setShader(nullptr) + unredirect.
+    /// Idempotent and safe to call from updateWindowBorder / removeWindowBorder /
+    /// transition end. Never unredirects a window the animation system owns.
+    void reconcileBorderShader(const QString& windowId, KWin::EffectWindow* w);
+
+    /// Per-frame uniform push for a bordered window painted through @p pack's
+    /// surface shader. Sets the geometry uniforms (uSurfaceSize, uSurfaceFrameTopLeft,
+    /// uSurfaceFrameSize) from the window's frame/expanded geometry × @p scale, the
+    /// logical-to-device @p scale itself (uSurfaceScale), the focus flag
+    /// (uSurfaceFocused), plus @p packId's customParams/customColors — seeded from
+    /// THIS window's resolved values (WindowBorder::packParamValues) with the
+    /// compiled pack's baked baseline as fallback. @p wb is the window's border
+    /// entry: when its ruleBorder flag is set AND @p packId is the rule-owned
+    /// border base, THIS window's rule-resolved width / radius / colours override
+    /// the seeded slot-0 params (user packs in the chain keep their own values).
+    /// Writes onto the ALREADY-BOUND pack shader: every caller (drawWindow's idle
+    /// blit, renderSurfaceChain's transition capture, renderSurfaceChainComposite's
+    /// per-pack fold) owns the KWin::ShaderBinder, has already resolved @p pack
+    /// and the border entry, and has ruled out a transition owning the slot, so
+    /// this neither binds/unbinds nor re-validates the window.
+    /// @p texturePaddingLogical: outer margin (logical px) baked into the
+    /// TARGET texture's canvas — non-zero only on the padded composite path,
+    /// where the geometry uniforms must describe the inflated space.
+    void pushBorderUniforms(KWin::EffectWindow* w, const WindowBorder& wb, const QString& packId,
+                            const CompiledSurfacePack& pack, qreal scale, qreal texturePaddingLogical = 0.0);
+
+    /// Render the window's active surface-layer stack into @p transition's
+    /// ping-pong FBO chain and return the texture holding the final composited
+    /// surface, or nullptr when the window has no active surface layers (the
+    /// caller then animates the bare `uTexture0`). Called once per animated frame
+    /// from paintWindow's transition branch BEFORE the animation draw: the
+    /// returned texture is bound as `uSurfaceLayer` so the animation composites
+    /// over the layered surface (border / rounded corners, future tint/glow) and
+    /// the border stays visible through the whole transition.
+    ///
+    /// Layer 0 is the border: the raw window is rendered through the border
+    /// shader into the chain via OffscreenData (mirrors captureOldWindowSnapshot,
+    /// reusing the existing border shader + its MVP vertex path), so it shares
+    /// uTexture0's layout. Additional layers chain as passthrough-quad FBO→FBO
+    /// blits (ping-pong). Implemented in surfacelayers.cpp.
+    KWin::GLTexture* renderSurfaceChain(ShaderTransition& transition, KWin::EffectWindow* w, qreal scale);
+
+    /// Render the MULTIPASS surface pack's buffer passes for @p w into its
+    /// per-window FBO chain (m_surfaceMultipass), so the IDLE drawWindow path can
+    /// bind the buffer outputs as iChannel0..3 for the main pass. The results are
+    /// consumed via m_surfaceMultipass (drawWindow re-checks readiness itself);
+    /// the bool return (true = buffer textures ready, false = single-pass pack /
+    /// allocation failure / collapsed surface) is a convenience for logging or
+    /// future callers and is ignored by the current paintWindow driver.
+    /// Implemented in surfacelayers.cpp.
+    ///
+    /// IDLE-path only. During a window-animation transition a multipass pack
+    /// degrades to single-pass (renderSurfaceChain runs the border via the main
+    /// shader with iChannels unbound); wiring buffer passes into the transition
+    /// chain is a follow-up.
+    bool renderSurfaceBufferPasses(KWin::EffectWindow* w, qreal scale);
+
+    /// Composite a MULTI-PACK decoration chain (chain.size() > 1) for @p w into a
+    /// per-window ping-pong FBO. The final fold is consumed via
+    /// m_surfaceMultipass's finalSlot (drawWindow reads it there); the returned
+    /// texture (nullptr on single-pack / no border / allocation failure) is a
+    /// convenience mirror of that state, ignored by the current paintWindow
+    /// driver. Captures the raw surface, then folds each pack
+    /// over the running composite: the pack's buffer passes run sampling the
+    /// composite, then its main runs as a fullscreen FBO pass (composite on unit
+    /// 0, its buffers as iChannels) into the other slot. drawWindow presents the
+    /// final slot through surfacePresentShader(). Buffers are cached per
+    /// window+chain (animation-ready). Implemented in surfacelayers.cpp; like
+    /// renderSurfaceBufferPasses it MUST be driven from paintWindow (it captures
+    /// via effects->drawWindow).
+    KWin::GLTexture* renderSurfaceChainComposite(KWin::EffectWindow* w, qreal scale);
+
+    /// Lazily-compiled passthrough shader that samples a bound texture (uFinal)
+    /// at vTexCoord and writes it verbatim. Used as the redirect shader for a
+    /// multi-pack window so OffscreenData::paint presents the pre-composited
+    /// final FBO at window geometry. nullptr if the one-shot compile failed.
+    KWin::GLShader* surfacePresentShader();
+    std::unique_ptr<KWin::GLShader> m_surfacePresentShader; ///< compiled passthrough present shader
+    int m_surfacePresentFinalLoc = -1; ///< uFinal sampler location on the present shader
+    bool m_surfacePresentFailed = false; ///< latch a failed present-shader compile
+
+    /// Continuous seconds for the surface contract's `iTime`, relative to an
+    /// epoch captured at first use (so the value starts near 0 and keeps float
+    /// precision over a long session). Monotonic (steady_clock). Pushed to every
+    /// pass whose shader references iTime.
+    float surfaceShaderTimeSeconds();
+    qint64 m_surfaceTimeEpochMs = -1; ///< steady-clock ms captured on the first iTime push
+
+    /// True when ANY pack in @p windowId's resolved chain references iTime (main
+    /// or a buffer pass). Such a window is driven to repaint every frame by
+    /// postPaintScreen so its animation advances even with no content damage; a
+    /// purely static decoration (e.g. border-only) returns false and costs nothing.
+    bool windowSurfaceAnimates(const QString& windowId);
+
+    /// Surface-shader pack registry (the "surface" category: window border /
+    /// rounded corners / glow / …). Discovers data/surface packs; the effect
+    /// compiles each pack a resolved decoration chain references. Search paths
+    /// populated lazily via ensureSurfaceRegistryPaths.
+    PhosphorSurfaceShaders::SurfaceShaderRegistry m_surfaceShaderRegistry;
+    bool m_surfaceRegistryPathsAdded = false; ///< one-shot guard for the search-path population
+
+    /// Per-surface decoration profile tree, delivered by the daemon as
+    /// `decorationProfileTreeJson` (Settings::decorationProfileTree). resolve()
+    /// over a window's surface path (window.tiled / window.snapped /
+    /// window.floating) yields the DecorationProfile that drives the window's
+    /// surface-pack chain and the per-pack parameters that style it (border
+    /// width / radius / colours are the pack's own params, not host fields).
+    /// Seeded in the constructor with a baseline matching
+    /// today's per-field defaults so decoration renders correctly before the
+    /// async fetch lands; replaced wholesale when the setting arrives.
+    PhosphorSurfaceShaders::DecorationProfileTree m_decorationTree;
+
+    /// Compiled surface-shader packs keyed by pack id (CompiledSurfacePack holds
+    /// the main MapTexture shader, contract uniform locations, pack-declared
+    /// param values, the main-pass iChannel locations, and the multipass buffer
+    /// passes for that one pack). Populated on first use by compiledPack();
+    /// cleared wholesale on a SurfaceShaderRegistry hot-reload (effectsChanged)
+    /// and on teardown. A window's render path looks up its resolved base pack id
+    /// (WindowBorder::basePackId) here.
+    std::unordered_map<QString, CompiledSurfacePack> m_compiledPacks;
+
+    /// Per-window multipass FBO targets (surfaceTex + bufferTex chain). Keyed by
+    /// getWindowId(w). Allocated lazily by renderSurfaceBufferPasses, reallocated
+    /// when the window's expanded size × scale changes, and erased on window
+    /// close / border removal (removeWindowBorder) to free GPU memory.
+    std::unordered_map<QString, SurfaceMultipassState> m_surfaceMultipass;
+
+    /// Resolve the DECORATION SURFACE PATH for @p windowId based on MEMBERSHIP
+    /// alone:
+    ///   • autotile member (AutotileStateHelpers::isTiledWindow) → "window.tiled"
+    ///   • else snap member (SnapHandler::isTiledWindow)         → "window.snapped"
+    ///   • else                                                  → "window.floating"
+    /// Autotile-first precedence. The resolved profile's effectiveChain() (an
+    /// empty chain = no decoration) is the sole render gate (see
+    /// updateWindowBorder); there is no separate show-border gate.
+    QString resolveSurfacePathFor(const QString& windowId) const;
+
+    /// Seed m_decorationTree with the empty/neutral default (mirroring the
+    /// daemon's ConfigDefaults::decorationProfileTree()) so the pre-fetch state
+    /// is well-defined. Called once from the constructor. The tree carries only
+    /// the user-applied surface-shader pack stack; border and title-bar
+    /// appearance are resolved host-side (config-default appearance + rules)
+    /// and render correctly before the fetch, so no placeholder is built. The
+    /// daemon's async `decorationProfileTreeJson` fetch overwrites the whole
+    /// tree on arrival.
+    void seedDecorationTreeBaseline();
+
     /// Coalesce a full border sweep to the end of the event-loop turn. The
     /// config-default appearance loaders (and the accent / inactive colour
     /// loaders) each land as a separate async settings reply; several arriving in
