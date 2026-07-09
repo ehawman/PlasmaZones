@@ -346,14 +346,15 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
         return;
     }
 
-    // Colour comes from the resolved appearance: the active colour when the
-    // window is focused, the inactive colour otherwise. The resolver already
-    // defaulted inactive to active when that slot was unset and resolved the
-    // accent sentinel to the live accent, so this is a straight focus-state pick.
-    // A rule can also scope a single colour by matching IsFocused.
-    const bool isFocused = (w == KWin::effects->activeWindow());
-    const QColor bc = (isFocused ? ovr.activeColor : ovr.inactiveColor).value_or(QColor());
-    if (!bc.isValid() || bc.alpha() == 0) {
+    // APP-WINDOW GATE: decoration-specific filter (shouldDecorateWindow), NOT
+    // the snapping shouldHandleWindow. It rejects the always-wrong surfaces
+    // (docks, panels, desktop, OSDs, notifications, portal / plasma-shell,
+    // our own overlays) and honours the user Exclude rules, but the
+    // transient family and a minimum-size threshold are user-tunable via the
+    // Decorations.WindowFiltering settings (m_decorationExcludeTransientWindows /
+    // m_decorationMinWindow{Width,Height}). Defaults preserve the prior
+    // shouldHandleWindow behavior (transients skipped, no size threshold).
+    if (!shouldDecorateWindow(w)) {
         return;
     }
 
