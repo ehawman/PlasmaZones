@@ -211,6 +211,25 @@ ResolvedWindowAppearance PlasmaZonesEffect::resolveEffectiveWindowAppearance(KWi
         out.inactiveColor = out.activeColor;
     }
 
+    // Plain opacity+tint layer slots: same per-slot fill as the border above,
+    // gated by the layer's own scope. An engaged rule slot (including a
+    // SetOpacityTintVisible=false veto) is left untouched. `opacity` has no
+    // rule slot, so the config value always fills it here when in scope.
+    if (windowMatchesAppearanceScope(def.opacityTintScope, w, windowId)) {
+        if (!out.showOpacityTint) {
+            out.showOpacityTint = def.showOpacityTint;
+        }
+        if (!out.opacity) {
+            out.opacity = def.opacity;
+        }
+        if (!out.tintStrength) {
+            out.tintStrength = def.tintStrength;
+        }
+        if (!out.tintColor) {
+            out.tintColor = resolveDefaultBorderColor(def.tintColor, m_borderAccentColor);
+        }
+    }
+
     // Title-bar slot: the config default only ever contributes a HIDE (true).
     // A config value of false means "no opinion" (show the native title bar),
     // NOT a force-show veto — that veto semantic (engaged false) is reserved for
@@ -303,25 +322,6 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
         return;
     }
 
-    // The OutlinedBorderItem draws the border OUTSIDE the innerRect, but the
-    // parent WindowItem clips children to the window frame.  Inset the innerRect
-    // by borderWidth so the border draws fully inside the frame (no clipping).
-    const QRectF frame = w->frameGeometry();
-    // Floor at 0 so a window narrower/shorter than 2*borderWidth can't produce a
-    // negative-size inner rect.
-    const KWin::RectF innerRect(bw, bw, qMax(0.0, frame.width() - 2.0 * bw), qMax(0.0, frame.height() - 2.0 * bw));
-    const int br = ovr.borderRadius.value_or(0);
-    // BorderOutline / OutlinedBorderItem paint the outline colour OPAQUE — the
-    // scene ignores the QColor alpha channel (verified: a #80…/#40… border drew
-    // fully solid). The scene DOES honour a per-item opacity, so split the colour:
-    // hand the outline an opaque RGB and drive the translucency through the item's
-    // setOpacity(). This makes a focused #80…/unfocused #40… border render at its
-    // intended 50% / 25% strength instead of a solid swatch.
-    const qreal borderOpacity = bc.alphaF();
-    QColor opaqueBc = bc;
-    opaqueBc.setAlpha(255);
-    const KWin::BorderOutline outline(bw, opaqueBc, KWin::BorderRadius(br));
-
     // User decoration packs from the tree. The "border" id is rule-owned, so an
     // explicit user "border" entry is dropped here (the rule path owns it).
     // enabledChain(): packs the user toggled off stay in the profile but must
@@ -351,12 +351,44 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
         userPacks = ruleChain->chain;
     }
 
-    // DECORATE GATE: render when the rule shows a border OR the tree declares user
-    // packs. Neither → nothing to render. The "border" base (when present) renders
-    // first; user packs composite over it (chain[1..]).
+    // EASY vs CUSTOM MODE: any user pack on the window (tree chain or rule
+    // chain override) puts the window in custom mode — the packs and their own
+    // parameters are the whole decoration, and the plain layers (the Windows.*
+    // config defaults plus the SetBorder* / SetOpacityTintVisible / SetTint*
+    // rule slots) neither render nor apply. Only a window with NO user packs
+    // resolves the appearance: the config-backed defaults (each gated by its
+    // scope) with per-window rule overrides layered on top, rendered by the
+    // reserved "border" and "opacity-tint" surface-shader packs. An empty rule
+    // chain (the "no decoration" sentinel) strips the user packs and thus
+    // lands back in easy mode — SetBorderVisible / SetOpacityTintVisible stay
+    // the layer-off switches. The title-bar slot is NOT part of this split
+    // (reconcileRuleHiddenTitleBar resolves it separately). The SetOpacity
+    // rule is shader-backed, full stop: it renders through the opacity-tint
+    // layer when the layer is on (folded into the pack's opacity param,
+    // replacing the config value) and through handlesOpacity packs (frost)
+    // in custom mode. A custom chain without an opacity-capable pack, a
+    // vetoed/off layer, or an undecorated window does not honour it — the
+    // user's packs (or their transparent theme) own the window's alpha.
+    std::optional<ResolvedWindowAppearance> appearance;
+    bool showBorder = false;
+    bool showOpacityTint = false;
+    if (userPacks.isEmpty()) {
+        appearance = resolveEffectiveWindowAppearance(w, windowId);
+        showBorder = appearance->showBorder.value_or(false);
+        showOpacityTint = appearance->showOpacityTint.value_or(false);
+    }
+
+    // DECORATE GATE: the chain is either the plain layers (easy mode — the
+    // reserved "border" base and/or the "opacity-tint" layer, both on →
+    // both render, opacity-tint folding OVER the border so the window fades
+    // as a whole) or the user packs (custom mode). Neither → nothing to
+    // render.
     QStringList chain;
     if (showBorder) {
         chain.append(QStringLiteral("border"));
+    }
+    if (showOpacityTint) {
+        chain.append(QStringLiteral("opacity-tint"));
     }
     chain.append(userPacks);
     if (chain.isEmpty()) {
@@ -395,6 +427,61 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
             allPackParams.insert(it.key(), it.value());
         }
     }
+    if (showBorder) {
+        // Easy mode: the resolved border appearance rides the reserved
+        // "border" pack's OWN declared parameters (borderWidth / cornerRadius /
+        // activeColor / inactiveColor, see data/surface/border/metadata.json),
+        // routed by id through the same translateSurfaceParams path every
+        // other pack's overrides take — no positional slot layout is assumed
+        // anywhere. width / radius fall back to the shared DecorationDefaults
+        // when only "show border" is set; an omitted colour falls back to the
+        // live system accent (matching the useSystemAccent default), which is
+        // forced off because the colours arrive here already accent-resolved.
+        // inactiveColor mirrors active when unset. The shader picks active vs
+        // inactive by uSurfaceFocused. Neither the tree nor a rule chain can
+        // carry "border" params (both strip the reserved id), so this insert
+        // overwrites nothing.
+        QVariantMap borderParams;
+        borderParams.insert(QStringLiteral("borderWidth"),
+                            appearance->borderWidth.value_or(PhosphorCompositor::DecorationDefaults::BorderWidth));
+        borderParams.insert(QStringLiteral("cornerRadius"),
+                            appearance->borderRadius.value_or(PhosphorCompositor::DecorationDefaults::BorderRadius));
+        borderParams.insert(QStringLiteral("useSystemAccent"), false);
+        const QColor accentOr =
+            m_borderAccentColor.isValid() ? m_borderAccentColor : QColor(QStringLiteral("#ff3daee9"));
+        const QColor active = appearance->activeColor.value_or(accentOr);
+        borderParams.insert(QStringLiteral("activeColor"), active);
+        borderParams.insert(QStringLiteral("inactiveColor"), appearance->inactiveColor.value_or(active));
+        allPackParams.insert(QStringLiteral("border"), borderParams);
+    }
+    if (showOpacityTint) {
+        // Easy mode: the plain opacity+tint layer rides the "opacity-tint"
+        // pack's own declared parameters, routed by id like the border above.
+        // Every slot is config default with the per-window rule winning:
+        // opacity = the SetOpacity rule when one matches, else the config
+        // value; tint strength/colour are the rule-resolved slots with the
+        // config default filled in (the fallbacks here are the pack's own
+        // defaults, hit only when the layer was rule-forced on for an
+        // out-of-scope window). Folding SetOpacity here makes the layer the
+        // window's SOLE opacity applier: the rule has no other application
+        // path anymore (no KWin paint-data opacity, no present modulation),
+        // and chainHandlesOpacity below keeps the transition fallback from
+        // re-applying it over the folded composite. userPacks is empty in
+        // easy mode, so this insert can't clobber a user's own opacity-tint
+        // params.
+        std::optional<qreal> ruleOpacity;
+        if (m_shaderManager.hasOpacityRules()) {
+            ruleOpacity = resolveWindowOpacity(resolveRuleActions(w, windowId));
+        }
+        QVariantMap otParams;
+        otParams.insert(QStringLiteral("opacity"),
+                        ruleOpacity ? qBound(0.0, *ruleOpacity, 1.0) : appearance->opacity.value_or(1.0));
+        otParams.insert(QStringLiteral("tintStrength"), appearance->tintStrength.value_or(0.0));
+        const QColor accentOr =
+            m_borderAccentColor.isValid() ? m_borderAccentColor : QColor(QStringLiteral("#ff3daee9"));
+        otParams.insert(QStringLiteral("tintColor"), appearance->tintColor.value_or(accentOr));
+        allPackParams.insert(QStringLiteral("opacity-tint"), otParams);
+    }
     int outerPadding = 0;
     bool needsBackdrop = false;
     for (const QString& packId : std::as_const(chain)) {
@@ -432,11 +519,20 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
     // Defensive cap: a hostile/typo'd pack can't request an absurd canvas.
     wb.outerPadding = qBound(0, outerPadding, PhosphorSurfaceShaders::kMaxDecorationOuterPaddingPx);
     wb.needsBackdrop = needsBackdrop;
+    // The plain opacity-tint layer folds the window's resolved opacity
+    // (config default, SetOpacity rule winning) into its pack param, so the
+    // chain BAKES opacity exactly like a declared handlesOpacity pack. The
+    // flag's one remaining runtime job is the transition iWindowOpacity
+    // push: 1.0 when the fold produced the composite the transition samples,
+    // the rule-resolved fallback otherwise (see paintWindow).
+    wb.chainHandlesOpacity = handlesOpacity || showOpacityTint;
 
-    // Rule-resolved opacity, routing + capture-dim input (see the field doc).
-    // Resolved here rather than per paint: every trigger that can flip a
-    // SetOpacity verdict (focus change, snap/float state, rule edits) funnels
-    // through updateWindowDecoration already.
+    // Rule-resolved opacity for the handlesOpacity packs' uSurfaceOpacity
+    // uniform (frost dims its content sample by it) — the fallback under the
+    // per-frame cache (see pushBorderUniforms). Resolved here rather than per
+    // paint: every trigger that can flip a SetOpacity verdict (focus change,
+    // snap/float state, rule edits) funnels through updateWindowDecoration
+    // already.
     if (m_shaderManager.hasOpacityRules()) {
         if (const auto opacity = resolveWindowOpacity(resolveRuleActions(w, windowId))) {
             wb.ruleOpacity = qBound(0.0, *opacity, 1.0);
@@ -493,41 +589,6 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
                                              KWin::effects->addRepaint(KWin::RectF(padded));
                                              it->lastPaddedGeo = padded;
                                          });
-    }
-
-    if (showBorder) {
-        // Per-window border appearance from the merged config-default + rule
-        // resolution. width / radius fall back to the shared DecorationDefaults
-        // when only "show border" is set; an omitted colour falls back to the
-        // live system accent (matching the useSystemAccent default), and an
-        // unknown accent to the pack's metadata default colour. inactiveColor
-        // mirrors active when unset.
-        wb.ruleBorder = true;
-        wb.ruleBorderWidth = appearance.borderWidth.value_or(PhosphorCompositor::DecorationDefaults::BorderWidth);
-        wb.ruleBorderRadius = appearance.borderRadius.value_or(PhosphorCompositor::DecorationDefaults::BorderRadius);
-        const QColor accentOr =
-            m_borderAccentColor.isValid() ? m_borderAccentColor : QColor(QStringLiteral("#ff3daee9"));
-        wb.ruleBorderActiveColor = appearance.activeColor.value_or(accentOr);
-        wb.ruleBorderInactiveColor = appearance.inactiveColor.value_or(wb.ruleBorderActiveColor);
-    }
-
-    // The cached static-prefix fold (SurfaceMultipassState::prefixTex) bakes the
-    // chain and the pack parameters resolved above, so a refresh that MOVED any of
-    // them has to drop it. But only then. updateAllDecorations funnels every focus
-    // change, snap flip and rule edit through here, and re-resolving is not the same
-    // as changing: the overwhelmingly common refresh lands on byte-identical fold
-    // inputs. Invalidating unconditionally would re-fold every decorated window's
-    // entire chain on every click, which is precisely the work the cache exists to
-    // avoid. Focus and rule opacity are NOT compared here: they move constantly and
-    // the fold keys on them itself (SurfaceMultipassState::foldedFocus /
-    // foldedOpacity), so a change there invalidates exactly the windows it affects.
-    if (const auto sit = m_surfaceMultipass.find(windowId); sit != m_surfaceMultipass.end()) {
-        const bool foldInputsMoved = !wasDecorated || priorFold != foldInputsOf(wb);
-        if (foldInputsMoved) {
-            sit->second.prefixValid = false;
-            sit->second.compositeValid = false;
-            sit->second.prefixPackCount = -1;
-        }
     }
 
     // Corner rounding and the outline are entirely the SHADER's job (the

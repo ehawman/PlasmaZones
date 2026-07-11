@@ -110,18 +110,80 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChain(ShaderTransition& transit
     return renderSurfaceChainComposite(w, scale, transition.cached->shader.get());
 }
 
-// This TU owns the composite fold and nothing else. Its neighbours, all split out
-// to keep it under the 800-line limit:
-//   surface_capture.cpp    — the fold's INPUT side: target (re)allocation and the raw
-//                            window capture
-//   surface_backdrop.cpp   — captureWindowBackdrop (the scene behind the window)
-//   surface_audio.cpp      — the CAVA spectrum binding
-//   surface_compile.cpp    — pack compilation
-//   surface_gating.cpp     — whether a chain is driven to repaint at all
-//                            (Decorations.Performance), plus windowSurfaceAnimates
-//                            and the shared surface shader clock
-//   decoration_render.cpp  — surfacePresentShader, alongside the two paths that
-//                            consume the program it compiles
+// Lazily compile the passthrough present shader. It samples a bound texture
+// (uFinal) at vTexCoord and writes it verbatim, ignoring uTexture0 (the
+// redirected surface KWin binds to unit 0). Used as a multi-pack window's
+// redirect shader so OffscreenData::paint presents the pre-composited final FBO
+// at window geometry — the vertex applies modelViewProjectionMatrix (set by
+// OffscreenData) exactly like the pack default vertex, so the geometry matches.
+KWin::GLShader* PlasmaZonesEffect::surfacePresentShader()
+{
+    if (m_surfacePresentShader) {
+        return m_surfacePresentShader.get();
+    }
+    if (m_surfacePresentFailed) {
+        return nullptr;
+    }
+    // Same off-paint-caller guard as compiledPack(): reconcileDecorationShader
+    // reaches here from D-Bus/settings/lifecycle contexts where the GL context
+    // is not guaranteed current. A no-context call must return without
+    // latching so the next use (at latest the paint cycle) retries.
+    if (!KWin::effects || !KWin::effects->makeOpenGLContextCurrent()) {
+        qCWarning(lcEffect) << "Surface present shader compile deferred: no current GL context";
+        return nullptr;
+    }
+    m_surfacePresentFailed = true; // pessimistic until the compile succeeds
+
+    static const QByteArray kPresentVertex = QByteArrayLiteral(
+        "#version 450\n\n"
+        "layout(location = 0) in vec2 position;\n"
+        "layout(location = 1) in vec2 texCoord;\n\n"
+        "layout(location = 0) out vec2 vTexCoord;\n\n"
+        "uniform mat4 modelViewProjectionMatrix;\n\n"
+        "void main() {\n"
+        "    vTexCoord = texCoord;\n"
+        "    gl_Position = modelViewProjectionMatrix * vec4(position, 0.0, 1.0);\n"
+        "}\n");
+    static const QByteArray kPresentFragment = QByteArrayLiteral(
+        "#version 450\n\n"
+        "layout(location = 0) in vec2 vTexCoord;\n\n"
+        "layout(location = 0) out vec4 fragColor;\n\n"
+        "uniform sampler2D uFinal;\n\n"
+        // Final opacity modulation (premultiplied multiply). Now a constant
+        // 1.0 push: SetOpacity is shader-backed (the plain opacity-tint
+        // layer's folded param, or a handlesOpacity pack's uSurfaceOpacity),
+        // so no KWin-style final ghosting ever applies. The uniform stays in
+        // the contract so the shared program keeps a defined value.
+        "uniform float uOpacity;\n\n"
+        "void main() {\n"
+        "    fragColor = texture(uFinal, vTexCoord) * uOpacity;\n"
+        "}\n");
+
+    // Route BOTH stages through injectKwinDefineAfterVersion, exactly like
+    // every pack shader: KWin rewrites our #version 450 down to the GL context
+    // core version (140), where the `layout(location = N)` qualifiers are
+    // illegal without the ARB extensions the inject helper enables. Passing
+    // the raw sources here failed the present compile on NVIDIA (error C7548)
+    // and latched multi-pack / padded decoration off for the whole session —
+    // the same failure mode surface_compile.cpp documents for frag-only packs.
+    auto shader = KWin::ShaderManager::instance()->generateCustomShader(
+        KWin::ShaderTrait::MapTexture, ShaderInternal::injectKwinDefineAfterVersion(QString::fromUtf8(kPresentVertex)),
+        ShaderInternal::injectKwinDefineAfterVersion(QString::fromUtf8(kPresentFragment)));
+    // KWin 6.7 removed GLShader::isValid(); generateCustomShader returns nullptr
+    // when compilation or linking fails, so a null check is the validity test.
+    if (!shader) {
+        qCWarning(lcEffect) << "Failed to compile surface present shader — multi-pack decoration disabled this session";
+        return nullptr;
+    }
+    m_surfacePresentFinalLoc = shader->uniformLocation("uFinal");
+    m_surfacePresentOpacityLoc = shader->uniformLocation("uOpacity");
+    m_surfacePresentShader = std::move(shader);
+    m_surfacePresentFailed = false;
+    return m_surfacePresentShader.get();
+}
+
+// captureWindowBackdrop lives in surface_backdrop.cpp (split out to keep this
+// TU under the 800-line limit, mirroring the surface_audio.cpp split).
 
 KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWindow* w, qreal scale,
                                                                 KWin::GLShader* captureRestoreShader)
@@ -254,63 +316,45 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
     const bool usePrefix = plan.usePrefix;
     const bool allStatic = plan.allStatic;
 
-    // The capture's DESTINATION is part of the cache key, not just its freshness. A
-    // chain with no compilable pack captures straight into compositeTex[0] (there is
-    // nothing to fold, so the capture IS the composite); every other chain captures into
-    // captureTex. A chain can cross that line while a window is open — the decoration
-    // tree changes, or a broken pack is edited and recompiles — and a capture cached on
-    // the wrong side of it is not a capture at all: the fold would read a texture that
-    // was allocated and never written. Re-capture on the flip, which costs exactly one
-    // frame and happens almost never.
-    if (!state.captureValid) {
-        captureWindowSurface(w, state, logicalGeometry, captureScale,
-                             /*intoCaptureTex=*/!plan.captureInComposite, captureCacheable);
-    }
-    // Hand the OffscreenEffect slot back: to the passthrough present on the rest
-    // path, or to the caller's animation shader mid-transition. Runs on the
-    // capture-skipped path too — the slot is a per-window binding the transition
-    // path relies on being (re)asserted every fold, not a side effect of capturing.
-    setShader(w, captureRestoreShader ? captureRestoreShader : surfacePresentShader());
-
-    // A chain with no animated pack in it produces a composite that is a pure
-    // function of the capture — so once folded, it stays correct for exactly as long
-    // as the capture does, and there is nothing to re-fold. Skipping the whole of
-    // step 2 matters because paintWindow fires whenever ANYTHING on screen damages a
-    // region overlapping this window, not only when the window's own content
-    // changes: without this a plain bordered window re-ran its entire chain on
-    // essentially every frame of any activity anywhere on the desktop.
-    //
-    // Placed after the setShader above, not before it: the slot is a per-window
-    // binding the transition path relies on being re-asserted on every fold, and an
-    // early return that skipped it would strand the window on the wrong shader.
-    if (allStatic && state.compositeValid && state.compositeTex[state.finalSlot]) {
-        // Stamp the fold time even though nothing was folded: the composite IS current as
-        // of now, which is what the field means.
-        state.lastFoldMs = ShaderInternal::shaderClockNowMs();
-        // LEAVE backdropRepaintPending SET. Reaching here proves no pack in this chain
-        // varies per frame — which means none of them samples uBackdrop, whatever the
-        // metadata's needsBackdrop says (a pack whose shader failed to compile, or whose
-        // uBackdrop uses were optimised out of the link, lands here with needsBackdrop
-        // still true). A backdrop refold therefore cannot change a single pixel, so the
-        // driver must not ask for another one.
-        //
-        // Clearing the flag here is what an earlier pass did, and it converted a benign
-        // one-shot stall into a permanent 30Hz wake-up: the driver armed, this path cleared,
-        // 33ms later it armed again, forever, for a window whose composite is provably
-        // byte-identical. The flag stays set until a fold that actually folds something
-        // clears it — and a chain that starts varying per frame (a recompile lands, a pack
-        // starts animating) stops taking this path and clears it on its next real fold.
-        //
-        // The HOVER flag is the opposite, and the two are not symmetric. Reaching here proves
-        // compositeValid survived planSurfaceFold, and planSurfaceFold clears compositeValid
-        // whenever the fold cursor differs from the folded one — so the composite provably
-        // already reflects the live cursor and the hover repaint HAS been serviced. Leaving
-        // it set deadlocked the hover driver outright: it hard-skips any window whose flag is
-        // set, so a pure iMouse chain (classified static, because iMouse is state and not a
-        // per-frame input) armed the flag once, took this path, and never hover-updated again
-        // for the rest of the session.
-        state.hoverRepaintPending = false;
-        return state.compositeTex[state.finalSlot].get();
+    // ── Step 1: capture the raw window surface into compositeTex[0] ───────────
+    // Raw window capture (bypass the redirect shader so the
+    // capture is the raw composited window), then restore the present passthrough.
+    {
+        KWin::GLFramebuffer fbo(state.compositeTex[0].get());
+        if (!fbo.valid()) {
+            return nullptr;
+        }
+        setShader(w, nullptr);
+        m_capturingSnapshot = true;
+        // Guard the re-entrancy flag against a throw from the draw chain — a
+        // leaked m_capturingSnapshot would corrupt every subsequent paint.
+        // Same pattern as renderSurfaceChain.
+        auto resetCapture = qScopeGuard([this] {
+            m_capturingSnapshot = false;
+        });
+        {
+            KWin::RenderTarget renderTarget(&fbo);
+            KWin::RenderViewport viewport(logicalGeometry, captureScale, renderTarget, QPoint());
+            KWin::GLFramebuffer::pushFramebuffer(&fbo);
+            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            KWin::ItemEffect keepRenderable(w->windowItem());
+            KWin::WindowPaintData captureData;
+            // Capture RAW (opacity 1.0). Rule opacity is applied downstream
+            // as a shader concern: the plain opacity-tint layer's folded
+            // opacity param, or a handlesOpacity pack applying
+            // uSurfaceOpacity to its own content sample (frost). Dimming the
+            // capture here would double-apply against either.
+            captureData.setOpacity(1.0);
+            const int captureMask = PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT;
+            KWin::effects->drawWindow(renderTarget, viewport, w, captureMask, KWin::Region::infinite(), captureData);
+            KWin::GLFramebuffer::popFramebuffer();
+        }
+        resetCapture.dismiss();
+        m_capturingSnapshot = false;
+        // Hand the OffscreenEffect slot back: to the passthrough present on
+        // the rest path, or to the caller's animation shader mid-transition.
+        setShader(w, captureRestoreShader ? captureRestoreShader : surfacePresentShader());
     }
 
     // ── Step 2: fold each pack over the running composite ────────────────────
