@@ -73,6 +73,8 @@ set(plasmazones_effect_SRCS
     plasmazoneseffect/shader_resolve.cpp
     plasmazoneseffect/shader_resolve.h
     plasmazoneseffect/shader_internal.h
+    plasmazoneseffect/surface_types.h
+    plasmazoneseffect/transition_types.h
     plasmazoneseffect/types.h
     plasmazoneseffect/surface_state.h
     plasmazoneseffect/surface_fold.h
