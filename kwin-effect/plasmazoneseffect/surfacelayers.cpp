@@ -499,32 +499,21 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
     // habit rather than a strict requirement here — but it would become
     // load-bearing if m_compiledPacks were ever swapped for a node-relocating
     // container, so keep it.
-    // The running composite is a TEXTURE POINTER, not a slot index: the first
-    // pack folds out of captureTex (which the ping-pong must never overwrite),
-    // and every pack after that folds out of whichever composite slot the
-    // previous one wrote. `dstSlot` alternates 0/1 across the composite pair and
-    // `lastDst` records where the final fold landed — finalSlot must name a
-    // compositeTex slot, which foldablePacks > 0 guarantees.
-    KWin::GLTexture* srcTex = foldablePacks > 0 ? state.captureTex.get() : state.compositeTex[0].get();
-    int dstSlot = 0;
-    int lastDst = 0;
-    // A live prefix means the static head already sits in prefixTex, folded over
-    // the still-valid capture: start the animated packs straight off it.
-    int firstPack = 0;
-    if (state.prefixValid) {
-        srcTex = state.prefixTex.get();
-        firstPack = staticPrefix;
-    }
-    for (int k = firstPack; k < chain.size(); ++k) {
+    int src = 0;
+    // Did a pack that ACTUALLY DREW take ownership of the window's rule alpha? The
+    // metadata flag alone cannot answer this: a handlesOpacity pack that fails to
+    // compile is skipped below, so nothing applies uSurfaceOpacity — and if both
+    // consumers stood down on the metadata, the window would render fully opaque and
+    // silently drop the user's SetOpacity rule. See SurfaceMultipassState::handledOpacity.
+    bool foldAppliedOpacity = false;
+    for (int k = 0; k < chain.size(); ++k) {
         CompiledSurfacePack* const pk = compiledPackLazy(chain.at(k));
         if (!pk || !pk->shader) {
             continue; // skip a failed pack; the composite carries through unchanged
         }
-        // While rebuilding, the LAST static pack folds into prefixTex rather than a
-        // ping-pong slot, so the run is cached in place with no extra copy. The
-        // ping-pong then resumes from there for the animated packs (which never
-        // write prefixTex, so it survives as their source next frame).
-        const bool writesPrefix = usePrefix && !state.prefixValid && k == staticPrefix - 1;
+        if (pk->handlesOpacity && pk->uOpacityLoc >= 0) {
+            foldAppliedOpacity = true; // this pack draws AND owns the alpha
+        }
         // Defensive: chainBufferTex is sized to chain.size() in the realloc block
         // above and stays in lockstep with `chain`, but guard the unchecked
         // operator[] in case a future edit decouples the two (out-of-bounds [] is
@@ -813,13 +802,56 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
         }
         glActiveTexture(GL_TEXTURE0);
         KWin::GLFramebuffer::popFramebuffer();
-        if (writesPrefix) {
-            // The static run is now cached. The animated packs fold out of it and
-            // ping-pong through the composite pair, leaving prefixTex untouched so
-            // it can serve as their source again next frame.
-            srcTex = state.prefixTex.get();
-            state.prefixValid = true;
-            state.prefixPackCount = staticPrefix;
+        src = dst;
+    }
+
+    state.finalSlot = src;
+    state.handledOpacity = foldAppliedOpacity;
+    state.lastFoldMs = ShaderInternal::shaderClockNowMs();
+    return state.compositeTex[src].get();
+}
+
+// Continuous seconds for the surface `iTime` uniform, relative to an epoch
+// captured on first use so the value starts near 0 (a steady_clock value since
+// boot is large enough to lose visible sub-frame precision as a float).
+float PlasmaZonesEffect::surfaceShaderTimeSeconds()
+{
+    const qint64 nowMs = ShaderInternal::shaderClockNowMs();
+    if (m_surfaceTimeEpochMs < 0) {
+        m_surfaceTimeEpochMs = nowMs;
+    }
+    return static_cast<float>(static_cast<double>(nowMs - m_surfaceTimeEpochMs) / 1000.0);
+}
+
+// True when any pack in the window's resolved chain references iTime (main or a
+// buffer pass) — i.e. the decoration animates and must be driven to repaint.
+// Uses the per-pack compiled cache (a hit after the first paint compiled it), so
+// this is a few hash lookups per call. A window whose packs are not yet compiled
+// (or all static) returns false; the first content paint compiles them and the
+// next postPaintScreen picks the animation up.
+bool PlasmaZonesEffect::windowSurfaceAnimates(const QString& windowId)
+{
+    const auto it = m_windowDecorations.constFind(windowId);
+    if (it == m_windowDecorations.constEnd()) {
+        return false;
+    }
+    // A focus ramp in flight (value strictly between 0 and 1) needs continuous
+    // repaints so uSurfaceFocused reaches its target; the ramp clamps to 0/1
+    // at the ends, so this self-terminates.
+    if (const auto fit = m_focusFade.constFind(windowId);
+        fit != m_focusFade.constEnd() && fit->value > 0.001f && fit->value < 0.999f) {
+        return true;
+    }
+    // Resolve the decoration profile LAZILY: compiledPack only reads it on a
+    // compile-cache miss, and this runs in the per-frame idle-repaint loop for
+    // every shader-applied window — in the common case (all packs compiled,
+    // e.g. a static border-only window) the tree walk would be pure per-frame
+    // waste. Resolved at most once even when several packs miss.
+    std::optional<PhosphorSurfaceShaders::DecorationProfile> profile;
+    for (const QString& packId : it->chain) {
+        CompiledSurfacePack* pack = nullptr;
+        if (const auto cacheIt = m_compiledPacks.find(packId); cacheIt != m_compiledPacks.end()) {
+            pack = &cacheIt->second;
         } else {
             srcTex = state.compositeTex[dst].get();
             lastDst = dst;
