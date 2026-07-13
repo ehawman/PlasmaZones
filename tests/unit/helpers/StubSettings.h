@@ -850,7 +850,6 @@ public:
         }
         m_showWindowBorder = v;
         Q_EMIT showWindowBorderChanged();
-        Q_EMIT settingsChanged();
     }
     QString windowBorderScope() const override
     {
@@ -863,7 +862,6 @@ public:
         }
         m_windowBorderScope = v;
         Q_EMIT windowBorderScopeChanged();
-        Q_EMIT settingsChanged();
     }
     int windowBorderWidth() const override
     {
@@ -876,7 +874,6 @@ public:
         }
         m_windowBorderWidth = v;
         Q_EMIT windowBorderWidthChanged();
-        Q_EMIT settingsChanged();
     }
     int windowBorderRadius() const override
     {
@@ -889,7 +886,6 @@ public:
         }
         m_windowBorderRadius = v;
         Q_EMIT windowBorderRadiusChanged();
-        Q_EMIT settingsChanged();
     }
     QString windowBorderColorActive() const override
     {
@@ -902,7 +898,6 @@ public:
         }
         m_windowBorderColorActive = v;
         Q_EMIT windowBorderColorActiveChanged();
-        Q_EMIT settingsChanged();
     }
     QString windowBorderColorInactive() const override
     {
@@ -915,7 +910,6 @@ public:
         }
         m_windowBorderColorInactive = v;
         Q_EMIT windowBorderColorInactiveChanged();
-        Q_EMIT settingsChanged();
     }
     bool hideWindowTitleBars() const override
     {
@@ -928,7 +922,6 @@ public:
         }
         m_hideWindowTitleBars = v;
         Q_EMIT hideWindowTitleBarsChanged();
-        Q_EMIT settingsChanged();
     }
     bool showWindowOpacityTint() const override
     {
@@ -936,7 +929,11 @@ public:
     }
     void setShowWindowOpacityTint(bool v) override
     {
+        if (m_showWindowOpacityTint == v) {
+            return;
+        }
         m_showWindowOpacityTint = v;
+        Q_EMIT showWindowOpacityTintChanged();
     }
     QString windowOpacityTintScope() const override
     {
@@ -944,7 +941,11 @@ public:
     }
     void setWindowOpacityTintScope(const QString& v) override
     {
+        if (m_windowOpacityTintScope == v) {
+            return;
+        }
         m_windowOpacityTintScope = v;
+        Q_EMIT windowOpacityTintScopeChanged();
     }
     double windowOpacity() const override
     {
@@ -952,7 +953,11 @@ public:
     }
     void setWindowOpacity(double v) override
     {
+        if (qFuzzyCompare(m_windowOpacity, v)) {
+            return;
+        }
         m_windowOpacity = v;
+        Q_EMIT windowOpacityChanged();
     }
     double windowTintStrength() const override
     {
@@ -960,7 +965,11 @@ public:
     }
     void setWindowTintStrength(double v) override
     {
+        if (qFuzzyCompare(m_windowTintStrength, v)) {
+            return;
+        }
         m_windowTintStrength = v;
+        Q_EMIT windowTintStrengthChanged();
     }
     QString windowTintColor() const override
     {
@@ -968,7 +977,11 @@ public:
     }
     void setWindowTintColor(const QString& v) override
     {
+        if (m_windowTintColor == v) {
+            return;
+        }
         m_windowTintColor = v;
+        Q_EMIT windowTintColorChanged();
     }
     QString windowTitleBarScope() const override
     {
@@ -981,7 +994,6 @@ public:
         }
         m_windowTitleBarScope = v;
         Q_EMIT windowTitleBarScopeChanged();
-        Q_EMIT settingsChanged();
     }
     int focusFadeDuration() const override
     {
@@ -994,7 +1006,6 @@ public:
         }
         m_focusFadeDuration = ms;
         Q_EMIT focusFadeDurationChanged();
-        Q_EMIT settingsChanged();
     }
     int adjacentThreshold() const override
     {
