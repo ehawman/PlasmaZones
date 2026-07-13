@@ -33,6 +33,48 @@
 
 namespace PlasmaZones {
 
+namespace {
+
+/// Everything a WindowDecoration contributes to the cached static-prefix fold, in one
+/// comparable value. updateWindowDecoration drops the fold cache only when this actually
+/// moves, so an identical re-resolve (the common case) keeps the cache.
+///
+/// Focus has no field of its own: the fold keys on it itself
+/// (SurfaceMultipassState::foldedFocus), so it must not drag the far more expensive
+/// whole-chain invalidation along on every focus change. The rule-resolved border
+/// appearance has no field either, for the opposite reason: in the layer-backed model it is
+/// folded into packParamValues by param id, so a border recolour already moves
+/// packParamValues below and needs no separate one.
+///
+/// Opacity and tint sit with the border, NOT with focus, and the distinction is easy to
+/// misread. The fold does key on foldedOpacity separately, but the opacity-tint layer's
+/// opacity / tintStrength / tintColor are ALSO pack params routed by id, so they ride
+/// packParamValues and a move in them does invalidate the whole chain. That is correct and
+/// unavoidable now that opacity-tint is a user-selectable pack whose params must be
+/// compared like any other pack's. The cost lands on a focus-scoped SetOpacity / SetTint*
+/// rule, which re-folds the static prefix on every focus flip. A plain (unscoped) opacity
+/// rule or config value does not move per focus and pays nothing.
+struct FoldInputs
+{
+    QStringList chain;
+    QHash<QString, SurfaceParamValues> packParamValues;
+    // Derived from the chain but compared anyway: these are what the fold actually reads, and
+    // a comparison that depends on a derivation staying true elsewhere is the kind that stops
+    // holding without anyone noticing. A few word-compares on a decoration refresh.
+    QString basePackId;
+    int outerPadding = 0;
+    bool needsBackdrop = false;
+
+    bool operator==(const FoldInputs&) const = default;
+};
+
+inline FoldInputs foldInputsOf(const WindowDecoration& wb)
+{
+    return FoldInputs{wb.chain, wb.packParamValues, wb.basePackId, wb.outerPadding, wb.needsBackdrop};
+}
+
+} // namespace
+
 void PlasmaZonesEffect::setupDecorationManager()
 {
     connect(m_decorationManager.get(), &DecorationManager::windowDecorationRestored, this,
@@ -481,6 +523,23 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
     // surface and left the shader's corner inset behind KWin's. We draw no drop
     // shadow: KWin does not render the shadow into this redirected texture (its
     // expanded margin arrives transparent), so there is nothing here to reshape.
+
+    // Drop the cached static-prefix fold ONLY when a fold input actually moved. The cached
+    // prefix (SurfaceMultipassState::prefixTex) bakes the chain and the resolved pack
+    // parameters, so a refresh that changed any of them must re-fold — but updateAllDecorations
+    // funnels every focus change, snap flip and rule edit through here, and re-resolving is not
+    // the same as changing: the common refresh lands on byte-identical inputs. Invalidating
+    // unconditionally would re-fold every decorated window's whole chain on every click, which
+    // is the exact work this cache exists to avoid. Focus and opacity are deliberately NOT
+    // compared (the fold keys on them itself, foldedFocus / foldedOpacity), so a change there
+    // invalidates only the windows it affects.
+    if (const auto sit = m_surfaceMultipass.find(windowId); sit != m_surfaceMultipass.end()) {
+        if (!wasDecorated || priorFold != foldInputsOf(wb)) {
+            sit->second.prefixValid = false;
+            sit->second.compositeValid = false;
+            sit->second.prefixChainEnd = -1;
+        }
+    }
 
     m_windowDecorations.insert(windowId, wb);
 

@@ -335,7 +335,10 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
         // opacity move on this fail-safe path re-captures — planSurfaceFold clears captureValid
         // for it, keyed on the same missing-pack condition used right here.
         qreal captureOpacity = 1.0;
-        if (deco.chainBakesOpacity && !qFuzzyCompare(deco.foldedOpacity + 1.0, 2.0)) {
+        // foldStateEqual, matching the invalidator that decides this same opacity MOVED
+        // (planSurfaceFold). A relative qFuzzyCompare here made the two disagree about
+        // an opacity within 1e-4 of 1.0: unmoved to the invalidator, not-resting here.
+        if (deco.chainBakesOpacity && !foldStateEqual(static_cast<float>(deco.foldedOpacity), 1.0f)) {
             const CompiledSurfacePack* const otPack = compiledPackLazy(QStringLiteral("opacity-tint"));
             if (!otPack || !otPack->shader) {
                 captureOpacity = qBound(0.0, deco.foldedOpacity, 1.0);
@@ -352,11 +355,60 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
             KWin::effects->drawWindow(renderTarget, viewport, w, captureMask, KWin::Region::infinite(), captureData);
             KWin::GLFramebuffer::popFramebuffer();
         }
-        resetCapture.dismiss();
-        m_capturingSnapshot = false;
-        // Hand the OffscreenEffect slot back: to the passthrough present on
-        // the rest path, or to the caller's animation shader mid-transition.
-        setShader(w, captureRestoreShader ? captureRestoreShader : surfacePresentShader());
+        captureWindowSurface(w, state, logicalGeometry, captureScale,
+                             /*intoCaptureTex=*/!plan.captureInComposite, captureCacheable, captureOpacity);
+    }
+    // Hand the OffscreenEffect slot back: to the passthrough present on the rest
+    // path, or to the caller's animation shader mid-transition. Runs on the
+    // capture-skipped path too — the slot is a per-window binding the transition
+    // path relies on being (re)asserted every fold, not a side effect of capturing.
+    setShader(w, captureRestoreShader ? captureRestoreShader : surfacePresentShader());
+
+    // A chain with no animated pack in it produces a composite that is a pure
+    // function of the capture — so once folded, it stays correct for exactly as long
+    // as the capture does, and there is nothing to re-fold. Skipping the whole of
+    // step 2 matters because paintWindow fires whenever ANYTHING on screen damages a
+    // region overlapping this window, not only when the window's own content
+    // changes: without this a plain bordered window re-ran its entire chain on
+    // essentially every frame of any activity anywhere on the desktop.
+    //
+    // Placed after the setShader above, not before it: the slot is a per-window
+    // binding the transition path relies on being re-asserted on every fold, and an
+    // early return that skipped it would strand the window on the wrong shader.
+    if (allStatic && state.compositeValid && state.compositeTex[state.finalSlot]) {
+        // Stamp the fold time even though nothing was folded: the composite IS current as
+        // of now, which is what the field means.
+        //
+        // The PINNED frame clock, with the live read only as a fallback. Its consumer (the
+        // backdrop re-fold interval in paintWindow) compares against the pinned clock
+        // precisely so two windows in one frame cannot disagree about what time it is — a
+        // live stamp here would reintroduce exactly that skew from the other side.
+        const qint64 pinnedFoldMs = m_shaderManager.currentFrameClockMs();
+        state.lastFoldMs = pinnedFoldMs >= 0 ? pinnedFoldMs : ShaderInternal::shaderClockNowMs();
+        // LEAVE backdropRepaintPending SET. Reaching here proves no pack in this chain
+        // varies per frame — which means none of them samples uBackdrop, whatever the
+        // metadata's needsBackdrop says (a pack whose shader failed to compile, or whose
+        // uBackdrop uses were optimised out of the link, lands here with needsBackdrop
+        // still true). A backdrop refold therefore cannot change a single pixel, so the
+        // driver must not ask for another one.
+        //
+        // Clearing the flag here is what an earlier pass did, and it converted a benign
+        // one-shot stall into a permanent 30Hz wake-up: the driver armed, this path cleared,
+        // 33ms later it armed again, forever, for a window whose composite is provably
+        // byte-identical. The flag stays set until a fold that actually folds something
+        // clears it — and a chain that starts varying per frame (a recompile lands, a pack
+        // starts animating) stops taking this path and clears it on its next real fold.
+        //
+        // The HOVER flag is the opposite, and the two are not symmetric. Reaching here proves
+        // compositeValid survived planSurfaceFold, and planSurfaceFold clears compositeValid
+        // whenever the fold cursor differs from the folded one — so the composite provably
+        // already reflects the live cursor and the hover repaint HAS been serviced. Leaving
+        // it set deadlocked the hover driver outright: it hard-skips any window whose flag is
+        // set, so a pure iMouse chain (classified static, because iMouse is state and not a
+        // per-frame input) armed the flag once, took this path, and never hover-updated again
+        // for the rest of the session.
+        state.hoverRepaintPending = false;
+        return state.compositeTex[state.finalSlot].get();
     }
 
     // ── Step 2: fold each pack over the running composite ────────────────────
@@ -795,66 +847,13 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
         }
         glActiveTexture(GL_TEXTURE0);
         KWin::GLFramebuffer::popFramebuffer();
-        // Latch AFTER the main pass has actually drawn. Setting it at the top of the
-        // loop — as this first did — claims the alpha was applied on paths where the
-        // pack's main pass never runs (a chainBufferTex size mismatch, an invalid
-        // FBO). pushBorderUniforms is the ONLY site that pushes uSurfaceOpacity and
-        // it lives inside that main pass, so the flag would say the alpha was handled,
-        // both consumers would stand down, and the window would render fully opaque —
-        // the exact fail-open this flag exists to remove, relocated rather than fixed.
-        if (pk->handlesOpacity && pk->uOpacityLoc >= 0) {
-            foldAppliedOpacity = true;
-        }
-        src = dst;
-    }
-
-    state.finalSlot = src;
-    state.handledOpacity = foldAppliedOpacity;
-    state.lastFoldMs = ShaderInternal::shaderClockNowMs();
-    return state.compositeTex[src].get();
-}
-
-// Continuous seconds for the surface `iTime` uniform, relative to an epoch
-// captured on first use so the value starts near 0 (a steady_clock value since
-// boot is large enough to lose visible sub-frame precision as a float).
-float PlasmaZonesEffect::surfaceShaderTimeSeconds()
-{
-    const qint64 nowMs = ShaderInternal::shaderClockNowMs();
-    if (m_surfaceTimeEpochMs < 0) {
-        m_surfaceTimeEpochMs = nowMs;
-    }
-    return static_cast<float>(static_cast<double>(nowMs - m_surfaceTimeEpochMs) / 1000.0);
-}
-
-// True when any pack in the window's resolved chain references iTime (main or a
-// buffer pass) — i.e. the decoration animates and must be driven to repaint.
-// Uses the per-pack compiled cache (a hit after the first paint compiled it), so
-// this is a few hash lookups per call. A window whose packs are not yet compiled
-// (or all static) returns false; the first content paint compiles them and the
-// next postPaintScreen picks the animation up.
-bool PlasmaZonesEffect::windowSurfaceAnimates(const QString& windowId)
-{
-    const auto it = m_windowDecorations.constFind(windowId);
-    if (it == m_windowDecorations.constEnd()) {
-        return false;
-    }
-    // A focus ramp in flight (value strictly between 0 and 1) needs continuous
-    // repaints so uSurfaceFocused reaches its target; the ramp clamps to 0/1
-    // at the ends, so this self-terminates.
-    if (const auto fit = m_focusFade.constFind(windowId);
-        fit != m_focusFade.constEnd() && fit->value > 0.001f && fit->value < 0.999f) {
-        return true;
-    }
-    // Resolve the decoration profile LAZILY: compiledPack only reads it on a
-    // compile-cache miss, and this runs in the per-frame idle-repaint loop for
-    // every shader-applied window — in the common case (all packs compiled,
-    // e.g. a static border-only window) the tree walk would be pure per-frame
-    // waste. Resolved at most once even when several packs miss.
-    std::optional<PhosphorSurfaceShaders::DecorationProfile> profile;
-    for (const QString& packId : it->chain) {
-        CompiledSurfacePack* pack = nullptr;
-        if (const auto cacheIt = m_compiledPacks.find(packId); cacheIt != m_compiledPacks.end()) {
-            pack = &cacheIt->second;
+        if (writesPrefix) {
+            // The static run is now cached. The animated packs fold out of it and
+            // ping-pong through the composite pair, leaving prefixTex untouched so
+            // it can serve as their source again next frame.
+            srcTex = state.prefixTex.get();
+            state.prefixValid = true;
+            state.prefixChainEnd = staticPrefix;
         } else {
             srcTex = state.compositeTex[dst].get();
             lastDst = dst;
@@ -872,7 +871,9 @@ bool PlasmaZonesEffect::windowSurfaceAnimates(const QString& windowId)
     state.foldedFocus = plan.foldFocus;
     state.foldedOpacity = plan.foldOpacity;
     state.foldedCursor = plan.foldCursor;
-    state.lastFoldMs = ShaderInternal::shaderClockNowMs();
+    // Pinned, for the same reason as the cached-composite stamp above.
+    const qint64 pinnedFoldMs = m_shaderManager.currentFrameClockMs();
+    state.lastFoldMs = pinnedFoldMs >= 0 ? pinnedFoldMs : ShaderInternal::shaderClockNowMs();
     // Both drivers' repaints have landed: this fold actually folded, so the composite
     // reflects the scene behind the window AND the live cursor.
     state.backdropRepaintPending = false;

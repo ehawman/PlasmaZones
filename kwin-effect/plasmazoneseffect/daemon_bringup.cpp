@@ -1089,6 +1089,20 @@ void PlasmaZonesEffect::loadCachedSettings()
             qCWarning(lcEffect) << "Decoration pack cache cleared without a current GL context (compositor teardown?)";
         }
         m_compiledPacks.clear();
+        m_anyCompiledPackReadsCursor = false; // re-derived as packs recompile
+        // Recompiling the packs invalidates every CACHED FOLD, and updateAllDecorations
+        // is not a sufficient net for that: it skips windows with a live shader
+        // transition, and only re-resolves windows on the current desktop — so a
+        // decorated window that is both would keep compositeValid/prefixValid set and
+        // its next fold would early-return a composite baked with the OLD shader.
+        // Invalidate the folds directly. The textures stay (they are keyed on size and
+        // chain, neither of which a recompile changes) and so does the capture, which
+        // is window content and has nothing to do with the pack source.
+        for (auto& [id, surfaceState] : m_surfaceMultipass) {
+            surfaceState.compositeValid = false;
+            surfaceState.prefixValid = false;
+            surfaceState.prefixChainEnd = -1;
+        }
         m_opacityTintFallbackWarned = false; // re-arm the capture-fallback warning with the fresh compiles
         updateAllDecorations();
         if (KWin::effects) {
