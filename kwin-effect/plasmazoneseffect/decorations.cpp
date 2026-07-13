@@ -29,69 +29,6 @@
 
 namespace PlasmaZones {
 
-namespace {
-
-// Resolve a config-default border-colour string against the live system colour
-// its `accent` sentinel maps to. Mirrors resolveWindowAppearance's rule colour
-// path: the sentinel yields @p systemColor (nullopt when that colour is not yet
-// known), an empty string contributes nothing, anything else parses as hex.
-std::optional<QColor> resolveDefaultBorderColor(const QString& value, const QColor& systemColor)
-{
-    if (value.isEmpty()) {
-        return std::nullopt;
-    }
-    if (value == PhosphorRules::BorderColorToken::Accent) {
-        return systemColor.isValid() ? std::optional<QColor>(systemColor) : std::nullopt;
-    }
-    const QColor color(value);
-    return color.isValid() ? std::optional<QColor>(color) : std::nullopt;
-}
-
-/// Everything a WindowDecoration contributes to the cached static-prefix fold, in
-/// one comparable value. Focus and rule opacity are deliberately absent: the fold
-/// keys on those itself (SurfaceMultipassState::foldedFocus / foldedOpacity), so
-/// they must not drag the far more expensive whole-chain invalidation along with
-/// them on every focus change.
-struct FoldInputs
-{
-    // The two that can genuinely move on their own.
-    QStringList chain;
-    QHash<QString, SurfaceParamValues> packParamValues;
-    // Derived from the two above (basePackId is chain.first(); the other two are
-    // resolved from the chain and its params), and compared anyway. Two of them have a
-    // second keying inside the fold — outerPadding rides compositeSize /
-    // captureScaleKey, and a backdrop-reading PACK is per-frame so it is never cached —
-    // but a chain is not a pack: ["border", "frost"] still caches the border in its
-    // static prefix, and nothing else keys on needsBackdrop within a fixed chain. These
-    // are what the fold actually reads, and a comparison that quietly depends on a
-    // derivation staying true elsewhere is the kind that stops holding without anyone
-    // noticing. The cost is a few word compares on a decoration refresh.
-    QString basePackId;
-    int outerPadding = 0;
-    bool needsBackdrop = false;
-    bool chainHandlesOpacity = false;
-    // The rule-backed border appearance, which pushBorderUniforms substitutes for
-    // the "border" pack's own baked params. A rule edit that recolours the border
-    // moves the fold even though the chain and the pack params are untouched.
-    bool ruleBorder = false;
-    int ruleBorderWidth = 0;
-    int ruleBorderRadius = 0;
-    QColor ruleBorderActiveColor;
-    QColor ruleBorderInactiveColor;
-
-    bool operator==(const FoldInputs&) const = default;
-};
-
-FoldInputs foldInputsOf(const WindowDecoration& wb)
-{
-    return FoldInputs{
-        wb.chain,      wb.packParamValues, wb.basePackId,       wb.outerPadding,          wb.needsBackdrop,
-        wb.ruleBorder, wb.ruleBorderWidth, wb.ruleBorderRadius, wb.ruleBorderActiveColor, wb.ruleBorderInactiveColor,
-    };
-}
-
-} // namespace
-
 void PlasmaZonesEffect::setupDecorationManager()
 {
     connect(m_decorationManager.get(), &DecorationManager::windowDecorationRestored, this,
@@ -144,102 +81,34 @@ void PlasmaZonesEffect::reconcileDecorationOnPlacementFlip(const QString& window
     }
 }
 
-bool PlasmaZonesEffect::windowMatchesAppearanceScope(const QString& scope, KWin::EffectWindow* w,
-                                                     const QString& windowId) const
+void PlasmaZonesEffect::clearAllDecorations()
 {
-    if (!w) {
-        return false;
+    // Skip entries whose window is riding a live shader transition — the
+    // close path DELIBERATELY keeps the closing window's border + multipass
+    // entries alive so renderSurfaceChain can composite the decoration under
+    // the close animation, and this bulk clear runs within milliseconds of
+    // every close (focus shift → updateAllDecorations, autotile re-layout).
+    // Removing them here nuked the kept state before the first close frame:
+    // findWindowById refuses deleted windows and the bulk path has no window
+    // hint, so removeWindowDecoration's own mid-transition guard could never
+    // engage. The frozen reverse mapping (kept alive through the transition
+    // by slotWindowClosed) resolves the deleted window here; the skipped
+    // entry is erased by endShaderTransition's teardown or the windowDeleted
+    // backstop.
+    const QStringList ids = m_windowDecorations.keys();
+    for (const QString& windowId : ids) {
+        if (KWin::EffectWindow* w = m_windowIdReverse.value(windowId)) {
+            if (m_shaderManager.findTransition(w)) {
+                continue;
+            }
+        }
+        removeWindowDecoration(windowId);
     }
-    namespace WAS = PhosphorCompositor::WindowAppearanceScope;
-    if (scope == WAS::All) {
-        return true;
-    }
-    if (scope == WAS::Tiled) {
-        // A window occupying a snap zone OR managed by the autotile engine. Use
-        // each engine's render-marked set (populated synchronously on commit),
-        // NOT the NavigationHandler zone cache: markWindowSnapped builds the border
-        // synchronously before the async windowStateChanged that fills that cache
-        // lands, so reading it here would miss a just-snapped window's default
-        // border until the next full sweep. The autotile half is already symmetric.
-        return isWindowMarkedSnapped(windowId) || m_autotileHandler->isTiledWindow(windowId);
-    }
-    if (scope == WAS::Normal) {
-        return windowTypeFor(w) == PhosphorProtocol::WindowType::Normal && !windowIsTransient(w);
-    }
-    // Unknown / empty token: contribute no default (the settings side validates
-    // the token to one of the three above).
-    return false;
 }
 
-ResolvedWindowAppearance PlasmaZonesEffect::resolveEffectiveWindowAppearance(KWin::EffectWindow* w,
-                                                                             const QString& windowId) const
-{
-    // Start from the user rule appearance (per-slot optionals). resolveWindowAppearance
-    // returns nullopt when no rule fills any slot, including the empty-rule-set case;
-    // an empty struct then carries only the config-default fills below.
-    std::optional<ResolvedWindowAppearance> ruleOvr;
-    if (w && !m_shaderManager.animationRuleSet().isEmpty()) {
-        ruleOvr = resolveWindowAppearance(resolveRuleActions(w, windowId), m_borderAccentColor, m_borderInactiveColor);
-    }
-    ResolvedWindowAppearance out = ruleOvr.value_or(ResolvedWindowAppearance{});
-
-    const WindowAppearanceDefault& def = m_windowAppearanceDefault;
-
-    // Border slots: fill each slot the rules left unset from the config default,
-    // but only when the window matches the border scope. An engaged rule slot
-    // (even a rule value of false / 0) is left untouched — rules win per slot.
-    if (windowMatchesAppearanceScope(def.borderScope, w, windowId)) {
-        if (!out.showBorder) {
-            out.showBorder = def.showBorder;
-        }
-        if (!out.borderWidth) {
-            out.borderWidth = def.borderWidth;
-        }
-        if (!out.borderRadius) {
-            out.borderRadius = def.borderRadius;
-        }
-        if (!out.activeColor) {
-            out.activeColor = resolveDefaultBorderColor(def.activeColor, m_borderAccentColor);
-        }
-        if (!out.inactiveColor) {
-            out.inactiveColor = resolveDefaultBorderColor(def.inactiveColor, m_borderInactiveColor);
-        }
-    }
-    // Mirror the rule path: an unset inactive colour falls back to the active one
-    // so an active-only default keeps its border colour when the window unfocuses.
-    if (!out.inactiveColor) {
-        out.inactiveColor = out.activeColor;
-    }
-
-    // Plain opacity+tint layer slots: same per-slot fill as the border above,
-    // gated by the layer's own scope. An engaged rule slot (including a
-    // SetOpacityTintVisible=false veto) is left untouched. `opacity` has no
-    // rule slot, so the config value always fills it here when in scope.
-    if (windowMatchesAppearanceScope(def.opacityTintScope, w, windowId)) {
-        if (!out.showOpacityTint) {
-            out.showOpacityTint = def.showOpacityTint;
-        }
-        if (!out.opacity) {
-            out.opacity = def.opacity;
-        }
-        if (!out.tintStrength) {
-            out.tintStrength = def.tintStrength;
-        }
-        if (!out.tintColor) {
-            out.tintColor = resolveDefaultBorderColor(def.tintColor, m_borderAccentColor);
-        }
-    }
-
-    // Title-bar slot: the config default only ever contributes a HIDE (true).
-    // A config value of false means "no opinion" (show the native title bar),
-    // NOT a force-show veto — that veto semantic (engaged false) is reserved for
-    // an explicit SetHideTitleBar=false rule, so leave the slot unset when the
-    // default is off. Fill only when the default hides AND the window is in scope.
-    if (!out.hideTitleBar && def.hideTitleBar && windowMatchesAppearanceScope(def.titleBarScope, w, windowId)) {
-        out.hideTitleBar = true;
-    }
-    return out;
-}
+// windowMatchesAppearanceScope and resolveEffectiveWindowAppearance live in
+// decoration_appearance.cpp (split out to keep this TU under the 800-line
+// limit, mirroring the surface_backdrop.cpp split).
 
 void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::EffectWindow* w)
 {

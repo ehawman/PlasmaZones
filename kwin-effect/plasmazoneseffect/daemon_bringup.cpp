@@ -758,17 +758,23 @@ void PlasmaZonesEffect::loadCachedSettings()
     // Both unit-range values are clamped at this D-Bus boundary: the settings
     // side validates its own writes, but the daemon is a separate process and
     // this effect must not trust the wire (a hand-edited config or an older
-    // daemon can answer out of range).
+    // daemon can answer out of range). The ok-gate mirrors focusFadeDuration
+    // below: an older daemon answers an UNKNOWN key with a valid empty-string
+    // variant, and an unguarded toDouble() would coerce that to 0.0 — for
+    // opacity, a fully INVISIBLE window on version skew. Keeping the seeded
+    // default is the safe fallback.
     loadSettingAsync(QStringLiteral("windowOpacity"), [this](const QVariant& v) {
-        const double d = qBound(0.0, v.toDouble(), 1.0);
-        if (!qFuzzyCompare(m_windowAppearanceDefault.opacity + 1.0, d + 1.0)) {
+        bool ok = false;
+        const double d = qBound(0.0, v.toDouble(&ok), 1.0);
+        if (ok && !qFuzzyCompare(m_windowAppearanceDefault.opacity + 1.0, d + 1.0)) {
             m_windowAppearanceDefault.opacity = d;
             scheduleBorderSweep();
         }
     });
     loadSettingAsync(QStringLiteral("windowTintStrength"), [this](const QVariant& v) {
-        const double d = qBound(0.0, v.toDouble(), 1.0);
-        if (!qFuzzyCompare(m_windowAppearanceDefault.tintStrength + 1.0, d + 1.0)) {
+        bool ok = false;
+        const double d = qBound(0.0, v.toDouble(&ok), 1.0);
+        if (ok && !qFuzzyCompare(m_windowAppearanceDefault.tintStrength + 1.0, d + 1.0)) {
             m_windowAppearanceDefault.tintStrength = d;
             scheduleBorderSweep();
         }
@@ -1079,20 +1085,7 @@ void PlasmaZonesEffect::loadCachedSettings()
             qCWarning(lcEffect) << "Decoration pack cache cleared without a current GL context (compositor teardown?)";
         }
         m_compiledPacks.clear();
-        m_anyCompiledPackReadsCursor = false; // re-derived as packs recompile
-        // Recompiling the packs invalidates every CACHED FOLD, and updateAllDecorations
-        // is not a sufficient net for that: it skips windows with a live shader
-        // transition, and only re-resolves windows on the current desktop — so a
-        // decorated window that is both would keep compositeValid/prefixValid set and
-        // its next fold would early-return a composite baked with the OLD shader.
-        // Invalidate the folds directly. The textures stay (they are keyed on size and
-        // chain, neither of which a recompile changes) and so does the capture, which
-        // is window content and has nothing to do with the pack source.
-        for (auto& [id, surfaceState] : m_surfaceMultipass) {
-            surfaceState.compositeValid = false;
-            surfaceState.prefixValid = false;
-            surfaceState.prefixPackCount = -1;
-        }
+        m_opacityTintFallbackWarned = false; // re-arm the capture-fallback warning with the fresh compiles
         updateAllDecorations();
         if (KWin::effects) {
             KWin::effects->addRepaintFull();
