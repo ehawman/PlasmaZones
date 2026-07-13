@@ -316,58 +316,35 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
     const bool usePrefix = plan.usePrefix;
     const bool allStatic = plan.allStatic;
 
-    // ── Step 1: capture the raw window surface into compositeTex[0] ───────────
-    // Raw window capture (bypass the redirect shader so the
-    // capture is the raw composited window), then restore the present passthrough.
-    {
-        KWin::GLFramebuffer fbo(state.compositeTex[0].get());
-        if (!fbo.valid()) {
-            return nullptr;
-        }
-        setShader(w, nullptr);
-        m_capturingSnapshot = true;
-        // Guard the re-entrancy flag against a throw from the draw chain — a
-        // leaked m_capturingSnapshot would corrupt every subsequent paint.
-        // Same pattern as renderSurfaceChain.
-        auto resetCapture = qScopeGuard([this] {
-            m_capturingSnapshot = false;
-        });
-        {
-            KWin::RenderTarget renderTarget(&fbo);
-            KWin::RenderViewport viewport(logicalGeometry, captureScale, renderTarget, QPoint());
-            KWin::GLFramebuffer::pushFramebuffer(&fbo);
-            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-            KWin::ItemEffect keepRenderable(w->windowItem());
-            KWin::WindowPaintData captureData;
-            // Capture RAW (opacity 1.0). Any dimming is applied downstream
-            // as a shader concern: the plain opacity-tint layer's folded
-            // opacity param, or a pack's own content parameter (frost/glass
-            // contentOpacity). Dimming the capture here would double-apply
-            // against either.
-            //
-            // ONE exception, fail-safe not fail-open: if the opacity-tint
-            // pack has no compiled shader, step 2 skips it and NOTHING
-            // applies the window's resolved opacity — a SetOpacity rule (or
-            // the config default) would silently render fully opaque. Dim
-            // the capture by the folded value instead: the nested draw runs
-            // KWin's default modulating shader, and the pack that owns the
-            // value never runs, so single-apply holds. The tint half of the
-            // broken pack is dropped (cosmetic); the opacity half — the part
-            // a rule commands — survives.
-            qreal captureOpacity = 1.0;
-            if (deco.chainBakesOpacity && !qFuzzyCompare(deco.foldedOpacity + 1.0, 2.0)) {
-                CompiledSurfacePack* const otPack = compiledPackLazy(QStringLiteral("opacity-tint"));
-                if (!otPack || !otPack->shader) {
-                    captureOpacity = qBound(0.0, deco.foldedOpacity, 1.0);
-                    // Latched: the condition is pack-level and this fold runs
-                    // per window per frame — unlatched it would spam at vsync
-                    // rate. Cleared with the compile cache on registry reload.
-                    if (!m_opacityTintFallbackWarned) {
-                        m_opacityTintFallbackWarned = true;
-                        qCWarning(lcEffect) << "opacity-tint pack unavailable — applying window opacity"
-                                            << captureOpacity << "at capture time for" << windowId;
-                    }
+    // The capture's DESTINATION is part of the cache key, not just its freshness. A
+    // chain with no compilable pack captures straight into compositeTex[0] (there is
+    // nothing to fold, so the capture IS the composite); every other chain captures into
+    // captureTex. A chain can cross that line while a window is open — the decoration
+    // tree changes, or a broken pack is edited and recompiles — and a capture cached on
+    // the wrong side of it is not a capture at all: the fold would read a texture that
+    // was allocated and never written. Re-capture on the flip, which costs exactly one
+    // frame and happens almost never.
+    if (!state.captureValid) {
+        // The capture is RAW (opacity 1.0), with ONE fail-safe exception: an opacity-baking
+        // chain (the plain opacity-tint layer) whose opacity-tint pack has no compiled shader
+        // would apply the window's resolved opacity nowhere, silently rendering a SetOpacity'd
+        // window fully opaque. Dim the capture by the folded value there instead — the nested
+        // draw runs KWin's default modulating shader and the pack that owns the value never
+        // runs, so single-apply holds. Any other chain captures raw and dims downstream as a
+        // pack-param concern (frost/glass contentOpacity, the tint layer's own param). An
+        // opacity move on this fail-safe path re-captures — planSurfaceFold clears captureValid
+        // for it, keyed on the same missing-pack condition used right here.
+        qreal captureOpacity = 1.0;
+        if (deco.chainBakesOpacity && !qFuzzyCompare(deco.foldedOpacity + 1.0, 2.0)) {
+            const CompiledSurfacePack* const otPack = compiledPackLazy(QStringLiteral("opacity-tint"));
+            if (!otPack || !otPack->shader) {
+                captureOpacity = qBound(0.0, deco.foldedOpacity, 1.0);
+                // Latched: pack-level condition, and this runs per window per frame — unlatched
+                // it would spam at vsync. Cleared with the compile cache on registry reload.
+                if (!m_opacityTintFallbackWarned) {
+                    m_opacityTintFallbackWarned = true;
+                    qCWarning(lcEffect) << "opacity-tint pack unavailable — applying window opacity" << captureOpacity
+                                        << "at capture time for" << windowId;
                 }
             }
             captureData.setOpacity(captureOpacity);
