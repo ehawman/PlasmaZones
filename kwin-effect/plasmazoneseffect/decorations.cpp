@@ -11,10 +11,8 @@
 #include "shader_internal.h"
 #include "surface_fold.h"
 #include "shader_resolve.h"
-#include "window_query.h"
 
 #include <PhosphorCompositor/DecorationDefaults.h>
-#include <PhosphorProtocol/WindowTypeEnum.h>
 #include <PhosphorRules/RuleAction.h>
 
 #include <PhosphorSurface/DecorationProfile.h>
