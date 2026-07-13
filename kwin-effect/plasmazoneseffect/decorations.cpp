@@ -5,6 +5,12 @@
 
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
+#include <opengl/glshader.h>
+#include <opengl/glshadermanager.h>
+#include <opengl/gltexture.h>
+#include <window.h>
+
+#include <epoxy/gl.h>
 
 #include "../autotilehandler.h"
 #include "../snaphandler.h"

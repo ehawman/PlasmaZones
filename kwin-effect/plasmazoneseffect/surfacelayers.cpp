@@ -6,7 +6,6 @@
 #include "shader_internal.h"
 #include "surface_fold.h"
 #include "types.h"
-#include "window_query.h"
 
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
