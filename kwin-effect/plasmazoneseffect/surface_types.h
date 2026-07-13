@@ -606,28 +606,15 @@ struct WindowDecoration
     /// can be asked whether it sampled it), so the two are not redundant.
     bool needsBackdrop = false;
 
-    /// The window's rule-resolved opacity (SetOpacity), 1.0 when no rule applies.
-    /// Custom MapTexture redirect shaders IGNORE WindowPaintData::opacity (KWin only
-    /// applies it through its own default shader's modulation), so a decorated window
-    /// would render fully opaque no matter the rule.
-    ///
-    /// The CAPTURE does not apply it. It is taken raw, at opacity 1.0
-    /// (captureWindowSurface), because dimming there would double-apply against
-    /// whichever of the two downstream owners actually applies the alpha: a pack that
-    /// declares handlesOpacity (frost dims its own content sample so its slab stays
-    /// solid), or else the present pass's final modulation. Exactly one of them does,
-    /// and which one is reported by the fold, not by metadata — see
-    /// SurfaceMultipassState::handledOpacity.
-    ///
-    /// That the capture is raw is load-bearing beyond tidiness: it is why an opacity
-    /// change does not have to invalidate the capture cache, and why the repaints that
-    /// carry a re-resolved opacity to the screen are flagged as ours (see
-    /// selfRepaintScope). The fold keys on the resolved value itself (foldedOpacity), so
-    /// the change reaches the screen on that very repaint without a re-capture.
-    ///
-    /// Kept fresh by updateWindowDecoration, which re-runs on every trigger that can
-    /// change a rule verdict (focus, snap state, rule/config edits).
-    double ruleOpacity = 1.0;
+    /// True when the chain carries the plain opacity-tint layer, whose
+    /// opacity param is the resolved config + SetOpacity fold — the chain
+    /// BAKES the window's opacity into its composite. Sole runtime consumer
+    /// is the transition iWindowOpacity push: 1.0 when the fold's composite
+    /// is what the transition samples, the foldedOpacity fallback otherwise
+    /// (refined by the per-frame rule cache when one is populated).
+    /// SetOpacity has no other application path: custom chains configure
+    /// their own dimming through pack params (frost/glass contentOpacity).
+    bool chainBakesOpacity = false;
 
     /// The effective opacity folded into the opacity-tint layer's `opacity`
     /// param (config default, SetOpacity rule winning); 1.0 when the layer is
