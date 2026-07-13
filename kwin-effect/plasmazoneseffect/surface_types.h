@@ -229,6 +229,110 @@ struct SurfaceMultipassState
     // resolved chain changes.
     std::array<std::unique_ptr<KWin::GLTexture>, 2> compositeTex;
     std::vector<std::vector<std::unique_ptr<KWin::GLTexture>>> chainBufferTex;
+    /// Framebuffers wrapping the textures above, cached for the same lifetime.
+    /// KWin's GLFramebuffer ctor is glGenFramebuffers + attach +
+    /// glCheckFramebufferStatus and its dtor is glDeleteFramebuffers; building
+    /// them on the stack per pass meant a 4-pack chain churned one gen/check/
+    /// delete cycle per pass per window per frame. The textures they attach are
+    /// already pooled here, so the FBOs are pooled in lockstep and rebuilt only
+    /// where the textures are (size or chain change). KWin's own OffscreenData
+    /// caches its GLFramebuffer beside its texture for exactly this reason.
+    std::array<std::unique_ptr<KWin::GLFramebuffer>, 2> compositeFbo;
+    std::vector<std::vector<std::unique_ptr<KWin::GLFramebuffer>>> chainBufferFbo;
+
+    /// The raw window capture, held in its OWN texture rather than in
+    /// compositeTex[0], so the pack fold's ping-pong cannot clobber it. (The one
+    /// exception is the degenerate chain where NO pack compiles: with nothing to
+    /// fold there is no ping-pong to clobber it, so the capture goes straight into
+    /// compositeTex[0] and is presented from there — finalSlot must name a composite
+    /// slot, and 0 is the only one written.)
+    ///
+    /// The capture step calls KWin::effects->drawWindow(), which re-enters the
+    /// whole draw chain — by far the most expensive step of the fold. Its only
+    /// input is the window's own content, so it stays valid until the window
+    /// damages. `captureValid` is cleared by the windowDamaged connection (and
+    /// by any realloc here), which lets an ANIMATED chain keep folding its
+    /// iTime packs every frame over a capture taken once. A window that damages
+    /// every frame (video, terminal) re-captures every frame exactly as before.
+    std::unique_ptr<KWin::GLTexture> captureTex;
+    std::unique_ptr<KWin::GLFramebuffer> captureFbo;
+    bool captureValid = false;
+
+    /// The composite after folding the chain's leading run of STATIC packs (those for
+    /// which packVariesPerFrame is false) over the capture. Those packs are a pure
+    /// function of the
+    /// capture and their parameters, so while the capture holds, their fold holds
+    /// too and the animated packs downstream can run straight off this instead.
+    ///
+    /// Cacheability is a property of the PREFIX, not of a pack on its own: each
+    /// pack folds over the running composite, so the first time-varying pack makes
+    /// every pack after it time-varying as well, however simple those are. Hence
+    /// the leading run, and hence `prefixPackCount` — the number of packs this
+    /// texture has folded, which must match the chain's current static run for the
+    /// cache to be reusable.
+    ///
+    /// Invalidated with the capture (it is downstream of it), and by any chain or
+    /// size change, which already rebuild everything here.
+    ///
+    /// Allocated LAZILY, and only for a chain that has a cacheable run followed by a
+    /// per-frame pack. Most chains do not — the default ["border"] has no per-frame
+    /// pack at all — so an eager allocation was a full-canvas RGBA8 per decorated
+    /// window that was never written and never read. Null whenever the chain has no
+    /// use for it.
+    std::unique_ptr<KWin::GLTexture> prefixTex;
+    std::unique_ptr<KWin::GLFramebuffer> prefixFbo;
+    bool prefixValid = false;
+    int prefixPackCount = -1;
+
+    /// The whole chain folded, for a chain with NO animated pack in it.
+    ///
+    /// The static-prefix cache above only pays when something dynamic follows the
+    /// run, so it deliberately does not engage when every pack is static — but that
+    /// left the all-static chain re-folding every single pack on every paintWindow,
+    /// and paintWindow fires whenever ANYTHING on screen damages a region
+    /// overlapping this window, not only when the window's own content changes. A
+    /// bordered window on a busy desktop was paying its full chain fold for a
+    /// composite that could not possibly have changed.
+    ///
+    /// Such a composite is a pure function of the capture, so it holds exactly as
+    /// long as the capture does. Cleared with captureValid, and by any chain, size,
+    /// scale or parameter change.
+    bool compositeValid = false;
+
+    /// The STATE the cached fold above was baked with.
+    ///
+    /// Focus and rule-opacity are the two inputs a pack reads that are constant
+    /// between events rather than different every frame, so they are cache KEYS, not
+    /// disqualifiers (see packVariesPerFrame). Recording them is what lets the
+    /// default `border` chain cache at all: that pack mixes its active and inactive
+    /// colours on uSurfaceFocused, so treating focus as per-frame disqualified the
+    /// most common decorated window on the desktop from both caches.
+    ///
+    /// A settled window folds once and holds. It re-folds across a focus cross-fade
+    /// (the ramp moves every frame, and the border genuinely changes colour) and on
+    /// a rule-opacity change, then settles again — the ramp clamps to exactly 0.0 /
+    /// 1.0 at its ends, so it terminates rather than jittering the cache forever.
+    ///
+    /// Sentinels chosen so a never-folded state can never compare equal to a real
+    /// value: focus is a clamped 0..1 and opacity a clamped 0..1.
+    float foldedFocus = -1.0f;
+    float foldedOpacity = -1.0f;
+
+    /// The clock the last fold pushed as iTime, in the same seconds as
+    /// surfaceShaderTimeSeconds().
+    ///
+    /// A chain that Decorations.Performance has PAUSED (idle session, or an unfocused
+    /// window under "animate the focused window only") is handed this value again
+    /// instead of a live clock reading. Its cached composite is then reused on every
+    /// incidental paint, and on the folds that DO still have to run while paused (the
+    /// window's own content damaged, its focus ramp moved, its rule opacity changed)
+    /// the animation reproduces the frame it was paused on rather than teleporting to
+    /// wherever the wall clock has got to. Reset to a live reading by every fold that
+    /// is allowed to animate, so resuming picks the clock straight back up.
+    ///
+    /// Negative means no fold has run yet, so the first one reads the live clock.
+    float foldedTimeSec = -1.0f;
+
     QStringList chainKey; ///< the chain `chainBufferTex` was allocated for
     QSize compositeSize; ///< full textureSize the composite targets were allocated for
     int finalSlot = 0; ///< which compositeTex slot holds the final fold
