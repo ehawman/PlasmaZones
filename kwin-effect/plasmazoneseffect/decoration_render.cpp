@@ -74,12 +74,12 @@ KWin::GLShader* PlasmaZonesEffect::surfacePresentShader()
         "layout(location = 0) in vec2 vTexCoord;\n\n"
         "layout(location = 0) out vec4 fragColor;\n\n"
         "uniform sampler2D uFinal;\n\n"
-        // Final KWin-style opacity modulation (premultiplied multiply): the
-        // WHOLE decorated output ghosts uniformly, exactly like KWin's own
-        // Modulate trait would. Pushed per frame in drawWindow's present
-        // branch; forced to 1.0 when a chain pack declares handlesOpacity
-        // (frost applies the window's opacity to its content sample itself
-        // so its slab stays solid).
+        // Final opacity modulation (premultiplied multiply). Fed KWin's live
+        // WindowPaintData opacity at present time (see drawWindow): our OWN
+        // rule opacity (SetOpacity) is layer-backed and never lands here, but
+        // this carries EXTERNAL modulation — other effects' fades and KWin
+        // window-rule opacity — whose ModulationConstant push silently no-ops
+        // on this custom program.
         "uniform float uOpacity;\n\n"
         // Colour management. Installing our own shader via OffscreenEffect::
         // setShader REPLACES KWin's present shader, which carries
