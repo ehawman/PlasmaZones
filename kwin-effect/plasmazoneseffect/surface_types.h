@@ -15,6 +15,7 @@
 
 #include <PhosphorSurface/SurfaceShaderContract.h>
 
+#include <opengl/glframebuffer.h>
 #include <opengl/glshader.h>
 #include <opengl/gltexture.h>
 
@@ -22,6 +23,7 @@
 #include <QHash>
 #include <QPointF>
 #include <QRect>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QVector4D>
@@ -92,6 +94,12 @@ struct SurfaceParamValues
 {
     std::array<QVector4D, PhosphorSurfaceShaders::SurfaceShaderContract::kMaxCustomParams> params{};
     std::array<QVector4D, PhosphorSurfaceShaders::SurfaceShaderContract::kMaxCustomColors> colors{};
+
+    /// Comparable so updateWindowDecoration can ask whether a re-resolve actually
+    /// MOVED a window's pack parameters. It usually has not (a focus change re-runs
+    /// the whole resolve and lands on the same values), and the cached static-prefix
+    /// fold that bakes them only has to be dropped when they really changed.
+    bool operator==(const SurfaceParamValues&) const = default;
 };
 
 /// Compiled state for ONE surface shader pack (e.g. "border", "glow"), keyed by
@@ -124,18 +132,7 @@ struct CompiledSurfacePack
     int uFrameSizeLoc = -1; ///< uSurfaceFrameSize — frame size excluding shadows, device px
     int uScaleLoc = -1; ///< uSurfaceScale — logical-to-device pixel scale
     int uFocusedLoc = -1; ///< uSurfaceFocused — 1.0 focused / 0.0 unfocused
-    int uOpacityLoc = -1; ///< uSurfaceOpacity — rule-resolved window opacity (handlesOpacity packs)
-    /// The pack's `"handlesOpacity"` METADATA flag, cached at compile time.
-    ///
-    /// Gates the uSurfaceOpacity push, so that push and the present pass's
-    /// suppression (`SurfaceMultipassState::handledOpacity`) share ONE authority. Gate
-    /// the push on the linker (`uOpacityLoc >= 0`) instead and a pack that samples
-    /// uSurfaceOpacity — directly, or via the shared `surfaceSlabOpen()` helper —
-    /// without declaring the flag gets the rule alpha applied twice: once folded,
-    /// once by the present pass. That is the single-apply invariant the
-    /// iWindowOpacity bug already broke once. Such a pack now gets 1.0 pushed and
-    /// the present pass modulates, as intended.
-    bool handlesOpacity = false;
+    int uOpacityLoc = -1; ///< uSurfaceOpacity — LEGACY, pushed as a constant 1.0 (retired rule feed)
     int uTimeLoc = -1; ///< iTime — continuous seconds; -1 ⟺ static pack (drives the repaint gate)
     /// uTexture0 — the input-surface sampler (unit 0). Every decorated window
     /// (one-pack chains included) folds through renderSurfaceChainComposite,
@@ -274,10 +271,9 @@ struct SurfaceMultipassState
     // The two composite textures ping-pong as the chain is folded pack-by-pack;
     // `finalSlot` names the slot holding the last fold (presented by drawWindow
     // through the passthrough shader). `chainBufferTex[k]` caches pack k's
-    // buffer-pass outputs so an ANIMATED pack (future iTime support) does not
-    // reallocate its scratch textures every frame. All are sized for
-    // `compositeSize` / `chainKey` and rebuilt only when the window size or the
-    // resolved chain changes.
+    // buffer-pass outputs so an animated pack does not reallocate its scratch
+    // textures every frame. All are sized for `compositeSize` / `chainKey` and
+    // rebuilt only when the window size or the resolved chain changes.
     std::array<std::unique_ptr<KWin::GLTexture>, 2> compositeTex;
     std::vector<std::vector<std::unique_ptr<KWin::GLTexture>>> chainBufferTex;
     /// Framebuffers wrapping the textures above, cached for the same lifetime.
@@ -427,22 +423,16 @@ struct SurfaceMultipassState
 
     QStringList chainKey; ///< the chain `chainBufferTex` was allocated for
     QSize compositeSize; ///< full textureSize the composite targets were allocated for
+    /// The captureScale the targets were built at. Normally implied by
+    /// compositeSize, but NOT when the kMaxSurfaceDim cap is active: past the cap
+    /// the texture is pinned to the cap on its long axis for ANY input scale, so a
+    /// huge window moving between outputs of different scale changes captureScale —
+    /// and therefore uSurfaceScale, which packs multiply their logical-px border
+    /// widths and corner radii by — with an unchanged compositeSize. Keyed here so
+    /// that case still invalidates the caches instead of freezing the static prefix
+    /// at the old scale.
+    qreal captureScaleKey = 0.0;
     int finalSlot = 0; ///< which compositeTex slot holds the final fold
-    /// Did the LAST fold actually apply the window's rule alpha?
-    ///
-    /// Reports what the fold DID, not what the metadata promised.
-    /// The pack metadata is folded from the registry
-    /// alone, with no reference to whether the pack's GLSL compiled — so a
-    /// handlesOpacity pack that FAILS to compile is skipped by the fold (nothing
-    /// applies uSurfaceOpacity) while both consumers still stand down on the
-    /// metadata, and the window renders FULLY OPAQUE, silently dropping the user's
-    /// SetOpacity rule. Fail-open on a rule they set.
-    ///
-    /// Reading this instead means a compiled-but-broken chain falls back to
-    /// present-pass modulation, which is exactly the "no pack owns the alpha"
-    /// regime. The pack METADATA cannot answer this question — it reports what a pack
-    /// promised, not what the fold delivered — which is the whole point of this field.
-    bool handledOpacity = false;
     /// The logical rect the composite canvas covers (expanded geometry
     /// inflated by the chain's outer padding, captured when the fold ran).
     /// The layer-rect remap and the padded quads read THIS instead of
@@ -459,6 +449,10 @@ struct SurfaceMultipassState
     /// fold doesn't run there; the frozen composite carries the last-alive
     /// frost baked in).
     std::unique_ptr<KWin::GLTexture> backdropTex;
+    /// Framebuffer over backdropTex, cached for the texture's lifetime — the
+    /// capture blit runs every frame for a needsBackdrop chain, so building it
+    /// on the stack there churned a gen/check/delete per window per frame.
+    std::unique_ptr<KWin::GLFramebuffer> backdropFbo;
     QSize backdropSize;
     /// Valid sub-rect of backdropTex in TOP-DOWN normalized coords (xy=min,
     /// zw=size) — the part actually blitted (canvas ∩ output). Zero-size
@@ -569,20 +563,6 @@ struct WindowDecoration
     /// of the old single global border shader.
     QString basePackId;
 
-    /// True when the base "border" pack in `chain` is driven by the window
-    /// rules (the rule-backed appearance path) rather than a user decoration
-    /// pack. When set, the fields below carry the per-window border appearance
-    /// resolved from the rules (resolveWindowAppearance); pushBorderUniforms
-    /// pushes them in place of the "border" pack's shared metadata defaults so
-    /// each window can show a different width / radius / colour. The shader picks
-    /// activeColor vs inactiveColor by uSurfaceFocused. False for a pure
-    /// user-pack chain, where the pack's own baked param defaults apply.
-    bool ruleBorder = false;
-    int ruleBorderWidth = 0;
-    int ruleBorderRadius = 0;
-    QColor ruleBorderActiveColor;
-    QColor ruleBorderInactiveColor;
-
     /// Transparent OUTER MARGIN (logical px) the chain's packs need around
     /// the window to draw into — the max over each pack's resolved
     /// `paddingParam` value (e.g. the glow pack's glowSize). When > 0 the
@@ -639,6 +619,10 @@ struct WindowDecoration
     /// screen level; removeWindowDecoration disconnects.
     QRectF lastPaddedGeo;
     QMetaObject::Connection paddedGeoConnection;
+    /// Clears SurfaceMultipassState::captureValid when the window's own content
+    /// changes, so the fold re-captures. Connected for EVERY decorated window
+    /// (not just padded ones); disconnected by removeWindowDecoration.
+    QMetaObject::Connection damageConnection;
 
     /// Texcoord-handedness cache for the padded present quad built in
     /// apply() — same rationale as ShaderTransition::handednessCached: the

@@ -198,14 +198,6 @@ ColumnLayout {
         next[name] = value;
         row.actionEdited(row._withParam("params", next));
     }
-    /// Working-state lock map for the shader-params editor — mirrors the
-    /// per-event animation editor's behaviour. Locks influence randomize
-    /// (locked params are kept) but are NOT persisted to the rule, so a
-    /// reopened rule starts with no locks (same as the per-event card).
-    /// The map is reset whenever the selected `effectId` changes so locks
-    /// for the previous effect don't leak into the new effect's params
-    /// (e.g. `intensity` locked under Smoke shouldn't carry into BMW).
-    property var _shaderParamLocks: ({})
     /// Stable empty-object fallback for the inline shader params editor's
     /// `currentValues` binding — using `({})` inline would allocate a new
     /// object identity per binding evaluation and churn the editor.
@@ -573,6 +565,20 @@ ColumnLayout {
         active: row._activeShaderParamSchema.length > 0
         visible: active
         sourceComponent: row._shaderParamsEditor
+    }
+
+    // ── Bottom: decoration-chain rows for OverrideDecorationChain ────────────
+    // The inline slot holds only the compact add-picker; the chain itself
+    // (ordered rows with reorder/remove and inline per-pack parameters)
+    // renders full-width down here, mirroring the decoration surface cards.
+    Loader {
+        id: decorationChainLoader
+
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing
+        active: row.action.type === "overrideDecorationChain"
+        visible: active
+        sourceComponent: row._decorationChainListEditor
     }
 
     // ── Bottom: custom-parameter editor for SetAlgorithmParam ────────────────

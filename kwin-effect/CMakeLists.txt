@@ -80,7 +80,6 @@ set(plasmazones_effect_SRCS
     plasmazoneseffect/surface_types.h
     plasmazoneseffect/transition_types.h
     plasmazoneseffect/types.h
-    plasmazoneseffect/surface_state.h
     plasmazoneseffect/surface_fold.h
     shadertransitionmanager.h
     shadertransitionmanager.cpp

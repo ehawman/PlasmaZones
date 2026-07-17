@@ -127,35 +127,6 @@ void PlasmaZonesEffect::reconcileDecorationOnPlacementFlip(const QString& window
     }
 }
 
-void PlasmaZonesEffect::clearAllDecorations()
-{
-    // Skip entries whose window is riding a live shader transition — the
-    // close path DELIBERATELY keeps the closing window's border + multipass
-    // entries alive so renderSurfaceChain can composite the decoration under
-    // the close animation, and this bulk clear runs within milliseconds of
-    // every close (focus shift → updateAllDecorations, autotile re-layout).
-    // Removing them here nuked the kept state before the first close frame:
-    // findWindowById refuses deleted windows and the bulk path has no window
-    // hint, so removeWindowDecoration's own mid-transition guard could never
-    // engage. The frozen reverse mapping (kept alive through the transition
-    // by slotWindowClosed) resolves the deleted window here; the skipped
-    // entry is erased by endShaderTransition's teardown or the windowDeleted
-    // backstop.
-    const QStringList ids = m_windowDecorations.keys();
-    for (const QString& windowId : ids) {
-        if (KWin::EffectWindow* w = m_windowIdReverse.value(windowId)) {
-            if (m_shaderManager.findTransition(w)) {
-                continue;
-            }
-        }
-        removeWindowDecoration(windowId);
-    }
-}
-
-// windowMatchesAppearanceScope and resolveEffectiveWindowAppearance live in
-// decoration_appearance.cpp (split out to keep this TU under the 800-line
-// limit, mirroring the surface_backdrop.cpp split).
-
 void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::EffectWindow* w)
 {
     // Did this window already have a decoration? Read LIVE, and read BEFORE the
@@ -428,9 +399,6 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
         }
         // Any needsBackdrop pack in the chain switches the window onto the
         // composite path with a per-frame backdrop capture (see paintWindow).
-        // handlesOpacity is deliberately NOT accumulated here: opacity authority
-        // is decided per-frame by what the fold actually applied
-        // (SurfaceMultipassState::handledOpacity), never by chain metadata.
         needsBackdrop = needsBackdrop || eff.needsBackdrop;
         const QVariantMap packOverrides = allPackParams.value(packId).toMap();
         wb.packParamValues.insert(packId, ShaderInternal::resolveSurfaceParamValues(eff, packOverrides));

@@ -347,9 +347,10 @@ bool SettingsController::pageSupportsReset(const QString& page) const
     // appearance page, whose Windows.* + Gaps.* keys are in the manifest); ordering
     // pages drop the custom order; shortcuts pages unassign every quick slot; the
     // virtual screens page unsplits every monitor; animation pages clear every
-    // per-event override and reset the animation config keys.
+    // per-event override and reset the animation config keys; decoration pages
+    // reset the shared DecorationProfileTree key.
     return pageOwnedConfigKeys().contains(page) || isOrderingPage(page) || isShortcutsPage(page)
-        || page == QLatin1String("virtualscreens") || isAnimationPage(page);
+        || page == QLatin1String("virtualscreens") || isAnimationPage(page) || isDecorationPage(page);
 }
 
 bool SettingsController::pageSupportsDiscard(const QString& page) const

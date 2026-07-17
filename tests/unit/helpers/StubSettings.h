@@ -9,6 +9,7 @@
 #include <PhosphorSnapEngine/ISnapSettings.h>
 
 #include <QHash>
+#include <QJsonDocument>
 #include <QSet>
 
 namespace PlasmaZones {
@@ -840,6 +841,7 @@ public:
         }
         m_showWindowBorder = v;
         Q_EMIT showWindowBorderChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowBorderScope() const override
     {
@@ -852,6 +854,7 @@ public:
         }
         m_windowBorderScope = v;
         Q_EMIT windowBorderScopeChanged();
+        Q_EMIT settingsChanged();
     }
     int windowBorderWidth() const override
     {
@@ -864,6 +867,7 @@ public:
         }
         m_windowBorderWidth = v;
         Q_EMIT windowBorderWidthChanged();
+        Q_EMIT settingsChanged();
     }
     int windowBorderRadius() const override
     {
@@ -876,6 +880,7 @@ public:
         }
         m_windowBorderRadius = v;
         Q_EMIT windowBorderRadiusChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowBorderColorActive() const override
     {
@@ -888,6 +893,7 @@ public:
         }
         m_windowBorderColorActive = v;
         Q_EMIT windowBorderColorActiveChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowBorderColorInactive() const override
     {
@@ -900,6 +906,7 @@ public:
         }
         m_windowBorderColorInactive = v;
         Q_EMIT windowBorderColorInactiveChanged();
+        Q_EMIT settingsChanged();
     }
     bool hideWindowTitleBars() const override
     {
@@ -912,6 +919,7 @@ public:
         }
         m_hideWindowTitleBars = v;
         Q_EMIT hideWindowTitleBarsChanged();
+        Q_EMIT settingsChanged();
     }
     bool showWindowOpacityTint() const override
     {
@@ -924,6 +932,7 @@ public:
         }
         m_showWindowOpacityTint = v;
         Q_EMIT showWindowOpacityTintChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowOpacityTintScope() const override
     {
@@ -936,6 +945,7 @@ public:
         }
         m_windowOpacityTintScope = v;
         Q_EMIT windowOpacityTintScopeChanged();
+        Q_EMIT settingsChanged();
     }
     double windowOpacity() const override
     {
@@ -948,6 +958,7 @@ public:
         }
         m_windowOpacity = v;
         Q_EMIT windowOpacityChanged();
+        Q_EMIT settingsChanged();
     }
     double windowTintStrength() const override
     {
@@ -960,6 +971,7 @@ public:
         }
         m_windowTintStrength = v;
         Q_EMIT windowTintStrengthChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowTintColor() const override
     {
@@ -972,6 +984,7 @@ public:
         }
         m_windowTintColor = v;
         Q_EMIT windowTintColorChanged();
+        Q_EMIT settingsChanged();
     }
     QString windowTitleBarScope() const override
     {
@@ -984,6 +997,7 @@ public:
         }
         m_windowTitleBarScope = v;
         Q_EMIT windowTitleBarScopeChanged();
+        Q_EMIT settingsChanged();
     }
     int focusFadeDuration() const override
     {
@@ -996,6 +1010,7 @@ public:
         }
         m_focusFadeDuration = ms;
         Q_EMIT focusFadeDurationChanged();
+        Q_EMIT settingsChanged();
     }
     int adjacentThreshold() const override
     {
@@ -2310,6 +2325,9 @@ private:
     bool m_hideWindowTitleBars = ConfigDefaults::hideWindowTitleBars();
     QString m_windowTitleBarScope = ConfigDefaults::windowTitleBarScope();
     int m_focusFadeDuration = ConfigDefaults::focusFadeDuration();
+    bool m_decorationAnimateFocusedOnly = ConfigDefaults::decorationAnimateFocusedOnly();
+    bool m_decorationPauseWhenIdle = ConfigDefaults::decorationPauseWhenIdle();
+    int m_decorationIdleTimeoutSec = ConfigDefaults::decorationIdleTimeoutSec();
     bool m_showWindowOpacityTint = ConfigDefaults::showWindowOpacityTint();
     QString m_windowOpacityTintScope = ConfigDefaults::windowOpacityTintScope();
     double m_windowOpacity = ConfigDefaults::windowOpacity();

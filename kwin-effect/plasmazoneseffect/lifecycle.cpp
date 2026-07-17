@@ -273,6 +273,7 @@ PlasmaZonesEffect::PlasmaZonesEffect()
             KWin::effects->makeOpenGLContextCurrent();
         }
         m_compiledPacks.clear();
+        m_anyCompiledPackReadsCursor = false; // re-derived as packs recompile
         m_opacityTintFallbackWarned = false; // re-arm the capture-fallback warning with the fresh compiles
         m_surfaceMultipass.clear();
         // Repaint whenever there is a compositor, NOT only when the context went current: a

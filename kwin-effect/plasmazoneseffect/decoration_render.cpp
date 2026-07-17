@@ -277,15 +277,6 @@ float PlasmaZonesEffect::advanceFocusFade(const QString& windowId, bool focused)
     return fs.value;
 }
 
-qreal PlasmaZonesEffect::resolvedWindowOpacity(KWin::EffectWindow* w, const WindowDecoration& wb) const
-{
-    if (m_shaderManager.frameOpacityCached(w)) {
-        const auto frameOpacity = m_shaderManager.cachedFrameOpacity(w);
-        return frameOpacity ? qBound(0.0, *frameOpacity, 1.0) : 1.0;
-    }
-    return wb.ruleOpacity;
-}
-
 void PlasmaZonesEffect::pushBorderUniforms(KWin::EffectWindow* w, const WindowDecoration& wb, const QString& packId,
                                            const CompiledSurfacePack& pack, qreal scale, float timeSec,
                                            const QPointF& foldCursor, qreal texturePaddingLogical,

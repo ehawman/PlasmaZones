@@ -703,6 +703,10 @@ private:
     // any page whose isPageDirty is value-based — manifest, ordering, shortcuts,
     // and animation pages.
     void reconcilePageDirty(const QString& page);
+    // Batched variant for shared-domain groups (animation / decoration leaves):
+    // reconciles every listed page but emits dirtyPagesChanged at most once,
+    // matching the discard paths' single-emit discipline.
+    void reconcilePagesDirty(const QSet<QString>& pages);
     // Value-based dirty attribution for the Rules page (the only page backed by
     // the RuleController model now that appearance is config): set m_dirtyPages
     // membership for "rules" (= userRulesDirty), emitting dirtyPagesChanged on a

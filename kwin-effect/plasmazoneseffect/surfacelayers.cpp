@@ -286,10 +286,6 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
                                         << "at capture time for" << windowId;
                 }
             }
-            captureData.setOpacity(captureOpacity);
-            const int captureMask = PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT;
-            KWin::effects->drawWindow(renderTarget, viewport, w, captureMask, KWin::Region::infinite(), captureData);
-            KWin::GLFramebuffer::popFramebuffer();
         }
         captureWindowSurface(w, state, logicalGeometry, captureScale,
                              /*intoCaptureTex=*/!plan.captureInComposite, captureCacheable, captureOpacity);
@@ -382,34 +378,6 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
     if (state.prefixValid) {
         srcTex = state.prefixTex.get();
         firstPack = staticPrefix;
-    }
-    // Did a pack that ACTUALLY DREW take ownership of the window's rule alpha? The
-    // metadata flag alone cannot answer this: a handlesOpacity pack that fails to
-    // compile is skipped below, so nothing applies uSurfaceOpacity — and if both
-    // consumers stood down on the metadata, the window would render fully opaque and
-    // silently drop the user's SetOpacity rule. See SurfaceMultipassState::handledOpacity.
-    //
-    // The packs SKIPPED by a live prefix count too. Their fold is baked into
-    // prefixTex, so a handlesOpacity pack in the static head has already applied the
-    // alpha even though the loop below never visits it. Starting from false there
-    // would report the fold as not owning an alpha it very much baked in, and the
-    // present pass would modulate it a second time.
-    //
-    // The test has to be EXACTLY the one the loop applies below, metadata AND linked
-    // uniform. A pack that declares handlesOpacity but whose compiled GLSL never links
-    // uSurfaceOpacity applies no alpha at all — pushBorderUniforms pushes it only when
-    // uOpacityLoc >= 0 — so trusting the metadata alone here would report an alpha
-    // nobody applied, both consumers would stand down, and the window would render
-    // fully opaque with the user's SetOpacity rule silently dropped. That fail-open is
-    // the entire reason this is a fold-reported fact and not a metadata one, and it
-    // must not creep back in on the prefix path.
-    bool foldAppliedOpacity = false;
-    for (int k = 0; k < firstPack; ++k) {
-        const CompiledSurfacePack* const pk = compiledPackLazy(chain.at(k));
-        if (pk && pk->shader && pk->handlesOpacity && pk->uOpacityLoc >= 0) {
-            foldAppliedOpacity = true;
-            break;
-        }
     }
     for (int k = firstPack; k < chain.size(); ++k) {
         CompiledSurfacePack* const pk = compiledPackLazy(chain.at(k));
@@ -803,7 +771,6 @@ KWin::GLTexture* PlasmaZonesEffect::renderSurfaceChainComposite(KWin::EffectWind
     // in as keys instead, so record what this fold used — the next one refuses the
     // cache if either has moved.
     state.compositeValid = allStatic;
-    state.handledOpacity = foldAppliedOpacity;
     state.foldedFocus = plan.foldFocus;
     state.foldedOpacity = plan.foldOpacity;
     state.foldedCursor = plan.foldCursor;

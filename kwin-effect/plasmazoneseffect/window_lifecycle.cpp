@@ -777,19 +777,20 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
                 if (st->cached->iOldWindowLoc >= 0 && !st->oldSnapshot) {
                     st->needsSnapshot = true;
                 }
-                // Anchor iFromRect at the grab frame for rect-driven packs
-                // (window-morph, fold, stretch, flow — anything declaring
-                // iFromRect). A held move/resize used to leave fromGeometry
-                // invalid, pushing the zero vec4: those packs derive their
-                // drawn rect from iFromRect unconditionally, so the first
-                // `durationMs` of every drag played mix(0-rect, live, t) —
-                // the window swept in from the screen origin (or, for a
-                // masked morph, materialised from nothing). Seeded at the
-                // grab, the ramp is a short catch-up ease toward the live
-                // frame and the pinned tail (progress held at 1) draws the
-                // live rect exactly as before. Velocity/mesh packs don't
-                // declare iFromRect and are unaffected; the !isValid guard
-                // preserves a retargeted transition's original anchor.
+                // Anchor iFromRect at the grab frame for rect-driven packs.
+                // Under the opt-in `move` class, only a pack declaring BOTH
+                // move and geometry can reach this leg with iFromRect
+                // declared (pure crossfade packs are refused by the
+                // resolvedShaderAppliesToEvent gate, and wobble reads no
+                // rects), but the anchor keeps such a hybrid correct:
+                // unseeded, rect-driven packs derive their drawn rect from
+                // iFromRect unconditionally, so the first `durationMs` of the
+                // drag would play mix(0-rect, live, t) — the window sweeping
+                // in from the screen origin. Seeded at the grab, the ramp is
+                // a short catch-up ease toward the live frame and the pinned
+                // tail (progress held at 1) draws the live rect exactly as
+                // before. The !isValid guard preserves a retargeted
+                // transition's original anchor.
                 if (st->cached->iFromRectLoc >= 0 && !st->fromGeometry.isValid()) {
                     st->fromGeometry = window->frameGeometry();
                 }
