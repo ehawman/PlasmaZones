@@ -1,25 +1,10 @@
 {
     "releases": [
         {
-            "version": "3.2.7",
-            "date": "2026-07-21",
+            "version": "3.3.0",
+            "date": "2026-07-19",
             "highlights": [
-                "Fixed: toggling desktop peek faster than its animation could run cancelled the first pass, so the second toggle drew nothing. The second toggle now plays through (#823)",
-                "Fixed: resizing the columns or rows of an autotiled layout and then toggling autotile off and back on reset it to a uniform split. Your manual adjustments are now kept across the toggle (#824)"
-            ]
-        },
-        {
-            "version": "3.2.6",
-            "date": "2026-07-20",
-            "highlights": [
-                "Fixed: on autotiled windows, KDE's magic lamp minimize animation could stall partway with black streaks, and the restore animation could be cut off. PlasmaZones now waits for the compositor's animation to finish before it repositions the window (#819)",
-                "Fixed: with a PlasmaZones pack assigned to minimize or maximize, KDE's own effect for that event played at the same time. The stock effect now stands down while your pack owns the event (#819)",
-                "Fixed: with hidden title bars and a desktop-switch animation, the outgoing desktop's tiled windows showed their title bars for the whole animation (#813)",
-                "Fixed: clearing a keyboard shortcut meant assigning it a new key did nothing until the daemon restarted (#812)",
-                "Fixed: floating a tiled window recorded its tile as its free position, so it floated back onto its own tile and its real free position was lost (#818)",
-                "Fixed: unfloating a window that was floated before a daemon restart did nothing, and a window could come back floating on its own after toggling between tiling and snapping (#818)",
-                "Fixed: a floating window on a screen that switched between a snapping desktop and a tiling desktop could quietly stop counting as floating, so rules matching floating windows stopped applying (#814)",
-                "Support reports now capture your global shortcut bindings as KDE has them, with home paths redacted (#812)"
+                "New: a shortcut cheatsheet overlay that shows your global shortcuts with the keys you actually have bound, grouped by category. Open it with Meta+? and it only lists the shortcuts that apply in the current tiling mode"
             ]
         },
         {
