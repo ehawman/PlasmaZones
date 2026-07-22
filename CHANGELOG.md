@@ -11,6 +11,39 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Shortcut cheatsheet overlay**: a new overlay that lists every PlasmaZones global shortcut with the keys you actually have bound, grouped by category. Open it with Meta+Alt+/ (rebindable in System Settings) and dismiss it with Escape, a backdrop click, or the shortcut again. The sheet is mode aware. Shortcuts that do nothing in the current tiling mode are hidden, and it updates live when you switch modes or rebind a key. Shortcuts you have unbound stay listed as unassigned so you can discover them ([#810](https://github.com/fuddlesworth/PlasmaZones/pull/810)).
 
+### Fixed
+
+- **The layout right-click menu works again**: right-clicking a layout and choosing "Set as Default" or "Hide from Zone Selector" did nothing, because the menu never received the settings it needed to act on ([#827](https://github.com/fuddlesworth/PlasmaZones/pull/827)).
+- **Editing a layout no longer scrolls the page back to the top**: hiding a layout, changing its auto-assign, or picking an aspect ratio while scrolled down threw the Layouts page back to the top. The page now holds its position while the cards rebuild. The Shaders pages keep their position across a group or sort change for the same reason ([#827](https://github.com/fuddlesworth/PlasmaZones/pull/827)).
+- **Layout cards no longer flicker when you change one**: toggling a layout's visibility or auto-assign briefly redrew every card without its badges, and the one you just changed snapped back before it took. Each change now refreshes the list once, with everything in place ([#827](https://github.com/fuddlesworth/PlasmaZones/pull/827)).
+- **Overlay shaders with a depth buffer render cleanly**: the Neon City and Voxel Terrain overlays asked the graphics driver to read and write the same depth texture in one drawing pass, which it refused ([#827](https://github.com/fuddlesworth/PlasmaZones/pull/827)).
+
+## [3.2.7] - 2026-07-21
+
+### Fixed
+
+- **Rapid desktop peek toggles no longer show an empty screen**: toggling desktop peek faster than its animation could run cancelled the first pass, and the second one then drew nothing. The animation now reuses the earlier capture, so the second toggle plays through ([#823](https://github.com/fuddlesworth/PlasmaZones/pull/823)).
+- **Manual autotile adjustments survive an autotile toggle**: resizing the columns or rows of an autotiled layout and then toggling autotile off and back on reset the layout to a uniform split. Your adjustments are now kept across the toggle ([#824](https://github.com/fuddlesworth/PlasmaZones/pull/824)).
+
+## [3.2.6] - 2026-07-20
+
+### Added
+
+- **Support reports include your global shortcut bindings**: shortcuts are registered with KDE's global shortcut service, so the binding that actually gets grabbed lives outside PlasmaZones' own configuration and the two can disagree. The report archive now captures that state, with home paths redacted ([#812](https://github.com/fuddlesworth/PlasmaZones/pull/812)).
+- **A note when a rule assigns a minimize or maximize animation**: the rule editor now explains that KDE's own minimize or maximize effect keeps running alongside your pack unless you turn it off in System Settings ([#819](https://github.com/fuddlesworth/PlasmaZones/pull/819)).
+
+### Fixed
+
+- **Minimize and restore animations no longer freeze or smear**: on autotiled windows, KDE's magic lamp animation could stall partway with black streaks across the window, and the restore animation could be cut off partway through. PlasmaZones now waits for the compositor's animation to finish before it repositions the window ([#819](https://github.com/fuddlesworth/PlasmaZones/pull/819)).
+- **PlasmaZones animation packs no longer play on top of KDE's**: with a pack assigned to minimize or maximize, KDE's stock effect for that event ran at the same time. The stock effect is now stood down while your pack owns the event, and restored when it no longer does ([#819](https://github.com/fuddlesworth/PlasmaZones/pull/819)).
+- **Title bars no longer flash during a desktop switch**: with hidden title bars and a desktop-switch animation enabled, the outgoing desktop's tiled windows showed their title bars for the whole animation. Windows on other desktops are now left alone when a desktop retiles ([#813](https://github.com/fuddlesworth/PlasmaZones/pull/813)).
+- **A cleared shortcut can be assigned again**: clearing a keyboard shortcut dropped it from the daemon's registry, so assigning it a new key did nothing until the daemon restarted ([#812](https://github.com/fuddlesworth/PlasmaZones/pull/812)).
+- **Floating windows stay floating across desktop switches**: a floating window on a screen that switched between a snapping desktop and a tiling desktop could quietly stop counting as floating, so rules that match floating windows stopped applying to it ([#814](https://github.com/fuddlesworth/PlasmaZones/pull/814)).
+- **Floating a tiled window returns it to its real position**: floating a tiled window recorded the tile it was sitting in as its free position, so it floated back onto its own tile and its genuine free position was lost ([#818](https://github.com/fuddlesworth/PlasmaZones/pull/818)).
+- **Unfloating works after a restart**: a window floated before the daemon restarted had nowhere to go back to, so unfloating it did nothing. The saved placement record is now used as the fallback ([#818](https://github.com/fuddlesworth/PlasmaZones/pull/818)).
+- **Windows no longer come back floating on their own**: unfloating a window and then toggling between tiling and snapping could bring it back floating, because a window the snapping engine never tracked was recorded as floating ([#818](https://github.com/fuddlesworth/PlasmaZones/pull/818)).
+- **Less compositor work while windows move**: every geometry change re-evaluated your rules and refreshed the window's decoration before the usual delay, which added hundreds of rule evaluations per second on the compositor thread during animations. Both now run once per batch ([#819](https://github.com/fuddlesworth/PlasmaZones/pull/819)).
+
 ## [3.2.5] - 2026-07-19
 
 ### Fixed
