@@ -723,11 +723,11 @@ void Daemon::connectShortcutSignals()
     connect(m_shortcutManager.get(), &ShortcutManager::cheatsheetModelChanged, this, [this]() {
         refreshCheatsheetIfVisible();
     });
-    if (m_modeTracker) {
-        connect(m_modeTracker.get(), &ModeTracker::currentModeChanged, this, [this](TilingMode) {
-            refreshCheatsheetIfVisible();
-        });
-    }
+    // The controller-driven mode-refresh connects (layoutApplied /
+    // autotileApplied → refreshCheatsheetIfVisible) live in
+    // connectLayoutSignals(): this function runs BEFORE
+    // initializeUnifiedController() creates the controller, so a connect
+    // guarded on m_unifiedLayoutController here would never fire.
     if (m_settings) {
         // Tracked handle: m_settings is deliberately excluded from stop()'s
         // per-sender sweep (its ctor/init connections must survive), so this
