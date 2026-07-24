@@ -64,8 +64,8 @@ constraint and the condition under which it should be revisited.
 Grace-band headers that look like exceptions but are merely TOLERATED (single-class
 headers under 1150, no action): `src/daemon/daemon.h` (1150), `src/daemon/overlayservice.h`
 (1137), `src/settings/controller/settingscontroller.h` (1149),
-`PhosphorZones/LayoutRegistry.h` (1119), `PhosphorSnapEngine/SnapEngine.h` (1079).
-Warning for daemon.h: it now sits exactly at 1150 after one round of doc-essay
+`PhosphorZones/LayoutRegistry.h` (1119), `PhosphorSnapEngine/SnapEngine.h` (1085).
+Warning for daemon.h: it sits just under 1150 after one round of doc-essay
 trimming, so any further declaration must be paid for by trimming again.
 
 Completed split: `src/daemon/daemon/signals.cpp` (was 1088) had

@@ -1081,7 +1081,14 @@ private:
     // m_rotateDebounce above. One timer for both ops: rapid alternation
     // between swap and rotate is not a user pattern.
     QElapsedTimer m_virtualScreenDebounce;
-    /// Per-start connections whose sender or receiver is excluded from stop()'s per-sender sweep; severed by handle.
+    /// Per-start connections outside stop()'s per-sender sweep and outside
+    /// m_restartScopedConnections: the m_settings→this autotile-enabled
+    /// cheatsheet refilter. m_settings is swept only by teardownIdleConnections,
+    /// whose ctor/init connections must survive, so this per-start one is
+    /// severed here by handle. The WTA-to-drag-adaptor fan-out is instead kept
+    /// unique with Qt::UniqueConnection, and the layout/overlay connections are
+    /// tracked in m_restartScopedConnections and cleared at the top of
+    /// connectLayoutSignals().
     QVector<QMetaObject::Connection> m_perStartConnections;
 
     // Last autotile window order per (screen, desktop, activity), captured when
