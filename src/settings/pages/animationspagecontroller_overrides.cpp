@@ -148,25 +148,35 @@ QVariantMap AnimationsPageController::resolvedProfile(const QString& path) const
     while (!cur.isEmpty()) {
         QVariantMap source;
         if (isValidEventPath(cur)) {
-            // The user override files this controller writes are read
-            // FIRST, ahead of the registry. The registry is fed by a
-            // ProfileLoader watching this same directory, and that watch is
-            // debounced: for ~50 ms after any write or delete the registry
-            // still holds the pre-edit entry, and nothing re-notifies the
-            // page once the rescan lands. A registry-first read therefore
-            // answered every post-mutation refresh with the state the user
-            // just left — most visibly on "Revert to inherited", where the
-            // file is deleted but the stale registry entry kept serving the
-            // deleted value, so the control did not move until the settings
-            // app was restarted. Disk is what this process just wrote, so
-            // disk is the answer. Skipped for non-event paths so a crafted
+            // The user override files this controller writes are read FIRST,
+            // ahead of the registry. The registry is fed by a ProfileLoader
+            // watching this same directory, and that watch is debounced, so
+            // for ~50 ms after any write the registry still holds the pre-edit
+            // entry. The registry does catch up on its own once the debounce
+            // lands; the PAGE does not, because its only re-read runs
+            // synchronously inside the overrideChanged handler this mutation
+            // is about to emit. Registry-first therefore handed that read the
+            // state the user had just left. Disk is what this process wrote,
+            // so disk is the answer. Skipped for non-event paths so a crafted
             // parent like "../" can't cause a stray file open.
+            //
+            // Cost, stated honestly: a level that HAD a registry entry used to
+            // resolve from RAM with no filesystem I/O at all, and now pays a
+            // stat plus, when a user file exists, an open and a JSON parse.
+            // Bounded by chain depth (four levels at the deepest, e.g.
+            // window.movement.snapIn), over files of a few hundred bytes that
+            // this process itself just wrote and the page cache still holds.
+            // The alternative — keeping the RAM read and forcing a rescan on
+            // writes too — costs a full directory re-parse per slider tick
+            // during a duration drag, which is orders of magnitude worse.
             source = readProfileJson(profileFilePath(cur)).toVariantMap();
         }
         if (source.isEmpty() && registry) {
-            // No user file at this level: the registry supplies the
-            // bundled / system-dir profiles and the shell family seeds,
-            // none of which this controller can write.
+            // No user file at this level: the registry supplies whatever the
+            // hosting process registered and this controller cannot write —
+            // bundled and system-dir profiles here. (A process that also seeds
+            // shell animation families, i.e. the daemon, would see those too;
+            // the settings app registers none.)
             const auto entry = registry->resolve(cur);
             if (entry.has_value()) {
                 source = profileToVariantMap(*entry);
@@ -342,6 +352,32 @@ AnimationsPageController::OverrideFileRemoval AnimationsPageController::removeOv
     return OverrideFileRemoval::Removed;
 }
 
+AnimationsPageController::OverrideFileRemoval AnimationsPageController::removeOverrideFile(const QString& path)
+{
+    OverrideFileRemoval result;
+    const QString filePath = profileFilePath(path);
+    QFile file(filePath);
+    if (!file.exists())
+        return result;
+    // Mirror setOverride's snapshot symmetry, through the one shared rollback
+    // primitive: it drops the staged entry only while disk still matches it.
+    if (!snapshotFileIfFirst(filePath)) {
+        qCWarning(lcConfig) << "removeOverrideFile: refusing to delete" << filePath << "without a recoverable snapshot";
+        return result;
+    }
+    if (!file.remove()) {
+        dropFileSnapshotIfUnchanged(filePath);
+        return result;
+    }
+    // Deleting a file that did not exist before this session's edits returns it
+    // to its pre-edit state (the snapshot is `nullopt` = "was absent"), so the
+    // staged entry is a phantom and has to go, or the page stays dirty with
+    // nothing to discard. The drop owns the signal for that flip (see setOverride).
+    result.droppedSnapshot = dropFileSnapshotIfUnchanged(filePath);
+    result.removed = true;
+    return result;
+}
+
 bool AnimationsPageController::clearOverride(const QString& path)
 {
     if (!isValidEventPath(path))
@@ -358,30 +394,12 @@ bool AnimationsPageController::clearOverride(const QString& path)
     // invalid path or no-op clear doesn't pay for a hasPendingChanges() walk.
     // Mirrors setOverride() ordering above so a future refactor doesn't see two
     // divergent capture-point shapes.
-    if (!hasOverride(path))
+    if (!QFileInfo::exists(profileFilePath(path)))
         return false;
     const bool wasPending = hasPendingChanges();
-    // Absent here means the file went away between that check and this call.
-    // The caller's intent is satisfied and nothing was done, so it reports the
-    // same "nothing to clear" as the guard above rather than a failure.
-    //
-    // A FAILED removal can still have moved the dirty state: the snapshot is
-    // staged before the delete is attempted, and if an external writer touched
-    // the file in between, the deferred drop finds disk no longer matching and
-    // declines, leaving the entry behind. The page is dirty and has to be told
-    // even though the clear did not happen. The drop used to own this signal
-    // before it was deferred, so the early return has to carry it now.
-    //
-    // UNTESTED, deliberately: reaching it needs the file's bytes to change
-    // between snapshotFileIfFirst and the drop, inside one call, with the
-    // removal also failing. There is no seam in the public surface to
-    // interleave that, and adding one purely for the test would be a worse
-    // trade than saying plainly that this branch rests on inspection.
-    if (removeOverrideFile(path) != OverrideFileRemoval::Removed) {
-        if (wasPending != hasPendingChanges())
-            Q_EMIT pendingChangesChanged();
+    const OverrideFileRemoval removal = removeOverrideFile(path);
+    if (!removal.removed)
         return false;
-    }
     // Before the signal, not after: the page re-reads resolvedProfile from
     // inside its overrideChanged handler, and the profile registry is behind
     // the delete until the loader's debounced rescan lands. Also before the
@@ -389,14 +407,8 @@ bool AnimationsPageController::clearOverride(const QString& path)
     // listener that mutates would otherwise be measured against a stale read.
     refreshProfileStore();
     const bool nowPending = hasPendingChanges();
-    // Before the signal, not after: the page re-reads resolvedProfile from
-    // inside its overrideChanged handler, and the file this call just deleted
-    // survives in the registry until the loader's debounced rescan lands.
-    refreshProfileStore();
     Q_EMIT overrideChanged(path);
-    // Sole emit for this flip now: the snapshot drop inside removeOverrideFile
-    // deferred its own.
-    if (wasPending != nowPending)
+    if (!removal.droppedSnapshot && wasPending != nowPending)
         Q_EMIT pendingChangesChanged();
     return true;
 }
@@ -422,52 +434,36 @@ int AnimationsPageController::clearOverridesForPaths(const QStringList& eventPat
 {
     const bool wasPending = hasPendingChanges();
     QStringList cleared;
+    bool anyDropped = false;
     int failed = 0;
     for (const QString& path : eventPaths) {
         if (!isValidEventPath(path))
             continue;
-        switch (removeOverrideFile(path)) {
-        case OverrideFileRemoval::Removed:
-            cleared.append(path);
-            break;
-        case OverrideFileRemoval::Absent:
-            // Nothing to clear at this path, which is most of them on any
-            // scoped reset. Not a failure: the desired end state already holds.
-            //
-            // And deliberately NOT a rescan trigger, unlike the same enumerator
-            // in `clearFieldOnPaths`. There, every path reaching the removal was
-            // classified as CARRYING the field a moment earlier, so Absent means
-            // the file vanished underneath and the registry may still hold it.
-            // Here the caller hands over a whole subtree with no such
-            // precondition, so Absent is the common case and refreshing on it
-            // would re-read the entire profiles directory on nearly every call.
-            break;
-        case OverrideFileRemoval::Failed:
-            // The file is there and could not be removed. Counting it as a
-            // clear would report a reset that did not happen.
+        // Nothing to clear is not a failure. Testing before the removal (rather
+        // than reading a false return as "still there") keeps the two outcomes
+        // distinguishable without a second stat per path.
+        if (!QFileInfo::exists(profileFilePath(path)))
+            continue;
+        const OverrideFileRemoval removal = removeOverrideFile(path);
+        if (!removal.removed) {
+            // The file was there and is still there, so this is a real failure.
+            // Counting it as a clear would report a reset that did not happen.
             ++failed;
-            break;
+            continue;
         }
+        cleared.append(path);
+        anyDropped = anyDropped || removal.droppedSnapshot;
     }
     // ONE rescan for the whole batch, ahead of the signals the pages refresh
     // on. Refreshing inside the loop would re-read and re-parse every file in
     // the profiles directory once per deleted file.
     if (!cleared.isEmpty())
         refreshProfileStore();
-    // Sampled here, after the refresh and before the signals, for the same
-    // reason clearOverride does it: a rescan fans out synchronously, and a
-    // listener that mutates in response would otherwise be measured against a
-    // stale read. The two clear paths must not diverge on this — the last two
-    // regressions in this signal both came in through an unstated divergence.
-    const bool nowPending = hasPendingChanges();
     for (const QString& path : cleared)
         Q_EMIT overrideChanged(path);
-    // One dirty signal for the batch, describing the NET flip. Every snapshot
-    // drop inside the loop deferred its own precisely so an intermediate state
-    // could not be mistaken for the outcome: a batch that drops a phantom
-    // early and stages a real snapshot later ends dirty, and must not have
-    // announced "clean" on the way through.
-    if (wasPending != nowPending)
+    // One dirty re-eval for the batch. Suppressed when a snapshot drop already
+    // owned the signal for this flip, exactly as the single-path clear does.
+    if (!anyDropped && wasPending != hasPendingChanges())
         Q_EMIT pendingChangesChanged();
     if (failed > 0) {
         qCWarning(lcConfig) << context << ":" << failed << "override files could not be removed";

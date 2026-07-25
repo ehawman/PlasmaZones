@@ -88,9 +88,10 @@ ColumnLayout {
     property bool simpleTiming: false
     /// Show the per-axis inheritance status captions (with their revert
     /// links) under the curve summary and the Duration row. The per-event
-    /// card turns this on so a user can see WHICH of the two timing fields
-    /// a direct override actually pins; GlobalTimingDefaultsCard, the other
-    /// consumer, has no inheritance to describe and leaves it off.
+    /// card, this component's only consumer, turns this on so a user can
+    /// see WHICH of the two timing fields a direct override actually pins.
+    /// It stays a property rather than a constant so a future host with no
+    /// inheritance to describe (a global-defaults surface) can leave it off.
     property bool showOverrideStatus: false
     /// Whether the edited event owns a DIRECT curve override (as opposed
     /// to following an ancestor or the Global default). Only rendered
@@ -196,18 +197,18 @@ ColumnLayout {
     /// `shaderParamWriteRequested` signals instead, so consumers can
     /// distinguish a curve edit from a shader switch (which carries
     /// side-effects like dropping the previous effect's params).
-    /// `GlobalTimingDefaultsCard` is this aggregate's only consumer: it
-    /// commits the whole timing state in one go. The per-event card does NOT
-    /// connect it — it listens to the per-axis signals below instead, which
-    /// is what keeps its writes per field.
+    /// The per-event card connects this to its commit path. Kept alongside
+    /// the per-axis signals below for a host that commits the whole timing
+    /// state at once; the global timing defaults are edited by
+    /// GlobalTimingDefaultsCard, which does not use this component.
     signal valueChanged
     /// Per-axis refinements of `valueChanged`, emitted alongside it (the
     /// specific signal first, then the aggregate). A consumer that
     /// persists per-field overrides (the per-event card) listens to
     /// these so a duration drag writes only the duration field and a
     /// curve edit writes only the curve field, leaving the other field
-    /// inheriting. Consumers that commit the whole timing state
-    /// (GlobalTimingDefaultsCard) keep using `valueChanged`. The timing-mode
+    /// inheriting. A host that commits the whole timing state at once
+    /// would keep using `valueChanged`. The timing-mode
     /// combo and the spring editor count as CURVE edits: the mode and
     /// the spring parameters are encoded in the curve wire string.
     signal durationEdited
@@ -327,13 +328,14 @@ ColumnLayout {
 
                     // maximumWidth pins the caption to its natural width so
                     // the link sits directly after it, the way the duration
-                    // twin below reads. fillWidth stays on so a long
-                    // translation can still shrink and elide instead of
-                    // pushing the link out of the card; without the cap it
-                    // took the whole row and stranded the link against the
-                    // Customize button.
+                    // twin below reads. Without the cap the caption took the
+                    // whole row and stranded the link against the Customize
+                    // button. A long translation still shrinks and elides
+                    // rather than pushing the link out of the card, because
+                    // Layout.minimumWidth defaults to 0 and the layout is
+                    // free to squeeze below the preferred width; fillWidth
+                    // plays no part in that and is deliberately not set.
                     Label {
-                        Layout.fillWidth: true
                         Layout.maximumWidth: implicitWidth
                         text: root.curveOverridden ? i18n("Overridden for this event") : i18n("Following the inherited value")
                         font: Kirigami.Theme.smallFont
@@ -471,14 +473,12 @@ ColumnLayout {
         // way out has to stay reachable while the Duration row itself
         // is hidden.
         //
-        // Nor is it hidden in simple mode, which is what living outside the
-        // curve-summary block buys: simple mode CAN pin a duration (the
-        // slider above is its only timing control), so it needs the way
-        // back. It cannot pin a curve: the timing-mode combo sits inside the
-        // hidden block, and so do the only two ways into the curve dialog
-        // (the thumbnail and Customize…), and an invisible item takes no
-        // clicks. So the curve link stays in there with them, in Advanced,
-        // where such an override can only have been made.
+        // It IS gated on simpleTiming implicitly, by living outside the
+        // curve-summary block: simple mode can pin a duration (the slider
+        // above is its only timing control), so it needs the way back. It
+        // cannot pin a curve, so the curve link above stays inside the
+        // block simple mode hides. A curve override can only have been
+        // made in Advanced, which is where its revert link waits.
         RowLayout {
             visible: root.showOverrideStatus && root.durationOverridden
             Layout.fillWidth: true

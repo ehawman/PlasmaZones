@@ -215,8 +215,8 @@ Item {
     /// too: a card that pins only the duration still has to track Global
     /// curve changes. Only a card owning BOTH fields short-circuits before
     /// the walk — Global cannot reach any of its controls. The overlay of the
-    /// card's own stored fields reads `_primaryRaw`, already in hand, so the
-    /// cost stays one chain walk with no file open on THIS side. resolvedProfile
+    /// card's own stored fields uses the _pathProfiles cache, so the cost
+    /// stays one chain walk with no file open on THIS side. resolvedProfile
     /// itself reads a per-ancestor override file first and consults the
     /// registry only where no user file exists, which is what keeps the walk
     /// honest immediately after a mutation.
