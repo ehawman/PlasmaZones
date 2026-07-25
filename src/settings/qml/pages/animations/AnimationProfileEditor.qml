@@ -327,14 +327,13 @@ ColumnLayout {
 
                     // maximumWidth pins the caption to its natural width so
                     // the link sits directly after it, the way the duration
-                    // twin below reads. Without the cap the caption took the
-                    // whole row and stranded the link against the Customize
-                    // button. A long translation still shrinks and elides
-                    // rather than pushing the link out of the card, because
-                    // Layout.minimumWidth defaults to 0 and the layout is
-                    // free to squeeze below the preferred width; fillWidth
-                    // plays no part in that and is deliberately not set.
+                    // twin below reads. fillWidth stays on so a long
+                    // translation can still shrink and elide instead of
+                    // pushing the link out of the card; without the cap it
+                    // took the whole row and stranded the link against the
+                    // Customize button.
                     Label {
+                        Layout.fillWidth: true
                         Layout.maximumWidth: implicitWidth
                         text: root.curveOverridden ? i18n("Overridden for this event") : i18n("Following the inherited value")
                         font: Kirigami.Theme.smallFont
