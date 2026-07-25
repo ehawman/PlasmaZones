@@ -18,7 +18,7 @@
 #include <QPointer>
 #include <QScopeGuard>
 
-#include "autotilehandler/autotilehandler.h"
+#include "tilinghandler/tilinghandler.h"
 #include "handlers/snaphandler.h"
 #include "handlers/dragtracker.h"
 #include "handlers/navigationhandler.h"
@@ -214,22 +214,7 @@ void PlasmaZonesEffect::slotWindowAdded(KWin::EffectWindow* w)
     // placement-state flush.
     reconcileRuleWindowLayer(windowId, w);
 
-    if (tileableWindow && m_autotileHandler->isScreenQueryPending()) {
-        if (tileableAppWindow) {
-            // DELIBERATELY broader than the post-query gate below
-            // (canSnapRestore || onAutotileScreen): the screen's mode is
-            // exactly what the pending query will tell us, so it cannot
-            // discriminate here. The dispatch releases non-repositioned
-            // windows promptly and re-arms the deadline for the rest
-            // (refreshRestoreSuppressionDeadline), so the over-suppression
-            // costs at most the query latency.
-            beginRestoreSuppression(w);
-        }
-        m_autotileHandler->deferWindowRouting(w, canSnapRestore);
-        return;
-    }
-
-    bool onAutotileScreen = m_autotileHandler->isAutotileScreen(getWindowScreenId(w));
+    bool onAutotileScreen = m_tilingHandler->isManagedScreen(getWindowScreenId(w));
 
     // First-frame suppression: KWin places a new window at its centred
     // placement geometry and composites it there before this handler can
@@ -264,11 +249,41 @@ void PlasmaZonesEffect::slotWindowAdded(KWin::EffectWindow* w)
     // Rare race: the saved screen may have flipped from snap→autotile between
     // when the cache was populated and when the window opens. Re-check the
     // entry's screen mode via the autotile handler before applying.
-    if (tryInstantSnapRestore(w, windowId, canSnapRestore)) {
-        // Re-evaluate screen after teleport — cross-VS/cross-monitor
-        // moveResize updates KWin's output assignment, so the window
-        // may no longer be on an autotile screen.
-        onAutotileScreen = m_autotileHandler->isAutotileScreen(getWindowScreenId(w));
+    if (canSnapRestore && !m_snapHandler->restoreCacheEmpty()) {
+        const QString appId = ::PhosphorIdentity::WindowId::extractAppId(windowId);
+        // Single-shot semantics: takeRestore erases the entry on lookup, so any
+        // entry seen here is consumed regardless of which branch below runs (the
+        // entry has been considered for routing whether or not it was applied,
+        // so the next open of the same appId won't re-evaluate a dead entry).
+        if (const std::optional<CachedSnapRestore> cached = m_snapHandler->takeRestore(appId)) {
+            const bool savedScreenNowAutotile =
+                !cached->screenId.isEmpty() && m_tilingHandler->isManagedScreen(cached->screenId);
+            if (cached->geometry.isValid() && !savedScreenNowAutotile) {
+                qCInfo(lcEffect) << "Instant snap restore for" << appId << "to:" << cached->geometry
+                                 << "screen:" << cached->screenId;
+                // skipAnimation=true: teleport straight into the zone.
+                // First-frame open suppression (beginRestoreSuppression
+                // above in slotWindowAdded) withholds the window from
+                // compositing until KWin's async moveResize commits, so
+                // by the time paintWindow runs the live frameGeometry()
+                // already reports the resolved zone — the surface-extent
+                // open shader (bounce, fly-in) plays into the zone from
+                // the first painted frame without any anchor pinning.
+                applyWindowGeometry(w, cached->geometry, false, /*skipAnimation=*/true);
+                // Re-evaluate screen after teleport — cross-VS/cross-monitor
+                // moveResize updates KWin's output assignment, so the window
+                // may no longer be on an autotile screen.
+                onAutotileScreen = m_tilingHandler->isManagedScreen(getWindowScreenId(w));
+            } else if (savedScreenNowAutotile) {
+                qCDebug(lcEffect) << "Skipping instant snap restore for" << appId
+                                  << "- saved screen now autotile:" << cached->screenId;
+            } else {
+                // Cached geometry is invalid (corrupt / zero-size persisted
+                // rect on a snap-mode screen).
+                qCDebug(lcEffect) << "Discarding instant snap restore entry for" << appId
+                                  << "- geometry invalid:" << cached->geometry << "screen:" << cached->screenId;
+            }
+        }
     }
 
     if (onAutotileScreen && canSnapRestore) {
@@ -295,10 +310,7 @@ void PlasmaZonesEffect::slotWindowAdded(KWin::EffectWindow* w)
                 }
                 // Snap restore either moved the window to a snap screen (no-op for
                 // autotile) or didn't apply (window genuinely belongs on autotile).
-                // knownFreeFloating only when it did NOT apply: a zone-placed
-                // window's live frame is the zone rect, and reporting it as a
-                // known free frame would persist the zone rect as float-back.
-                if (!m_autotileHandler->notifyWindowAdded(safeW, /*knownFreeFloating=*/!snapApplied)) {
+                if (!m_tilingHandler->notifyWindowAdded(safeW)) {
                     endRestoreSuppression(safeW.data());
                 }
             },
@@ -311,7 +323,7 @@ void PlasmaZonesEffect::slotWindowAdded(KWin::EffectWindow* w)
     // filter, already-notified, etc.), and snap-restore won't run either
     // (the !onAutotileScreen guard below), nothing will move the window —
     // release suppression so it doesn't wait out the deadline.
-    const bool autotileTookOver = m_autotileHandler->notifyWindowAdded(w, /*knownFreeFloating=*/true);
+    const bool autotileTookOver = m_tilingHandler->notifyWindowAdded(w);
     if (!autotileTookOver && onAutotileScreen) {
         endRestoreSuppression(w);
     }
@@ -394,8 +406,11 @@ void PlasmaZonesEffect::slotWindowClosed(KWin::EffectWindow* w)
     m_dragActivation.floatedWindowIds.remove(closedWindowId);
 
     // Notify autotile handler for cleanup (tracking sets + autotile D-Bus).
-    m_autotileHandler->onWindowClosed(closedWindowId, closedScreenId);
-    m_autotileHandler->clearDesktopMoveStash(closedWindowId);
+    // Genuine destruction also drops any desktop-move geometry stash —
+    // onWindowClosed itself must not (the desktop-move path creates the
+    // stash immediately before calling it).
+    m_tilingHandler->onWindowClosed(closedWindowId, closedScreenId, /*windowDestroyed=*/true);
+    m_tilingHandler->clearDesktopMoveStash(closedWindowId);
 
     // Mirror that cleanup for snapping's own border set. Pure bookkeeping —
     // the window is being destroyed, so no setNoBorder/removeWindowDecoration is
@@ -651,8 +666,8 @@ void PlasmaZonesEffect::notifyWindowActivated(KWin::EffectWindow* w)
                                                    QStringLiteral("windowActivated"), {windowId, screenId});
 
     // Notify autotile engine of focus change so m_windowToScreen is updated
-    if (m_autotileHandler->isAutotileScreen(screenId)) {
-        PhosphorProtocol::ClientHelpers::fireAndForget(this, PhosphorProtocol::Service::Interface::Autotile,
+    if (m_tilingHandler->isManagedScreen(screenId)) {
+        PhosphorProtocol::ClientHelpers::fireAndForget(this, PhosphorProtocol::Service::Interface::Tiling,
                                                        QStringLiteral("notifyWindowFocused"), {windowId, screenId},
                                                        QStringLiteral("notifyWindowFocused"));
     }

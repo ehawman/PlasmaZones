@@ -28,7 +28,7 @@
 
 #include <climits>
 
-#include "autotilehandler/autotilehandler.h"
+#include "tilinghandler/tilinghandler.h"
 #include "compositor/compositorclock.h"
 #include "compositor/windowanimator.h"
 
@@ -377,23 +377,25 @@ void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId
                     EffectVirtualScreenDef def;
                     def.id = obj.value(QLatin1String("id")).toString();
 
-                    // Compute absolute geometry from fractional region within physical screen
-                    if (physGeom.isValid()) {
-                        qreal rx = region.value(QLatin1String("x")).toDouble();
-                        qreal ry = region.value(QLatin1String("y")).toDouble();
-                        qreal rw = region.value(QLatin1String("width")).toDouble();
-                        qreal rh = region.value(QLatin1String("height")).toDouble();
-                        // Edge-consistent rounding: compute edges then derive width/height
-                        // to avoid 1px gaps between abutting virtual screens
-                        int left = physGeom.x() + qRound(rx * physGeom.width());
-                        int top = physGeom.y() + qRound(ry * physGeom.height());
-                        int right = physGeom.x() + qRound((rx + rw) * physGeom.width());
-                        int bottom = physGeom.y() + qRound((ry + rh) * physGeom.height());
-                        def.geometry = QRect(left, top, right - left, bottom - top);
-                    }
-
-                    if (def.geometry.isValid() && !def.id.isEmpty()) {
-                        defs.append(def);
+            // Re-resolve tracked screen IDs so stale virtual screen IDs
+            // are replaced with IDs from the updated boundaries.
+            for (auto it = self->m_trackedScreenPerWindow.begin(); it != self->m_trackedScreenPerWindow.end(); ++it) {
+                auto* window = it.key();
+                if (!window || window->isDeleted()) {
+                    continue;
+                }
+                {
+                    // Position-based resolution (getWindowScreenId), consistent
+                    // with the daemon — do not trust window->screen() for
+                    // identical-model monitors.
+                    const QString newScreenId = self->getWindowScreenId(window);
+                    if (!newScreenId.isEmpty()) {
+                        it.value() = newScreenId;
+                        // Also update the autotile handler's notified screen map
+                        // so slotWindowFrameGeometryChanged does not compare against
+                        // the stale pre-config-change screen ID.
+                        const QString windowId = self->getWindowId(window);
+                        self->m_tilingHandler->updateNotifiedScreen(windowId, newScreenId);
                     }
                 }
 

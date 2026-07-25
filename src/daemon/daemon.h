@@ -107,7 +107,7 @@ class WindowDragAdaptor;
 class RuleAdaptor;
 class ZoneSelectorController;
 class UnifiedLayoutController;
-class AutotileAdaptor;
+class TilingAdaptor;
 class ScreenModeRouter;
 class CrossSurfaceResolver;
 class DaemonScreenModeAdapter;
@@ -454,6 +454,14 @@ private:
     void connectDesktopActivity();
     void connectShortcutSignals();
     void initializeAutotile();
+    /// Wire the ShortcutManager's scrolling-column signals to the scroll
+    /// engine (scrolling_init.cpp).
+    void connectScrollingShortcuts();
+    /// Push the derived scrolling screen set into the scroll engine —
+    /// order seeding, per-context rule params, setActiveScreens
+    /// (scrolling.cpp). Called from updateEngineScreens so both
+    /// engines' sets flip atomically per context recompute.
+    void updateScrollingScreens(const QSet<QString>& scrollingScreens);
     void initializeUnifiedController();
     void connectLayoutSignals();
     void connectOverlaySignals();
@@ -476,13 +484,10 @@ private:
     void seedAutotileOrderForScreen(const QString& screenId);
 
     /**
-     * @brief Flip every autotile assignment to Snapping and restore each
-     *        screen's saved snap layout. Caller is responsible for the
-     *        post-conditioning calls (updateAutotileScreens, updateLayoutFilter,
-     *        snap resnap). Clears no autotile-floating state of its own: each
-     *        window's cross-mode float lives only in its unified WindowPlacement
-     *        record, which the resnap at the call site consumes (see the tail
-     *        comment in autotile.cpp).
+     * @brief Flip every autotile assignment to Snapping; restore each screen's
+     *        saved snap layout; reset autotile-floating state. Caller is
+     *        responsible for the post-conditioning calls
+     *        (updateEngineScreens, updateLayoutFilter, snap resnap).
      */
     void handleAutotileDisabled();
 
@@ -519,27 +524,24 @@ private:
     void presaveSnapFloats(const QString& screenId = QString());
 
     /**
-     * @brief Capture autotile window order for all autotile screens. Must be
-     *        called BEFORE any mode switch that destroys
-     *        PhosphorTiles::TilingState (e.g. applyLayoutById,
-     *        handleAutotileDisabled, updateAutotileScreens).
-     * @return Map of (screen, desktop, activity) -> ordered window IDs (master
-     *         first)
+     * @brief Capture autotile window order for all autotile screens
+     *
+     * Must be called BEFORE any mode switch that destroys PhosphorTiles::TilingState
+     * (e.g. applyLayoutById, handleAutotileDisabled, updateEngineScreens).
+     *
+     * @return Map of (screen, desktop, activity) -> ordered window IDs (master first)
      */
     QHash<TilingStateKey, QStringList> captureAutotileOrders() const;
 
     /**
      * @brief Build pre-tile geometry restore entries for autotile-only windows.
      *
-     * Iterates m_lastAutotileOrders and produces a `ZoneAssignmentEntry` per
-     * autotile-only window (no zone assignment, never manually snapped). Returns
-     * the batch so the caller can feed it to `SnapEngine::emitBatchedResnap` —
-     * one batched signal per autotile toggle instead of per-window D-Bus
-     * chatter. Zone-snapped windows are already handled by
-     * `SnapAdaptor::resnapCurrentAssignments`.
-     * @param onlyScreenId When non-empty, restrict to that screen's saved orders
-     *        — the per-screen toggle must not emit restores for windows still
-     *        tiled on other screens.
+     * Iterates m_lastEngineOrders and produces a `ZoneAssignmentEntry` per
+     * autotile-only window (no zone assignment, never manually snapped).
+     * Returns the batch so the caller can feed it to
+     * `SnapEngine::emitBatchedResnap` — one batched signal per autotile
+     * toggle instead of per-window D-Bus chatter. Zone-snapped windows are
+     * already handled by `SnapAdaptor::resnapCurrentAssignments`.
      */
     QVector<ZoneAssignmentEntry> buildAutotileRestoreEntries(const QSet<QString>& excludeWindows = {}, int desktop = -1,
                                                              const QString& activity = QString(),
@@ -592,23 +594,18 @@ private:
      *        all screen assignments via assignmentIdForScreen(), computes which
      *        screens have autotile IDs, calls setActiveScreens() on engine.
      */
-    void updateAutotileScreens();
+    void updateEngineScreens();
 
     /**
      * @brief React to a rule change that may have altered active assignments.
      *
-     * The rule store emits rulesChanged on any edit, but only a change to the
-     * ACTIVE context's resolved assignment needs windows moved, so the screens
-     * the diff reports drive the legacy resnap/OSD path via
-     * LayoutAdaptor::applyAssignmentChangesFor, which carries that set
-     * explicitly rather than staging into the bus client's save-batch buffer.
-     * updateAutotileScreens() runs on EVERY call regardless: gap and
-     * tiling-parameter rules move tiled geometry without moving any assignment
-     * id, and it force-retiles the already-active autotile screens for exactly
-     * that case. Only the resnap / OSD apply is gated on the diff result.
-     * Suppressed while @ref m_suppressAssignmentReconcile is set, so this
-     * file's own bulk assignment writers can flip N rules without a full
-     * reconcile per rule.
+     * The unified rule store emits rulesChanged on any rule edit, but only a
+     * change to the ACTIVE context's resolved assignment needs windows moved.
+     * Diffs each screen's resolved assignment id against the snapshot; for the
+     * screens that changed, retiles autotile screens (updateEngineScreens
+     * self-diffs) and drives the legacy resnap/OSD path via the LayoutAdaptor
+     * (markScreensChanged + applyAssignmentChanges). A no-op when nothing
+     * assignment-affecting changed (appearance / exclude / lock edits, etc.).
      */
     void reconcileActiveAssignments();
 
@@ -655,7 +652,7 @@ private:
      * @brief Lightweight handler for regions-only VS config changes.
      *
      * Fires on swap/rotate/boundary-resize where the VS ID set is unchanged.
-     * Skips migrate/prune/updateAutotileScreens (all no-ops for regions-only)
+     * Skips migrate/prune/updateEngineScreens (all no-ops for regions-only)
      * and only recalculates zone geometries and triggers a snap-mode resnap
      * tagged with the vs_reconfigure action so the kwin-effect does not fire
      * snap-assist. The autotile retile is driven by the engine's own handler on
@@ -928,6 +925,11 @@ private:
     // borrows the store, so stop() calls detach() before the store unique_ptr
     // is destroyed.
     RuleAdaptor* m_ruleAdaptor = nullptr;
+    /// Scrolling-engine wire surface (org.plasmazones.Scrolling) — the
+    /// scroll-specific screen set; lifecycle traffic rides the shared
+    /// tiling adaptor. Qt-parented; stop() clears its engine pointer
+    /// before the engine unique_ptr resets.
+    class ScrollingAdaptor* m_scrollingAdaptor = nullptr;
     // Compositor bridge adaptor (KWin effect ↔ daemon protocol endpoint).
     // Parented to `this`; holds only plain state, so it needs no detach().
     CompositorBridgeAdaptor* m_compositorBridge = nullptr;
@@ -949,6 +951,7 @@ private:
     // Window engines (held as base class; concrete types known only in daemon.cpp/enginefactory.cpp)
     std::unique_ptr<PhosphorEngine::PlacementEngineBase> m_autotileEngine;
     std::unique_ptr<PhosphorEngine::PlacementEngineBase> m_snapEngine;
+    std::unique_ptr<PhosphorEngine::PlacementEngineBase> m_scrollEngine;
     /// Single source of truth for "which engine owns screen X". Used by
     /// WindowTrackingAdaptor and the daemon's navigation handlers (via
     /// `navigatorForShortcut` in navigation.cpp). Owns no state of its
@@ -975,7 +978,12 @@ private:
     /// handlers don't need to know about its dependencies.
     std::unique_ptr<PhosphorScreens::VirtualScreenSwapper> m_virtualScreenSwapper;
     SnapAdaptor* m_snapAdaptor = nullptr;
-    AutotileAdaptor* m_autotileAdaptor = nullptr;
+    TilingAdaptor* m_tilingAdaptor = nullptr;
+    /// Autotile-engine wire surface (org.plasmazones.Autotile) — algorithm
+    /// selection, master ops, and autotile config; lifecycle traffic rides
+    /// the shared tiling adaptor. Qt-parented; stop() clears its engine
+    /// pointer before the engine unique_ptr resets.
+    class AutotileAdaptor* m_autotileAdaptor = nullptr;
 
     /// Phase 6: animation shader effect discovery. Scans
     /// `plasmazones/animations` from XDG data dirs and monitors for
@@ -1058,17 +1066,17 @@ private:
      */
     void syncAutotileBatchFloatState(const QStringList& windowIds, const QString& screenId);
 
-    /** @brief Prune m_lastAutotileOrders for stale desktops */
+    /** @brief Prune m_lastEngineOrders for stale desktops */
     void pruneContextMapsForDesktop(int maxDesktop);
     /** @brief Prune context maps for removed activities */
     void pruneContextMapsForActivities(const QSet<QString>& validActivities);
-    /** @brief Prune m_lastAutotileOrders for old virtual screen IDs that no longer exist */
+    /** @brief Prune m_lastEngineOrders for old virtual screen IDs that no longer exist */
     void pruneAutotileOrdersForRemovedScreens(const QString& physicalScreenId);
     /**
      * @brief Drop a closed window from every saved autotile order.
      *
      * Without this, a window that closes while the screen is in manual mode
-     * stays in m_lastAutotileOrders. On the next manual→autotile toggle,
+     * stays in m_lastEngineOrders. On the next manual→autotile toggle,
      * seedAutotileOrderForScreen feeds the stale id back through
      * setInitialWindowOrder; setActiveScreens replays it into the TilingState
      * and recalculateLayout tiles a phantom window. Match by instance id —
@@ -1153,7 +1161,7 @@ private:
     // on re-entry, producing deterministic arrangements across mode toggles.
     // Keyed by TilingStateKey (not plain screen name) so cross-desktop toggles
     // don't overwrite each other's ordering.
-    QHash<TilingStateKey, QStringList> m_lastAutotileOrders;
+    QHash<TilingStateKey, QStringList> m_lastEngineOrders;
 
     // Last-applied active assignment id per effective screen (resolved for that
     // screen's current desktop/activity). Diffed on rulesChanged to find the

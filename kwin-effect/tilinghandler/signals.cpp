@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 fuddlesworth
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// D-Bus signal slot handlers for AutotileHandler.
-// Part of AutotileHandler — split from autotilehandler.cpp for SRP.
+// D-Bus signal slot handlers for TilingHandler.
+// Part of TilingHandler — split from tilinghandler.cpp for SRP.
 
-#include "autotilehandler.h"
+#include "tilinghandler.h"
 #include "plasmazoneseffect/plasmazoneseffect.h"
 #include "handlers/navigationhandler.h"
 #include "handlers/snaphandler.h" // cross-mode minimize-float adoption
@@ -53,7 +53,7 @@ static constexpr int kMinimizeFloatDebounceMs = kSpuriousMinimizePairMs;
 // D-Bus signal slot handlers
 // ═══════════════════════════════════════════════════════════════════════════════
 
-void AutotileHandler::slotEnabledChanged(bool enabled)
+void TilingHandler::slotEnabledChanged(bool enabled)
 {
     qCInfo(lcEffect) << "Autotile enabled state changed:" << enabled;
     if (!enabled) {
@@ -81,17 +81,17 @@ void AutotileHandler::slotEnabledChanged(bool enabled)
     }
 }
 
-void AutotileHandler::cancelPendingMinimizeFloat(const QString& windowId)
+void TilingHandler::cancelPendingMinimizeFloat(const QString& windowId)
 {
     m_pendingMinimizeFloat.cancel(windowId);
 }
 
-void AutotileHandler::cancelPendingUnminimizeUnfloat(const QString& windowId)
+void TilingHandler::cancelPendingUnminimizeUnfloat(const QString& windowId)
 {
     m_pendingUnminimizeUnfloat.cancel(windowId);
 }
 
-void AutotileHandler::clearAllPendingMinimizeFloats()
+void TilingHandler::clearAllPendingMinimizeFloats()
 {
     m_pendingMinimizeFloat.cancelAll();
     // The restore-side timers must not fire against a disabled engine or a
@@ -99,134 +99,19 @@ void AutotileHandler::clearAllPendingMinimizeFloats()
     m_pendingUnminimizeUnfloat.cancelAll();
 }
 
-bool AutotileHandler::beginUnminimizeUnfloat(const QString& windowId)
-{
-    if (!m_minimizeFloatedWindows.contains(windowId) || !m_effect->m_daemonGate.serviceRegistered) {
-        return false;
-    }
-    m_minimizeFloatedWindows.remove(windowId);
-    m_unfloatInFlight.insert(windowId, ++m_unfloatRequestGeneration);
-    return true;
-}
-
-bool AutotileHandler::dispatchUnminimizeUnfloat(const QString& windowId, const QString& screenId)
-{
-    if (!beginUnminimizeUnfloat(windowId)) {
-        // Either the window is no longer ours (benign — a concurrent path
-        // consumed it) or the daemon is not registered. In the latter case
-        // the window STAYS minimize-floated with the unminimize edge spent;
-        // onDaemonReady's re-sync is the recovery path, but the strand must
-        // be diagnosable rather than silent, and callers must not announce a
-        // window the daemon still considers floating.
-        qCWarning(lcEffect) << "Autotile: unfloat dispatch declined for" << windowId
-                            << "(owned:" << m_minimizeFloatedWindows.contains(windowId)
-                            << "daemon:" << m_effect->m_daemonGate.serviceRegistered << ")";
-        return false;
-    }
-    const quint64 requestGeneration = m_unfloatInFlight.value(windowId);
-    auto* watcher =
-        new QDBusPendingCallWatcher(PhosphorProtocol::ClientHelpers::asyncCall(
-                                        PhosphorProtocol::Service::Interface::WindowTracking,
-                                        QStringLiteral("setWindowFloatingForScreen"), {windowId, screenId, false}),
-                                    this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, windowId, requestGeneration](QDBusPendingCallWatcher* w) {
-                w->deleteLater();
-                const auto inFlight = m_unfloatInFlight.constFind(windowId);
-                if (inFlight == m_unfloatInFlight.constEnd() || inFlight.value() != requestGeneration) {
-                    return;
-                }
-                if (w->isError()) {
-                    m_unfloatInFlight.remove(windowId);
-                    m_minimizeFloatedWindows.insert(windowId);
-                    qCWarning(lcEffect) << "Autotile: unfloat request failed for" << windowId << ':'
-                                        << w->error().message();
-                    scheduleUnminimizeUnfloatRetry(windowId);
-                    return;
-                }
-
-                auto* stateWatcher = new QDBusPendingCallWatcher(
-                    PhosphorProtocol::ClientHelpers::asyncCall(PhosphorProtocol::Service::Interface::WindowTracking,
-                                                               QStringLiteral("queryWindowFloating"), {windowId}),
-                    this);
-                connect(stateWatcher, &QDBusPendingCallWatcher::finished, this,
-                        [this, windowId, requestGeneration](QDBusPendingCallWatcher* stateCall) {
-                            stateCall->deleteLater();
-                            const auto current = m_unfloatInFlight.constFind(windowId);
-                            if (current == m_unfloatInFlight.constEnd() || current.value() != requestGeneration) {
-                                return;
-                            }
-                            QDBusPendingReply<bool> reply = *stateCall;
-                            if (!reply.isValid()) {
-                                m_unfloatInFlight.remove(windowId);
-                                m_minimizeFloatedWindows.insert(windowId);
-                                scheduleUnminimizeUnfloatRetry(windowId);
-                                return;
-                            }
-                            if (reply.value()) {
-                                m_unfloatInFlight.remove(windowId);
-                                m_minimizeFloatedWindows.insert(windowId);
-                                scheduleUnminimizeUnfloatRetry(windowId);
-                                return;
-                            }
-                            m_unfloatInFlight.remove(windowId);
-                            m_minimizeFloatedWindows.remove(windowId);
-                            m_untiledMinimizeFloats.remove(windowId);
-                            m_unfloatRetryAttempts.remove(windowId);
-                            m_effect->slotWindowFloatingChanged(windowId, false, QString());
-                        });
-            });
-    return true;
-}
-
-void AutotileHandler::scheduleUnminimizeUnfloatRetry(const QString& windowId)
-{
-    if (!m_effect->m_daemonGate.serviceRegistered || m_pendingUnminimizeUnfloat.contains(windowId)
-        || m_unfloatRetryAttempts.value(windowId) >= kAutotileMaxUnfloatRetries) {
-        return;
-    }
-    KWin::EffectWindow* window = m_effect->findWindowById(windowId);
-    if (!window || window->isDeleted() || window->isMinimized()) {
-        return;
-    }
-    QPointer<KWin::EffectWindow> safeWindow = window;
-    ++m_unfloatRetryAttempts[windowId];
-    m_pendingUnminimizeUnfloat.schedule(windowId, kAutotileUnfloatRetryDelayMs, [this, windowId, safeWindow]() {
-        if (!safeWindow || safeWindow->isDeleted() || safeWindow->isMinimized()) {
-            return;
-        }
-        const QString screenId = m_effect->getWindowScreenId(safeWindow.data());
-        if (!m_minimizeFloatedWindows.contains(windowId)) {
-            return;
-        }
-        if (!m_autotileScreens.contains(screenId)) {
-            SnapHandler* snap = m_effect->snapHandler();
-            if (!snap || !snap->offerMinimizeEdge(safeWindow.data(), windowId, screenId)) {
-                // Refused (screen flipped again mid-transfer) — ownership
-                // stayed here, so re-arm rather than spending the edge.
-                scheduleUnminimizeUnfloatRetry(windowId);
-            }
-            return;
-        }
-        if (dispatchUnminimizeUnfloat(windowId, screenId)) {
-            notifyWindowAdded(safeWindow.data(), /*knownFreeFloating=*/false);
-        }
-    });
-}
-
-void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDesktopSwitch)
+void TilingHandler::slotScreensChanged(const QStringList& screenIds, bool isDesktopSwitch)
 {
     // Invalidate in-flight stagger timers from prior autotile operations.
     // Without this, a desktop switch can race with a pending stagger from the
     // previous desktop, applying geometry from the old context.
-    ++m_autotileStaggerGeneration;
+    ++m_tileStaggerGeneration;
     // Invalidate any in-flight loadSettings property reply — this signal
     // carries a newer screen set (see m_screensSignalGeneration doc).
     ++m_screensSignalGeneration;
 
     const QSet<QString> newScreens(screenIds.begin(), screenIds.end());
-    const QSet<QString> removed = m_autotileScreens - newScreens;
-    const QSet<QString> added = newScreens - m_autotileScreens;
+    const QSet<QString> removed = m_managedScreens - newScreens;
+    const QSet<QString> added = newScreens - m_managedScreens;
 
     const auto windows = KWin::effects->stackingOrder();
 
@@ -342,11 +227,11 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                 // Drop stale zone-centering tracking so a later
                 // frameGeometryChanged does not re-snap the window into an
                 // old autotile zone.
-                m_autotileTargetZones.remove(windowId);
+                m_tileTargetZones.remove(windowId);
                 m_centeredWaylandZones.remove(windowId);
                 // Apply the pre-autotile geometry — the ONLY thing that
                 // un-tiles the window, since the daemon does not resnap on a
-                // desktop switch. m_preAutotileGeometries is read non-
+                // desktop switch. m_preTileGeometries is read non-
                 // destructively (the entry stays for the next genuine toggle);
                 // the all-bucket lookup covers windows whose rect is keyed
                 // under a screen other than their current one. BOTH restore
@@ -355,7 +240,7 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                 // a previous switch (now untracked, user may have moved it)
                 // would otherwise be re-teleported to the stale rect on every
                 // later switch onto this desktop.
-                const QRectF savedGeo = findPreAutotileGeometry(windowId);
+                const QRectF savedGeo = findPreTileGeometry(windowId);
                 if (savedGeo.isValid() && wasTracked) {
                     // applyWindowGeometry's moveResize, and the maximize-state
                     // clear below, emit windowFrameGeometryChanged
@@ -388,7 +273,7 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                 } else if (wasTracked) {
                     // No local bucket entry but the window WAS tile-managed
                     // here: it was snap-managed when it entered autotile, so
-                    // saveAndRecordPreAutotileGeometry deliberately stored
+                    // saveAndRecordPreTileGeometry deliberately stored
                     // nothing (its frame was the zone rect). The daemon's
                     // placement store holds the true pre-snap geometry —
                     // fetch it async and restore once the reply lands.
@@ -505,25 +390,18 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                     }
                 }
             };
-            pruneRemovedScreenEntries(m_autotileTargetZones);
+            pruneRemovedScreenEntries(m_tileTargetZones);
             pruneRemovedScreenEntries(m_centeredWaylandZones);
 
             // Clear pre-autotile geometries for removed screens — they're
             // no longer needed.
             for (const QString& screenId : removed) {
-                m_preAutotileGeometries.remove(screenId);
+                m_preTileGeometries.remove(screenId);
             }
         }
     }
 
-    m_autotileScreens = newScreens;
-    QSet<QString> completedDeferredRoutes;
-    bool completedInitialQuery = false;
-    if (m_initialScreenQueryPending) {
-        m_initialScreenQueryPending = false;
-        completedDeferredRoutes = completeDeferredWindowRoutes();
-        completedInitialQuery = true;
-    }
+    m_managedScreens = newScreens;
 
     // A desktop switch enters even with empty `added`: when both desktops'
     // autotile sets are IDENTICAL the engine re-emits the unchanged set with
@@ -537,7 +415,7 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
             // Re-add current-desktop windows to m_notifiedWindows so they're not
             // re-notified by later notifyWindowAdded calls (e.g., window moves).
             qCInfo(lcEffect) << "slotScreensChanged: desktop return, added screens:" << added
-                             << "autotile screens:" << m_autotileScreens;
+                             << "autotile screens:" << m_managedScreens;
             for (const QString& screenId : added) {
                 for (KWin::EffectWindow* w : windows) {
                     if (w && !w->isDeleted() && m_effect->shouldHandleWindow(w) && w->isOnCurrentDesktop()
@@ -582,7 +460,7 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
             // (discussion #219), where the engine re-emits the unchanged set
             // with isDesktopSwitch=true precisely to reach this scan.
             // notifyWindowAdded is idempotent (checks m_notifiedWindows).
-            for (const QString& screenId : m_autotileScreens) {
+            for (const QString& screenId : m_managedScreens) {
                 for (KWin::EffectWindow* w : windows) {
                     if (!w || w->isDeleted() || !m_effect->shouldHandleWindow(w) || !w->isOnCurrentDesktop()
                         || !w->isOnCurrentActivity() || w->isMinimized()) {
@@ -600,16 +478,16 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                         // coordinates of the source monitor and would land off-
                         // target on a different screen after a cross-desktop +
                         // cross-screen move.
-                        auto savedIt = m_savedPreAutotileForDesktopMove.find(windowId);
-                        if (savedIt != m_savedPreAutotileForDesktopMove.end()) {
+                        auto savedIt = m_savedPreTileForDesktopMove.find(windowId);
+                        if (savedIt != m_savedPreTileForDesktopMove.end()) {
                             if (savedIt.value().first == screenId) {
-                                m_preAutotileGeometries[screenId][windowId] = savedIt.value().second;
+                                m_preTileGeometries[screenId][windowId] = savedIt.value().second;
                             } else {
                                 qCDebug(lcEffect)
                                     << "Desktop switch: dropping cross-screen pre-autotile rect for" << windowId
                                     << "source=" << savedIt.value().first << "dest=" << screenId;
                             }
-                            m_savedPreAutotileForDesktopMove.erase(savedIt);
+                            m_savedPreTileForDesktopMove.erase(savedIt);
                         }
                         qCInfo(lcEffect) << "Desktop switch: re-adding moved window to autotile:" << windowId << "on"
                                          << screenId;
@@ -653,10 +531,10 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                     continue;
                 }
                 const QString windowId = m_effect->getWindowId(w);
-                saveAndRecordPreAutotileGeometry(windowId, screenId, w, w->frameGeometry());
+                saveAndRecordPreTileGeometry(windowId, screenId, w, w->frameGeometry());
                 if (m_effect->isWindowFloating(windowId) && m_effect->m_daemonGate.serviceRegistered) {
                     // Correct for maximize/fullscreen, the same correction
-                    // saveAndRecordPreAutotileGeometry applies internally: a
+                    // saveAndRecordPreTileGeometry applies internally: a
                     // floating-but-maximized window's frame is the full monitor, which
                     // must not be pushed as the free-float geometry.
                     QRectF frame = PlasmaZonesEffect::freeGeometryForCapture(w, w->frameGeometry());
@@ -677,19 +555,8 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
 
             // Batch-notify all windows on newly-added autotile screens in one D-Bus
             // call (windowsOpenedBatch) instead of per-window windowOpened round-trips.
-            // saveAndRecordPreAutotileGeometry is called inside notifyWindowsAddedBatch.
-            QList<KWin::EffectWindow*> batchWindows;
-            batchWindows.reserve(windows.size());
-            for (KWin::EffectWindow* window : windows) {
-                // isDeleted mirrors the batch loop in wiring.cpp — a dying
-                // window's getWindowId would re-pollute the scrubbed caches.
-                if (window && !window->isDeleted()
-                    && !completedDeferredRoutes.contains(m_effect->getWindowId(window))) {
-                    batchWindows.append(window);
-                }
-            }
-            notifyWindowsAddedBatch(batchWindows, added, /*resetNotified=*/true,
-                                    /*enteringAutotile=*/true);
+            // saveAndRecordPreTileGeometry is called inside notifyWindowsAddedBatch.
+            notifyWindowsAddedBatch(windows, added, /*resetNotified=*/true);
             qCInfo(lcEffect) << "Saved pre-autotile geometries for screens:" << added;
 
             // Async fetch of daemon's persisted pre-autotile geometries from previous session.
@@ -713,7 +580,7 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                             return;
                         }
                         // Bail if the autotile screen set changed while we were waiting
-                        if (m_autotileScreens != expectedScreens) {
+                        if (m_managedScreens != expectedScreens) {
                             qCDebug(lcEffect) << "Stale async pre-autotile geometry reply, screen set changed";
                             return;
                         }
@@ -762,9 +629,9 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
                             }
                             {
                                 const QString scr = m_effect->getWindowScreenId(matchedWindow);
-                                auto& screenGeometries = m_preAutotileGeometries[scr];
+                                auto& screenGeometries = m_preTileGeometries[scr];
                                 const QString wId = m_effect->getWindowId(matchedWindow);
-                                // Only pre-populate if no entry yet (saveAndRecordPreAutotileGeometry
+                                // Only pre-populate if no entry yet (saveAndRecordPreTileGeometry
                                 // already ran for windows on these screens). If the entry matches the
                                 // window's current frame (i.e., it was zone-snapped), prefer the daemon's
                                 // stored value which is the original pre-autotile position.
@@ -787,16 +654,10 @@ void AutotileHandler::slotScreensChanged(const QStringList& screenIds, bool isDe
         } // else (genuine user toggle)
     }
 
-    if (completedInitialQuery) {
-        // Guarded: snap handler dies before this one during effect teardown.
-        if (SnapHandler* snap = m_effect->snapHandler()) {
-            snap->retryVisibleMinimizeFloats();
-        }
-    }
-    qCInfo(lcEffect) << "Autotile screens changed:" << m_autotileScreens;
+    qCInfo(lcEffect) << "Autotile screens changed:" << m_managedScreens;
 }
 
-void AutotileHandler::slotWindowFloatingChanged(const QString& windowId, bool isFloating, const QString& screenId)
+void TilingHandler::slotWindowFloatingChanged(const QString& windowId, bool isFloating, const QString& screenId)
 {
     qCInfo(lcEffect) << "Autotile floating changed:" << windowId << "isFloating:" << isFloating
                      << "screen:" << screenId;
@@ -835,101 +696,7 @@ void AutotileHandler::slotWindowFloatingChanged(const QString& windowId, bool is
     }
 }
 
-void AutotileHandler::claimAlreadyMinimizedAsFloated(KWin::EffectWindow* w, const QString& windowId,
-                                                     const QSet<QString>& screenFilter, bool enteringAutotile)
-{
-    const QString screenId = m_effect->getWindowScreenId(w);
-    if (!screenFilter.isEmpty() && !screenFilter.contains(screenId)) {
-        return;
-    }
-    if (!m_autotileScreens.contains(screenId)) {
-        return;
-    }
-    // Same skip as the runtime minimize path: an already-floating window
-    // (user float, or another mode's minimize-float record) keeps its float
-    // and its owner — claiming it would make our unminimize path force-tile
-    // a window whose float we did not create.
-    if (m_minimizeFloatedWindows.contains(windowId)) {
-        if (enteringAutotile) {
-            m_untiledMinimizeFloats.insert(windowId);
-            if (m_effect->m_daemonGate.serviceRegistered) {
-                PhosphorProtocol::ClientHelpers::fireAndForget(
-                    m_effect, PhosphorProtocol::Service::Interface::WindowTracking,
-                    QStringLiteral("setWindowFloatingForScreen"), {windowId, screenId, true},
-                    QStringLiteral("setWindowFloatingForScreen"));
-            }
-        }
-        return;
-    }
-    // A snap-owned MINIMIZE-float is adoptable, not foreign: on a mode swap
-    // the float's owner must follow the screen's current mode, and the snap
-    // handler's own unminimize path bails on autotile screens — without the
-    // adoption nobody claims the window, the daemon keeps (or re-seeds) a
-    // tiling slot for it, and the effect never corrects it (the empty-
-    // tile-spot defect). The re-asserted per-screen float below tells the
-    // daemon's freshly seeded state this window floats in THIS mode too.
-    if (enteringAutotile) {
-        if (SnapHandler* snap = m_effect->snapHandler(); snap && snap->isMinimizeFloated(windowId)) {
-            // Budget survives the hop (see seedUnfloatRetryBudget).
-            const int usedBudget = snap->unfloatRetryBudgetUsed(windowId);
-            snap->removeMinimizeFloated(windowId);
-            seedUnfloatRetryBudget(windowId, usedBudget);
-            qCInfo(lcEffect) << "Autotile: adopting snap-mode minimize-float at announce:" << windowId << "on"
-                             << screenId;
-            m_minimizeFloatedWindows.insert(windowId);
-            m_untiledMinimizeFloats.insert(windowId);
-            applyFloatCleanup(windowId);
-            if (m_effect->m_daemonGate.serviceRegistered) {
-                PhosphorProtocol::ClientHelpers::fireAndForget(
-                    m_effect, PhosphorProtocol::Service::Interface::WindowTracking,
-                    QStringLiteral("setWindowFloatingForScreen"), {windowId, screenId, true},
-                    QStringLiteral("setWindowFloatingForScreen"));
-            }
-            return;
-        }
-    }
-    // Genuine foreign float (user float, or another mode's float we must not
-    // own): keep the float and its owner — claiming it would make our
-    // unminimize path force-tile a window whose float we did not create.
-    if (m_effect->isWindowFloating(windowId)) {
-        return;
-    }
-    m_minimizeFloatedWindows.insert(windowId);
-    if (enteringAutotile) {
-        // The current rect belongs to the prior mode. Place it in autotile at
-        // the visibility edge instead of after the animation grace.
-        m_untiledMinimizeFloats.insert(windowId);
-    }
-    qCInfo(lcEffect) << "Autotile: window already minimized at announce, claiming as minimize-floated:" << windowId
-                     << "on" << screenId;
-    // Full float reconcile, not just the D-Bus call: the claim must clear
-    // stale tiled-membership, centering targets, and the decoration claim the
-    // same way every runtime float path does, or the next frameGeometryChanged
-    // on unminimize can consume a stale centering entry and snap the window
-    // into an old zone rect.
-    applyFloatCleanup(windowId);
-    if (m_effect->m_daemonGate.serviceRegistered) {
-        PhosphorProtocol::ClientHelpers::fireAndForget(m_effect, PhosphorProtocol::Service::Interface::WindowTracking,
-                                                       QStringLiteral("setWindowFloatingForScreen"),
-                                                       {windowId, screenId, true},
-                                                       QStringLiteral("setWindowFloatingForScreen"));
-    }
-}
-
-bool AutotileHandler::offerMinimizeEdge(KWin::EffectWindow* w)
-{
-    // Mirror of slotWindowMinimizedChanged's entry gates. See the header doc:
-    // a transfer the gates would refuse must be reported to the sender, not
-    // silently dropped.
-    if (!w || w->isDeleted() || !m_effect->shouldHandleWindow(w) || !m_effect->isTileableWindow(w)
-        || !m_autotileScreens.contains(m_effect->getWindowScreenId(w))) {
-        return false;
-    }
-    slotWindowMinimizedChanged(w);
-    return true;
-}
-
-void AutotileHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
+void TilingHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
 {
     // isDeleted: the edge can race close teardown (Deleted shell), and
     // proceeding would repollute the scrubbed id caches and arm a debounce
@@ -940,7 +707,7 @@ void AutotileHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
     const QString windowId = m_effect->getWindowId(w);
     const QString screenId = m_effect->getWindowScreenId(w);
 
-    if (!m_autotileScreens.contains(screenId)) {
+    if (!m_managedScreens.contains(screenId)) {
         return;
     }
 
@@ -1006,7 +773,7 @@ void AutotileHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
             // be on the same screen we captured — a mid-debounce output
             // change invalidates the deferred commit.
             const QString currentScreenId = m_effect->getWindowScreenId(fw);
-            if (currentScreenId != screenId || !m_autotileScreens.contains(currentScreenId)) {
+            if (currentScreenId != screenId || !m_managedScreens.contains(currentScreenId)) {
                 qCDebug(lcEffect) << "Autotile: debounced minimize screen changed or no longer autotiled, skipping:"
                                   << windowId << "was=" << screenId << "now=" << currentScreenId;
                 return;
@@ -1146,18 +913,8 @@ void AutotileHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
             return;
         }
         const QString currentScreenId = m_effect->getWindowScreenId(fw);
-        if (!m_autotileScreens.contains(currentScreenId)) {
-            // The unminimize edge already happened. Hand the pending commit to
-            // snap now instead of retaining ownership for an edge that will
-            // never be emitted again.
-            SnapHandler* snap = m_effect->snapHandler();
-            qCInfo(lcEffect) << "Autotile: deferred unfloat screen became snap, transferring:" << windowId;
-            if (!snap || !snap->offerMinimizeEdge(fw, windowId, currentScreenId)) {
-                // Refused (screen flipped again mid-transfer) — ownership
-                // stayed here, so re-arm rather than spending the edge.
-                qCInfo(lcEffect) << "Autotile: snap refused transferred edge, re-arming retry:" << windowId;
-                scheduleUnminimizeUnfloatRetry(windowId);
-            }
+        if (!m_managedScreens.contains(currentScreenId)) {
+            qCDebug(lcEffect) << "Autotile: deferred unfloat screen no longer autotiled, skipping:" << windowId;
             return;
         }
         if (!m_minimizeFloatedWindows.contains(windowId)) {
@@ -1173,7 +930,7 @@ void AutotileHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
     });
 }
 
-void AutotileHandler::slotWindowMaximizedStateChanged(KWin::EffectWindow* w, bool horizontal, bool vertical)
+void TilingHandler::slotWindowMaximizedStateChanged(KWin::EffectWindow* w, bool horizontal, bool vertical)
 {
     if (m_suppressMaximizeChanged || !w) {
         return;
@@ -1198,7 +955,7 @@ void AutotileHandler::slotWindowMaximizedStateChanged(KWin::EffectWindow* w, boo
     }
 }
 
-void AutotileHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
+void TilingHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
 {
     // isDeleted: a dying window's fullscreen flip must not create a stale
     // decoration claim / border-tracking entry that only close-cleanup sweeps.
@@ -1214,13 +971,13 @@ void AutotileHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
         const QString screenId = m_notifiedWindowScreens.value(windowId);
         if (!m_notifiedWindows.contains(windowId)) {
             // Never-tracked window: a window that OPENED fullscreen was
-            // rejected by isEligibleForAutotileNotify (fullscreen guard) and
+            // rejected by isEligibleForTilingNotify (fullscreen guard) and
             // never announced. Now that it has a normal frame, announce it so
             // the daemon tiles it (notifyWindowAdded re-checks eligibility,
             // including the current desktop/activity).
             const QString currentScreen = m_effect->getWindowScreenId(w);
-            if (m_autotileScreens.contains(currentScreen)) {
-                notifyWindowAdded(w, /*knownFreeFloating=*/true);
+            if (m_managedScreens.contains(currentScreen)) {
+                notifyWindowAdded(w);
             }
             return;
         }
@@ -1232,7 +989,7 @@ void AutotileHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
         // non-current-desktop windows, so the tracking survived). Re-claiming
         // onto a no-longer-autotiled screen would hide the title bar with no
         // retile coming — demote the stale tracking and release instead.
-        if (!m_autotileScreens.contains(screenId)) {
+        if (!m_managedScreens.contains(screenId)) {
             m_notifiedWindows.remove(windowId);
             m_notifiedWindowScreens.remove(windowId);
             return;
@@ -1258,7 +1015,7 @@ void AutotileHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
     // right after being tiled must not have the fullscreen frame change
     // consume a stale centering target and moveResize against the fullscreen
     // geometry (same cleanup applyFloatCleanup performs).
-    m_autotileTargetZones.remove(windowId);
+    m_tileTargetZones.remove(windowId);
     m_centeredWaylandZones.remove(windowId);
     m_effect->removeWindowDecoration(windowId);
 }

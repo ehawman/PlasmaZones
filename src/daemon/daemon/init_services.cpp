@@ -65,6 +65,8 @@
 #include "core/interfaces/shaderregistry.h"
 #include "dbus/layoutadaptor/layoutadaptor.h"
 #include "dbus/windowtrackingadaptor/windowtrackingadaptor.h"
+#include "dbus/windowdragadaptor/windowdragadaptor.h"
+#include "dbus/tilingadaptor/tilingadaptor.h"
 #include "dbus/snapadaptor/snapadaptor.h"
 
 namespace PlasmaZones {
@@ -331,6 +333,9 @@ void Daemon::initLayoutAndSettingsWiring()
         if (m_autotileEngine) {
             m_autotileEngine->refreshConfigFromSettings();
         }
+        if (m_scrollEngine) {
+            m_scrollEngine->refreshConfigFromSettings();
+        }
         m_previewNotifyTimer.start();
 
         // Capture autotile window order BEFORE any mode switch destroys PhosphorTiles::TilingState.
@@ -340,10 +345,7 @@ void Daemon::initLayoutAndSettingsWiring()
         // orders of every other desktop/activity — same merge the per-screen
         // toggle path performs.
         if (autotileToggled && !autotileNow) {
-            const auto captured = captureAutotileOrders();
-            for (auto it = captured.constBegin(); it != captured.constEnd(); ++it) {
-                m_lastAutotileOrders.insert(it.key(), it.value());
-            }
+            m_lastEngineOrders = captureAutotileOrders();
         }
 
         // Handle autotile feature gate toggle
@@ -368,7 +370,7 @@ void Daemon::initLayoutAndSettingsWiring()
 
         // Re-derive autotile screens and apply per-screen overrides.
         // windowsReleased clears floating state for released windows.
-        updateAutotileScreens();
+        updateEngineScreens();
         updateLayoutFilter();
 
         // Resnap after autotile disabled: restore windows to their pre-autotile
@@ -385,7 +387,7 @@ void Daemon::initLayoutAndSettingsWiring()
             // would simply skip the batch (no behaviour regression vs the
             // pre-batch shape, which used per-window D-Bus calls).
             if (auto* concreteSnap = qobject_cast<PhosphorSnapEngine::SnapEngine*>(m_snapEngine.get())) {
-                // updateAutotileScreens() above fired windowsReleased synchronously,
+                // updateEngineScreens() above fired windowsReleased synchronously,
                 // populating m_pendingSnapFloatRestores with the snap-float and
                 // branch-b snap-zone restores for windows that were floated in
                 // autotile. Those windows must be EXCLUDED from the pre-tile geometry
