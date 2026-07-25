@@ -4,9 +4,9 @@
 /**
  * @file test_animations_page_controller.cpp
  * @brief AnimationsPageController behaviour pins: path discovery,
- *        override CRUD, the batch and scoped dirty-state announcements,
- *        the path-traversal gate, the disk-read normalisation, and the
- *        spring-slider bounds.
+ *        override CRUD, the shader-leg support gate, the stock-animation
+ *        suppression mirror, the spring-slider bounds, and the
+ *        simple-page scope coverage.
  *
  * Pins the file-per-path persistence model: setOverride writes one JSON
  * file under `<userProfilesDir>/<path>.json`, clearOverride deletes it,
@@ -44,6 +44,8 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
+#include <QScopeGuard>
 
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
 #include <PhosphorAnimation/CurveRegistry.h>
@@ -54,12 +56,9 @@
 #include <PhosphorAnimation/ProfilePaths.h>
 #include <PhosphorAnimation/Spring.h>
 
-#include <QRegularExpression>
-#include <QScopeGuard>
-
-#include "helpers/IsolatedConfigGuard.h"
 #include "config/settings.h"
 #include "helpers/IsolatedConfigGuard.h"
+#include "settings/pages/animationpagescope.h"
 #include "settings/pages/animationspagecontroller.h"
 
 using namespace PlasmaZones;
@@ -815,7 +814,7 @@ private Q_SLOTS:
     ///   * a delete has nothing left on disk to outrank the stale entry, so
     ///     the controller forces the loader to catch up first
     ///
-    /// The delete half is the reported bug: "Revert to inherited" removed the
+    /// The delete half is the reported bug: the revert link removed the
     /// file, the registry kept serving the removed duration, and the control
     /// did not move until the settings app was restarted.
     void mutationsAreVisibleToTheNextResolveDespiteTheDebouncedWatch()
@@ -855,7 +854,7 @@ private Q_SLOTS:
         QVERIFY(c.setOverride(QStringLiteral("editor.snapIn"), {{QStringLiteral("duration"), 888}}));
         QCOMPARE(c.resolvedProfile(QStringLiteral("editor.snapIn")).value(QStringLiteral("duration")).toInt(), 888);
 
-        // Revert to inherited: the file goes, so the leaf must fall through to
+        // Revert the leaf: the file goes, so the leaf must fall through to
         // the parent chain rather than to the entry the registry was holding.
         QVERIFY(c.setOverride(QStringLiteral("editor"), {{QStringLiteral("duration"), 123}}));
         QVERIFY(c.clearOverride(QStringLiteral("editor.snapIn")));

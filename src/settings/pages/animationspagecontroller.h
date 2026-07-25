@@ -577,8 +577,8 @@ public:
     /// up on its own once that debounce lands; what does not is the PAGE,
     /// whose only re-read happens synchronously inside the
     /// `overrideChanged` handler. Without this it samples the pre-delete
-    /// state and never re-samples, which is the "Revert to inherited"
-    /// control that appeared to do nothing until the app was reopened.
+    /// state and never re-samples, which is the per-field revert
+    /// link that appeared to do nothing until the app was reopened.
     ///
     /// Removals only. A write is already covered by `resolvedProfile`
     /// reading the user files ahead of the registry, and writes arrive at
@@ -766,104 +766,6 @@ private:
     /// signal to the caller — and does not refresh the profile store.
     /// The caller owns the in-flight gate (`m_asyncRevertInFlight`), the
     /// path validity gate, the refresh, and every signal.
-    ///
-    /// Split out so the bulk clears can delete every file, refresh ONCE,
-    /// and then emit — the batch shape revertPending already uses. Going
-    /// through clearOverride in a loop instead would rescan (and re-parse)
-    /// the whole profiles directory once per deleted file.
-    OverrideFileRemoval removeOverrideFile(const QString& path);
-
-    enum class OverrideFileWrite {
-        Written,
-        Unchanged,
-        Failed
-    };
-
-    /// The file half of setOverride: guard, snapshot, write, settle the staged
-    /// entry. Emits NOTHING and does NOT invalidate the disk memo — the caller
-    /// owns the invalidate and every signal. Split out so the group writer can
-    /// write every path, invalidate the memo ONCE, then emit — otherwise each
-    /// per-path setOverride dropped the whole memo and forced every sibling
-    /// card to re-walk resolvedProfile uncached, at drag rate. setOverride is a
-    /// thin wrapper: this core, then invalidate + drop + emit for the one path.
-    OverrideFileWrite writeOverrideFileOnly(const QString& path, const QVariantMap& profileJson);
-
-    /// Both boundary checks on a shader effect id: the length/character sanity
-    /// check and the registry-membership gate. Shared by `setShaderOverride` and
-    /// the group writer `setShaderOverrideOnPaths`, because the group writer is
-    /// the only path QML uses and had silently inherited neither.
-    /// @param context names the caller in the diagnostics.
-    bool acceptableShaderEffectId(const QString& effectId, QLatin1String context) const;
-
-    /// Shared body of clearAllOverrides / clearOverridesUnder: clears every
-    /// override file among @p eventPaths, refreshes the profile store once,
-    /// then emits. @p context names the caller for the failure log.
-    ///
-    /// The caller owns the `m_asyncRevertInFlight` gate and its refusal
-    /// toast, exactly as it does for removeOverrideFile above.
-    /// @return the number cleared, or -1 if any removal failed.
-    int clearOverridesForPaths(const QStringList& eventPaths, QLatin1String context);
-
-    /// Sanitised contents of the user override file at @p path, cached.
-    ///
-    /// `resolvedProfile` walks up to four ancestor levels and reads each
-    /// level's override file off disk. It backs a QML binding that every card
-    /// in scope re-evaluates on each `overrideChanged`, and `setOverride` emits
-    /// one of those per write path per slider tick, so without a cache a
-    /// duration drag costs (visible cards x chain depth) synchronous file opens
-    /// and JSON parses per tick on the GUI thread. One read per path per
-    /// mutation instead.
-    ///
-    /// Empty map for "no override file here", which is also what a file that
-    /// fails every validity check normalises to — both mean the same thing to
-    /// the caller (fall through to the registry), so they share a cache slot.
-    QVariantMap cachedDiskProfile(const QString& path) const;
-
-    /// Drop every `cachedDiskProfile` entry. Called from each path that writes,
-    /// deletes, or re-reads override files: `setOverride`, `removeOverrideFile`
-    /// (and so, transitively, every batch clear), `refreshProfileStore` (and so
-    /// every revert), the profiles-directory test override, and the public
-    /// `forgetCachedOverrideFiles` for external edits. Clearing wholesale
-    /// rather than per path is deliberate: the map holds at most one small
-    /// entry per event path, and a partial invalidation is one missed call site
-    /// away from serving a stale inherited value, which is the exact class of
-    /// bug this controller's disk-first read exists to fix.
-    void invalidateDiskProfileCache() const;
-
-    /// Non-zero while this controller's own `refreshProfileStore()` is running.
-    /// The loader's `rescanNow()` emits `profilesChanged` synchronously on that
-    /// stack, and `forgetCachedOverrideFiles` is wired to it — so without this
-    /// the controller would answer its own rescan with a tree-wide reload
-    /// broadcast, on top of the precise per-path signals the caller is already
-    /// about to send. A counter rather than a bool: no call site nests a
-    /// refresh inside another today (every call site is a single top-level call), but
-    /// a counter cannot be left stuck by a nesting one added later, and it
-    /// costs nothing over a bool.
-    int m_selfDrivenRescanDepth = 0;
-
-    /// Event path -> sanitised override-file contents. See `cachedDiskProfile`.
-    /// Mutated only from the GUI thread, like `m_pendingFileSnapshots`. It is
-    /// `mutable` and written from a `const` accessor, so that contract is worth
-    /// stating: the async discard worker must never reach it.
-    mutable QHash<QString, QVariantMap> m_diskProfileCache;
-
-    /// Run the injected profile-store refresher, if any. No-op otherwise.
-    /// Not const: it exists to mutate process-global state (a directory
-    /// rescan that rewrites the registry partition and fans out signals).
-    void refreshProfileStore();
-
-    /// Outcome of removeOverrideFile(), so a caller can tell a real
-    /// failure from a no-op and knows whether the staged-snapshot drop
-    /// already emitted `pendingChangesChanged` for this flip.
-    struct OverrideFileRemoval
-    {
-        bool removed = false;
-        bool droppedSnapshot = false;
-    };
-
-    /// The file half of clearOverride: snapshot, delete, settle the staged
-    /// entry. Emits nothing of its own beyond what the snapshot drop owns,
-    /// and does NOT refresh the profile store.
     ///
     /// Split out so the bulk clears can delete every file, refresh ONCE,
     /// and then emit — the batch shape revertPending already uses. Going
