@@ -221,7 +221,7 @@ Kirigami.Dialog {
                 readonly property bool isElastic: easingPreviewInDialog.curveType.indexOf("elastic") >= 0
 
                 accessibleName: isElastic ? i18n("Overshoot") : i18n("Amplitude")
-                // Mirrors Easing::clampAmplitude (js/EasingCurve.js). Elastic's
+                // Mirrors Easing::clampAmplitude — see EasingSettings.qml. Elastic's
                 // value is its peak and its floor moves with the period.
                 from: isElastic ? Easing.minElasticPeak(easingPreviewInDialog.elasticPeriod) : 0.5
                 to: isElastic ? 2 : 3

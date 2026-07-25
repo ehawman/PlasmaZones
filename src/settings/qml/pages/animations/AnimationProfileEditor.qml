@@ -196,10 +196,10 @@ ColumnLayout {
     /// `shaderParamWriteRequested` signals instead, so consumers can
     /// distinguish a curve edit from a shader switch (which carries
     /// side-effects like dropping the previous effect's params).
-    /// The per-event card and GlobalTimingDefaultsCard each connect this to
-    /// their own commit path. The card commits the whole timing state at
-    /// once through it; the per-event card also listens to the per-axis
-    /// signals below, which is what keeps its writes per field.
+    /// `GlobalTimingDefaultsCard` is this aggregate's only consumer: it
+    /// commits the whole timing state in one go. The per-event card does NOT
+    /// connect it — it listens to the per-axis signals below instead, which
+    /// is what keeps its writes per field.
     signal valueChanged
     /// Per-axis refinements of `valueChanged`, emitted alongside it (the
     /// specific signal first, then the aggregate). A consumer that
@@ -448,10 +448,7 @@ ColumnLayout {
                 from: settingsController.generalPage.animationDurationMin
                 to: settingsController.generalPage.animationDurationMax
                 stepSize: 10
-                // The separating space is deliberately OUTSIDE the translatable
-                // string: a leading space is invisible in every CAT tool, so a
-                // translator trimming it would silently render "150ms".
-                valueSuffix: " " + i18nc("milliseconds, unit appended to a slider value", "ms")
+                valueSuffix: " ms"
                 accessibleName: i18n("Animation duration")
                 labelWidth: Kirigami.Units.gridUnit * 4
                 value: root.duration
@@ -475,9 +472,11 @@ ColumnLayout {
         // Nor is it hidden in simple mode, which is what living outside the
         // curve-summary block buys: simple mode CAN pin a duration (the
         // slider above is its only timing control), so it needs the way
-        // back. It cannot pin a curve — every curve emitter sits inside the
-        // block simple mode hides — so the curve link stays in there with
-        // them, in Advanced, where such an override can only have been made.
+        // back. It cannot pin a curve: the timing-mode combo sits inside the
+        // hidden block, and so do the only two ways into the curve dialog
+        // (the thumbnail and Customize…), and an invisible item takes no
+        // clicks. So the curve link stays in there with them, in Advanced,
+        // where such an override can only have been made.
         RowLayout {
             visible: root.showOverrideStatus && root.durationOverridden
             Layout.fillWidth: true
