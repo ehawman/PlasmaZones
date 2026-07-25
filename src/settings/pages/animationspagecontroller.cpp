@@ -243,6 +243,17 @@ void AnimationsPageController::refreshProfileStore()
         m_profileStoreRefresher();
 }
 
+void AnimationsPageController::setProfileStoreRefresher(std::function<void()> refresher)
+{
+    m_profileStoreRefresher = std::move(refresher);
+}
+
+void AnimationsPageController::refreshProfileStore() const
+{
+    if (m_profileStoreRefresher)
+        m_profileStoreRefresher();
+}
+
 bool AnimationsPageController::isValidEventPath(const QString& path) const
 {
     if (path.isEmpty())

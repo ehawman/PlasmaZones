@@ -569,63 +569,25 @@ public:
 
     /// Injected by the composition root: brings the process's profile
     /// registry back in line with this controller's directory
-    /// SYNCHRONOUSLY. Run on every path that can REMOVE an override file,
-    /// ahead of the matching `overrideChanged`, once per batch.
+    /// SYNCHRONOUSLY. Called after every override file this controller
+    /// DELETES, before the matching `overrideChanged`.
     ///
     /// The registry is fed by a `ProfileLoader` watching the same
-    /// directory through a 50 ms debounce. The registry itself does catch
-    /// up on its own once that debounce lands; what does not is the PAGE,
-    /// whose only re-read happens synchronously inside the
-    /// `overrideChanged` handler. Without this it samples the pre-delete
-    /// state and never re-samples, which is the per-field revert
-    /// link that appeared to do nothing until the app was reopened.
+    /// directory through a 50 ms debounce, and no rescan signal reaches
+    /// the open page afterwards, so a delete left the registry serving
+    /// the removed profile for the rest of the session. `resolvedProfile`
+    /// reads the user files ahead of the registry, which covers a WRITE
+    /// on its own, but a delete leaves nothing on disk to outrank the
+    /// stale entry — that is the "Revert to inherited" control that
+    /// changed nothing until the settings app was restarted.
     ///
-    /// Removals only. A write is already covered by `resolvedProfile`
-    /// reading the user files ahead of the registry, and writes arrive at
-    /// slider rate during a duration drag, where a synchronous directory
-    /// rescan per tick would be far too expensive. The batch revert paths
-    /// run it whenever their batch MAY have removed a file rather than
-    /// tracking removals individually: a pure-write batch pays one
-    /// redundant rescan per click, which is not worth threading a
-    /// per-file "was deleted" flag through the discard worker to avoid.
+    /// Deletes only. A write is already covered by the disk-first read,
+    /// and writes arrive at slider rate during a duration drag, where a
+    /// synchronous directory rescan per tick would be far too expensive.
     ///
     /// Unset (the default, and every unit test) leaves the controller
     /// purely file-backed, which is already self-consistent.
-    ///
-    /// Deliberately one-sided: no teardown path clears it. Safety rests on
-    /// the QPointer the composition root captures inside the callable, which
-    /// logs and no-ops once the loader is gone rather than degrading
-    /// silently.
     void setProfileStoreRefresher(std::function<void()> refresher);
-
-    /// Forget the cached contents of every user override file.
-    ///
-    /// `resolvedProfile` reads those files off disk and memoises the result
-    /// (see `cachedDiskProfile`), and every mutation this controller performs
-    /// drops the cache itself. This is the entry point for the OTHER writer:
-    /// the profiles directory is a filesystem boundary a user can edit by hand,
-    /// and the page even offers to open it. The composition root connects
-    /// `ProfileLoader::profilesChanged` here so a hand-edited file is picked up
-    /// on the next read instead of serving the pre-edit value for the rest of
-    /// the session. Emits `overrideChanged(QString())` — the tree-wide reload
-    /// broadcast — so an OPEN page re-reads too, rather than only the next one.
-    ///
-    /// The broadcast is suppressed while this controller's own
-    /// `refreshProfileStore()` is on the stack, because the loader's rescan
-    /// re-enters here synchronously and the caller is already about to emit the
-    /// precise per-path signals. External writers are the case this exists for.
-    ///
-    /// One consequence of that suppression is worth knowing. `rescanNow()`
-    /// cancels the loader's pending debounce, so an external edit landing
-    /// inside the debounce window of one of our own writes is folded into the
-    /// same rescan and loses its broadcast. It never loses its invalidation
-    /// (the memo drop below happens before the early return), so no stale value
-    /// is ever served. An already-open card at an unrelated path just stays
-    /// visually stale until something else rebinds it.
-    ///
-    /// Cheap and idempotent: worst case the next read re-parses a few hundred
-    /// bytes per level.
-    void forgetCachedOverrideFiles();
 
 Q_SIGNALS:
     /// Emitted on any successful set/clearOverride, and — with an EMPTY path —
@@ -880,6 +842,9 @@ private:
     /// `mutable` and written from a `const` accessor, so that contract is worth
     /// stating: the async discard worker must never reach it.
     mutable QHash<QString, QVariantMap> m_diskProfileCache;
+
+    /// Run the injected profile-store refresher, if any. No-op otherwise.
+    void refreshProfileStore() const;
 
     PhosphorAnimationShaders::AnimationShaderRegistry* m_shaderRegistry = nullptr;
     ISettings* m_settings = nullptr;

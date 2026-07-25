@@ -148,41 +148,25 @@ QVariantMap AnimationsPageController::resolvedProfile(const QString& path) const
     while (!cur.isEmpty()) {
         QVariantMap source;
         if (isValidEventPath(cur)) {
-            // The user override files this controller writes are read FIRST,
-            // ahead of the registry. The registry is fed by a ProfileLoader
-            // watching this same directory, and that watch is debounced, so
-            // for ~50 ms after any write the registry still holds the pre-edit
-            // entry. The registry does catch up on its own once the debounce
-            // lands; the PAGE does not, because its only re-read runs
-            // synchronously inside the overrideChanged handler this mutation
-            // is about to emit. Registry-first therefore handed that read the
-            // state the user had just left. Disk is what this process wrote,
-            // so disk is the answer. Skipped for non-event paths so a crafted
+            // The user override files this controller writes are read
+            // FIRST, ahead of the registry. The registry is fed by a
+            // ProfileLoader watching this same directory, and that watch is
+            // debounced: for ~50 ms after any write or delete the registry
+            // still holds the pre-edit entry, and nothing re-notifies the
+            // page once the rescan lands. A registry-first read therefore
+            // answered every post-mutation refresh with the state the user
+            // just left — most visibly on "Revert to inherited", where the
+            // file is deleted but the stale registry entry kept serving the
+            // deleted value, so the control did not move until the settings
+            // app was restarted. Disk is what this process just wrote, so
+            // disk is the answer. Skipped for non-event paths so a crafted
             // parent like "../" can't cause a stray file open.
-            //
-            // Cost: a level that HAD a registry entry used to resolve from RAM
-            // with no filesystem I/O at all. Bounded by chain depth (four levels
-            // at the deepest, e.g. window.movement.snapIn), but this function
-            // backs a QML binding that every card in scope re-evaluates on each
-            // overrideChanged, and setOverride emits one of those per write path
-            // per slider tick — so the naive form costs (visible cards x 4)
-            // synchronous opens and parses per tick of a duration drag. The
-            // per-path cache below collapses that back to one read per path per
-            // mutation; see `invalidateDiskProfileCache` for the invalidation
-            // points. The alternative — keeping the RAM read and forcing a
-            // rescan on writes too — costs a full directory re-parse per tick,
-            // which is worse again.
-            //
-            // Sanitised, not raw: the registry path this replaces ran every file
-            // through Profile::fromJson. See `sanitizedProfileMap`.
-            source = cachedDiskProfile(cur);
+            source = readProfileJson(profileFilePath(cur)).toVariantMap();
         }
         if (source.isEmpty() && registry) {
-            // No user file at this level: the registry supplies whatever the
-            // hosting process registered and this controller cannot write —
-            // bundled and system-dir profiles here. (A process that also seeds
-            // shell animation families, i.e. the daemon, would see those too;
-            // the settings app registers none.)
+            // No user file at this level: the registry supplies the
+            // bundled / system-dir profiles and the shell family seeds,
+            // none of which this controller can write.
             const auto entry = registry->resolve(cur);
             if (entry.has_value()) {
                 source = profileToVariantMap(*entry);
@@ -405,6 +389,10 @@ bool AnimationsPageController::clearOverride(const QString& path)
     // listener that mutates would otherwise be measured against a stale read.
     refreshProfileStore();
     const bool nowPending = hasPendingChanges();
+    // Before the signal, not after: the page re-reads resolvedProfile from
+    // inside its overrideChanged handler, and the file this call just deleted
+    // survives in the registry until the loader's debounced rescan lands.
+    refreshProfileStore();
     Q_EMIT overrideChanged(path);
     // Sole emit for this flip now: the snapshot drop inside removeOverrideFile
     // deferred its own.
