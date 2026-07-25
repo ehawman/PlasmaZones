@@ -448,7 +448,7 @@ ColumnLayout {
                 from: settingsController.generalPage.animationDurationMin
                 to: settingsController.generalPage.animationDurationMax
                 stepSize: 10
-                valueSuffix: " ms"
+                valueSuffix: i18nc("milliseconds, appended to a slider value", " ms")
                 accessibleName: i18n("Animation duration")
                 labelWidth: Kirigami.Units.gridUnit * 4
                 value: root.duration

@@ -62,9 +62,7 @@ Kirigami.Dialog {
     signal curveApplied(string curve)
     signal springApplied(real omega, real zeta)
 
-    // Label-free when the host has no event to name (a rule action with no
-    // event selected yet), rather than trailing a dangling preposition.
-    title: eventLabel.length > 0 ? i18nc("@title:window", "Customize curve for %1", eventLabel) : i18nc("@title:window", "Customize curve")
+    title: i18nc("@title:window", "Customize curve for %1", eventLabel)
     preferredWidth: Math.min(Kirigami.Units.gridUnit * 40, parent ? parent.width * 0.85 : Kirigami.Units.gridUnit * 40)
     preferredHeight: Math.min(Kirigami.Units.gridUnit * 32, parent ? parent.height * 0.8 : Kirigami.Units.gridUnit * 32)
     standardButtons: Kirigami.Dialog.Apply | Kirigami.Dialog.Cancel
@@ -221,7 +219,7 @@ Kirigami.Dialog {
                 readonly property bool isElastic: easingPreviewInDialog.curveType.indexOf("elastic") >= 0
 
                 accessibleName: isElastic ? i18n("Overshoot") : i18n("Amplitude")
-                // Mirrors Easing::clampAmplitude — see EasingSettings.qml. Elastic's
+                // Mirrors Easing::clampAmplitude (js/EasingCurve.js). Elastic's
                 // value is its peak and its floor moves with the period.
                 from: isElastic ? Easing.minElasticPeak(easingPreviewInDialog.elasticPeriod) : 0.5
                 to: isElastic ? 2 : 3

@@ -37,12 +37,15 @@
 #include <QTest>
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMetaMethod>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSet>
 
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
 #include <PhosphorAnimation/CurveRegistry.h>
@@ -223,6 +226,148 @@ private Q_SLOTS:
         QVERIFY(foundEditorSnapIn);
         QVERIFY2(editorCategoryFlag, "'editor' should be flagged as a category: it has children");
         QVERIFY2(!editorSnapInCategoryFlag, "'editor.snapIn' is a leaf: not a category");
+    }
+
+    // ─── Simple-page scope contract ───────────────────────────────────────
+
+    /// Every event card on AnimationsSimplePage.qml must fall inside the
+    /// `animations-simple` scope in animationpagescope.cpp. That scope drives
+    /// the page's Reset, Discard and dirty walk, so a card whose path is not
+    /// under one of the scope's roots is silently exempt from all three: the
+    /// user edits it, the page reports itself clean, and Reset leaves it set.
+    ///
+    /// Mirror paths are held to the same contract. A mirror receives every
+    /// write the primary does (AnimationEventCard's group writers loop
+    /// `_writePaths`), so it is exactly as dependent on the scope's roots: a
+    /// mirror declared outside them would be edited by the page, reported clean
+    /// by it, and survive its Reset.
+    ///
+    /// The two lists were previously held together by a comment alone. This
+    /// reads the QML as TEXT (no Qt Quick engine, no page construction) and
+    /// pulls the eventPath and mirrorPaths literals straight out of the
+    /// eventModel, so adding a card or a mirror there without widening the
+    /// scope fails here.
+    ///
+    /// Scope limit, stated plainly: the parse sees `"eventPath": "…"` and
+    /// `"mirrorPaths": [ … ]` string literals only. A path that came from a JS
+    /// expression or a property reference would not be seen, and the page has
+    /// never used one. The count guards below are what stop a rewrite in that
+    /// Every `settingsController.animationsPage.<name>` the settings QML calls
+    /// must actually exist on the controller's meta-object. A plain public
+    /// method is invisible to QML, and the call fails at RUNTIME with a
+    /// TypeError that no build and no C++ test can see — which is exactly how
+    /// a `clearOverridesUnder` call shipped from QML against a method that had
+    /// no Q_INVOKABLE, silently breaking the override toggle.
+    ///
+    /// Scrapes the QML rather than listing names by hand so a new call site is
+    /// covered the day it is written.
+    void everyAnimationsPageCallFromQmlIsReachable()
+    {
+        static const QStringList kQmlRoots{QStringLiteral(P_SOURCE_DIR "/src/settings/qml"),
+                                           QStringLiteral(P_SOURCE_DIR "/kcm")};
+
+        // `animationsPage.foo(` — call sites only. A bare property read is
+        // covered by the same lookup, but restricting to calls keeps the regex
+        // from matching prose in comments.
+        static const QRegularExpression callRe(QStringLiteral("animationsPage\\.([A-Za-z_][A-Za-z0-9_]*)\\s*\\("));
+
+        QSet<QString> called;
+        for (const QString& rootDir : kQmlRoots) {
+            QDirIterator dirIt(rootDir, QStringList{QStringLiteral("*.qml")}, QDir::Files,
+                               QDirIterator::Subdirectories);
+            while (dirIt.hasNext()) {
+                const QString src = readFile(dirIt.next());
+                auto it = callRe.globalMatch(src);
+                while (it.hasNext())
+                    called.insert(it.next().captured(1));
+            }
+        }
+
+        // Non-vacuity floor: the animations QML calls well over a dozen of
+        // these. A collapse to a handful means the scrape broke, not that the
+        // call sites went away.
+        QVERIFY2(
+            called.size() >= 15,
+            qPrintable(QStringLiteral("scraped only %1 animationsPage calls from the QML tree").arg(called.size())));
+
+        AnimationsPageController c;
+        const QMetaObject* meta = c.metaObject();
+        QStringList unreachable;
+        for (const QString& name : called) {
+            const QByteArray raw = name.toUtf8();
+            if (meta->indexOfProperty(raw.constData()) >= 0)
+                continue;
+            // By NAME, not signature: indexOfMethod needs an exact parameter
+            // list, and QML reaches these through every overload.
+            bool found = false;
+            for (int i = 0; i < meta->methodCount() && !found; ++i)
+                found = meta->method(i).name() == raw;
+            if (!found)
+                unreachable.append(name);
+        }
+        QVERIFY2(unreachable.isEmpty(),
+                 qPrintable(QStringLiteral("QML calls these, but they are absent from the meta-object "
+                                           "(missing Q_INVOKABLE / Q_PROPERTY): %1")
+                                .arg(unreachable.join(QStringLiteral(", ")))));
+    }
+
+    /// style from turning this into a test that asserts nothing.
+    void simpleScopeCoversEverySimplePageCard()
+    {
+        const QString qmlPath =
+            QStringLiteral(P_SOURCE_DIR "/src/settings/qml/pages/animations/AnimationsSimplePage.qml");
+        const QString src = readFile(qmlPath);
+        QVERIFY2(!src.isEmpty(), qPrintable(QStringLiteral("could not read ") + qmlPath));
+
+        static const QRegularExpression re(QStringLiteral("\"eventPath\"\\s*:\\s*\"([^\"]+)\""));
+        QStringList cardPaths;
+        auto it = re.globalMatch(src);
+        while (it.hasNext())
+            cardPaths.append(it.next().captured(1));
+
+        // The page hosts five grouped cards today. A drop below that means the
+        // regex or the file stopped matching rather than that a card was
+        // removed, and the loop below would then pass vacuously.
+        QVERIFY2(cardPaths.size() >= 5,
+                 qPrintable(QStringLiteral("parsed only %1 eventPath literals from AnimationsSimplePage.qml")
+                                .arg(cardPaths.size())));
+
+        // Mirrors: pull each `"mirrorPaths": [...]` array body, then the string
+        // literals inside it. Checked against the same scope and reported
+        // through the same list as the primaries, since the consequence of an
+        // out-of-scope mirror is identical.
+        static const QRegularExpression mirrorArrayRe(QStringLiteral("\"mirrorPaths\"\\s*:\\s*\\[([^\\]]*)\\]"));
+        static const QRegularExpression mirrorEntryRe(QStringLiteral("\"([^\"]+)\""));
+        QStringList mirrorPaths;
+        auto arrayIt = mirrorArrayRe.globalMatch(src);
+        while (arrayIt.hasNext()) {
+            const QString body = arrayIt.next().captured(1);
+            auto entryIt = mirrorEntryRe.globalMatch(body);
+            while (entryIt.hasNext())
+                mirrorPaths.append(entryIt.next().captured(1));
+        }
+
+        // One mirror on the page today (the combined opened & closed card). Its
+        // own non-vacuity floor, so a rewrite that stopped matching mirrors
+        // fails here rather than silently checking the primaries alone.
+        QVERIFY2(mirrorPaths.size() >= 1,
+                 qPrintable(QStringLiteral("parsed only %1 mirrorPaths literals from AnimationsSimplePage.qml")
+                                .arg(mirrorPaths.size())));
+        cardPaths.append(mirrorPaths);
+
+        const AnimationPageScope scope = animationPageScope(QStringLiteral("animations-simple"));
+        QCOMPARE(scope.kind, AnimationPageScope::EventSubtree);
+        // Collected rather than QVERIFY'd per row: a QVERIFY failure aborts the
+        // slot, so the first out-of-scope card would hide every other one and
+        // widening the scope would turn into a one-at-a-time hunt.
+        QStringList outOfScope;
+        for (const QString& path : cardPaths) {
+            if (!animationPathInScope(path, scope))
+                outOfScope.append(path);
+        }
+        QVERIFY2(outOfScope.isEmpty(),
+                 qPrintable(QStringLiteral("simple-page cards outside the animations-simple scope: ")
+                            + outOfScope.join(QLatin1String(", "))));
     }
 
     // ─── Override CRUD ────────────────────────────────────────────────────
