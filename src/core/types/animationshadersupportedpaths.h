@@ -15,16 +15,17 @@ namespace PlasmaZones {
 /// Leaf event paths the daemon's overlay service AND the KWin effect
 /// actually resolve a shader effect for, by one of three mechanisms:
 /// a @c resolveShaderEffect(tree, ...) call inside one of
-/// @c OverlayService::buildOsdConfig / @c buildLayoutPickerConfig /
+/// the @c build*Config factories in @c src/daemon/overlayservice/animation_config.cpp
+/// (@c buildOsdConfig / @c buildLayoutPickerConfig /
 /// @c buildZoneSelectorConfig / @c buildSnapAssistConfig /
 /// @c buildCheatsheetConfig; a
 /// @c tryBeginShaderForEvent(...) call under
 /// @c kwin-effect/plasmazoneseffect/ (window_lifecycle for the open, close and
 /// focus legs, window_connections for move and maximize, daemon_apply for
 /// minimize); or a
-/// @c resolveShaderWithDefault(tree, ...) call, which drives the
+/// @c resolveShaderWithDefault(tree, ...) call, which drives both the
 /// screen-level desktop legs from
-/// @c kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp, the snap geometry
+/// @c kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp and the snap geometry
 /// legs through @c applyWindowGeometry in
 /// @c kwin-effect/plasmazoneseffect/drag_snap.cpp, and the read-only
 /// @c packOwnsEvent predicate inside @c syncStockEffectSuppression

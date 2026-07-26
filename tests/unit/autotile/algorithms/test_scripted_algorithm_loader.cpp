@@ -58,9 +58,8 @@ private:
                         QStringLiteral("script:notile"),   QStringLiteral("script:wellformed")};
         // The per-directory cap slot writes cap+N numbered scripts. Covered by
         // range rather than by name so a change to the fixture size cannot
-        // silently leave ids behind; the bound derives from the same constant
-        // the spray slot uses (kCap + kExtra there).
-        for (int i = 0; i < PhosphorTiles::ScriptedAlgorithmLoader::MaxWatchedFilesPerDir + 10; ++i)
+        // silently leave ids behind.
+        for (int i = 0; i < 120; ++i)
             ids.append(QStringLiteral("script:spray-%1").arg(i, 3, 10, QLatin1Char('0')));
         return ids;
     }
@@ -79,16 +78,7 @@ private Q_SLOTS:
 
     void cleanupTestCase()
     {
-        QStringList ids{QStringLiteral("script:gamma"), QStringLiteral("script:valid-name"),
-                        QStringLiteral("script:shared"), QStringLiteral("script:ephemeral"),
-                        QStringLiteral("script:mutable")};
-        // The per-directory cap slot writes cap+N numbered scripts; unregister
-        // every id it could have registered rather than a hand-kept prefix of
-        // them, or a cap regression leaks entries into the process-shared
-        // registry and fails an unrelated slot later.
-        for (int i = 0; i < 120; ++i)
-            ids.append(QStringLiteral("script:spray-%1").arg(i, 3, 10, QLatin1Char('0')));
-        cleanupScriptedAlgorithms(ids);
+        cleanupScriptedAlgorithms(allRegisteredIds());
     }
 
     /**

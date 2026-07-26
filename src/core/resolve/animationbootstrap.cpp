@@ -251,19 +251,20 @@ void seedShellAnimationFamilies(PhosphorAnimation::PhosphorProfileRegistry& regi
         // highlight family root inherits the widget OutCubic feel.
         {QLatin1StringView{"widget.zoneHighlight"}, QLatin1StringView{"widget-out"}, 200.0},
 
-        // No `desktop.*` motion seeds. A seed here would no longer shadow the
-        // user's global slider on the effect side — settingsadaptor's
-        // `motionProfileTree` getter uses `snapshotExcludingLowPrecedence()`,
-        // and both composition roots install this function's owner tag as the
-        // registry's low-precedence tag, so seed-owned entries are excluded
-        // from the published tree by construction (that filter is exactly why
-        // the `window` and `window.appearance.close` seeds above are safe).
-        // The surviving reasons are simpler: the desktop transitions are
-        // designed to INHERIT the animator's global profile so the global
-        // slider retimes them (see the desktopChanged and
-        // showingDesktopChanged handlers in lifecycle_wiring.cpp), and seeds
-        // exist to preserve prior bundled-JSON character — these transitions
-        // are new, so there is no prior tuning to preserve.
+        // No `desktop.*` motion seeds — and NOT because a seed here would be
+        // unread. It would be read: the daemon runs this same function on its
+        // own registry (daemon.cpp), and settingsadaptor's `motionProfileTree`
+        // getter flattens that registry's snapshot into the tree the
+        // kwin-effect fetches over D-Bus, where every non-`Global` path becomes
+        // an OVERRIDE. An override beats the caller's base in overlayChainOnto,
+        // so a `desktop` seed would shadow the user's global animation duration
+        // and curve for both desktop legs — and the desktop transitions are
+        // specifically designed to INHERIT them, so that the global slider
+        // retimes them (see the desktopChanged and showingDesktopChanged
+        // handlers in lifecycle_wiring.cpp). Unseeded, they fall through to the
+        // animator's global profile, which is the contract. Seeds also exist to
+        // preserve prior bundled-JSON character, and these transitions are new:
+        // there is no prior tuning to preserve.
     }};
 
     for (const auto& seed : seeds) {

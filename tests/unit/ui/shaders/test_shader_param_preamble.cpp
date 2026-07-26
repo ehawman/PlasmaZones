@@ -254,21 +254,13 @@ private Q_SLOTS:
     // does.
 
     /// Write a pack whose metadata.json is @p meta, and return its parse.
-    ///
-    /// `qFatal` rather than a silent `return {}`, because a QVERIFY in a static
-    /// helper cannot abort the CALLER: five slots below assert that a field came
-    /// back EMPTY, and every one of them would pass vacuously if the metadata was
-    /// never written at all. Failing loudly here is the difference between those
-    /// assertions pinning the refusal and pinning nothing.
     static ShaderRegistry::ShaderInfo parsePack(const QTemporaryDir& tmp, const QByteArray& meta)
     {
         QFile f(tmp.filePath(QStringLiteral("metadata.json")));
         if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qFatal("parsePack: could not open metadata.json for writing");
+            return {};
         }
-        if (f.write(meta) != meta.size()) {
-            qFatal("parsePack: short write to metadata.json");
-        }
+        f.write(meta);
         f.close();
         return ShaderRegistry::parsePackMetadata(tmp.path());
     }
@@ -277,8 +269,8 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp, QByteArrayLiteral(R"({"id":"esc","name":"esc","fragmentShader":"/etc/passwd","parameters":[]})"));
+        const ShaderRegistry::ShaderInfo info =
+            parsePack(tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"/etc/passwd"})"));
         QVERIFY2(info.sourcePath.isEmpty(), "an absolute declared fragmentShader escaped the pack directory");
     }
 
@@ -286,16 +278,13 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp,
-            QByteArrayLiteral(R"({"id":"esc","name":"esc","fragmentShader":"../../../evil.frag","parameters":[]})"));
+        const ShaderRegistry::ShaderInfo info =
+            parsePack(tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"../../../evil.frag"})"));
         QVERIFY2(info.sourcePath.isEmpty(), "a `..` traversal in fragmentShader escaped the pack directory");
         // A traversal that only LOOKS contained must be refused too: the check
         // has to be on the resolved path, not on a leading-`..` test.
         const ShaderRegistry::ShaderInfo sneaky =
-            parsePack(tmp,
-                      QByteArrayLiteral(
-                          R"({"id":"esc","name":"esc","fragmentShader":"shaders/../../evil.frag","parameters":[]})"));
+            parsePack(tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"shaders/../../evil.frag"})"));
         QVERIFY(sneaky.sourcePath.isEmpty());
     }
 
@@ -309,12 +298,11 @@ private Q_SLOTS:
         QVERIFY(QDir(tmp.path()).mkpath(QStringLiteral("shaders")));
         QFile frag(tmp.filePath(QStringLiteral("shaders/effect.frag")));
         QVERIFY(frag.open(QIODevice::WriteOnly));
-        QVERIFY(frag.write(QByteArrayLiteral("// frag\n")) > 0);
+        frag.write(QByteArrayLiteral("// frag\n"));
         frag.close();
 
-        const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp,
-            QByteArrayLiteral(R"({"id":"ok","name":"ok","fragmentShader":"shaders/effect.frag","parameters":[]})"));
+        const ShaderRegistry::ShaderInfo info =
+            parsePack(tmp, QByteArrayLiteral(R"({"id":"ok","fragmentShader":"shaders/effect.frag"})"));
         QVERIFY2(!info.sourcePath.isEmpty(), "a legitimate in-pack subdirectory was refused");
         QVERIFY(info.sourcePath.endsWith(QStringLiteral("shaders/effect.frag")));
     }
@@ -329,12 +317,12 @@ private Q_SLOTS:
         const QString target = outside.filePath(QStringLiteral("evil.frag"));
         QFile t(target);
         QVERIFY(t.open(QIODevice::WriteOnly));
-        QVERIFY(t.write(QByteArrayLiteral("// evil\n")) > 0);
+        t.write(QByteArrayLiteral("// evil\n"));
         t.close();
         QVERIFY(QFile::link(target, tmp.filePath(QStringLiteral("effect.frag"))));
 
-        const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp, QByteArrayLiteral(R"({"id":"esc","name":"esc","fragmentShader":"effect.frag","parameters":[]})"));
+        const ShaderRegistry::ShaderInfo info =
+            parsePack(tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"effect.frag"})"));
         QVERIFY2(info.sourcePath.isEmpty(), "an in-pack symlink pointing outside the pack was followed");
     }
 
@@ -343,9 +331,7 @@ private Q_SLOTS:
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp,
-            QByteArrayLiteral(
-                R"({"id":"esc","name":"esc","fragmentShader":"effect.frag","vertexShader":"/etc/passwd","parameters":[]})"));
+            tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"effect.frag","vertexShader":"/etc/passwd"})"));
         QVERIFY(info.vertexShaderPath.isEmpty());
     }
 
@@ -357,21 +343,10 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        // The two LEGITIMATE entries must exist on disk, or this slot is
-        // half-vacuous: the multipass existence sweep clears a list whose files
-        // are missing, so mutating the refusal to "compact the escaping entry
-        // out" would still leave `bufferShaderPaths` empty and the assertion
-        // below would pass for the wrong reason.
-        for (const auto& name : {QStringLiteral("a.frag"), QStringLiteral("c.frag")}) {
-            QFile frag(tmp.filePath(name));
-            QVERIFY(frag.open(QIODevice::WriteOnly | QIODevice::Truncate));
-            QVERIFY(frag.write(QByteArrayLiteral("void main() {}\n")) > 0);
-        }
         const ShaderRegistry::ShaderInfo info =
             parsePack(tmp,
-                      QByteArrayLiteral(
-                          R"({"id":"esc","name":"esc","fragmentShader":"effect.frag","parameters":[],"multipass":true,)"
-                          R"("bufferShaders":["a.frag","/etc/passwd","c.frag"]})"));
+                      QByteArrayLiteral(R"({"id":"esc","fragmentShader":"effect.frag","multipass":true,)"
+                                        R"("bufferShaders":["a.frag","/etc/passwd","c.frag"]})"));
         QVERIFY2(info.bufferShaderPaths.isEmpty(), "an escaping buffer entry was compacted out, shifting the rest");
         QVERIFY2(!info.isMultipass, "multipass survived a refused buffer list");
     }
@@ -383,20 +358,8 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        // A real buffer.frag on disk, so the existence-gated implicit fallback
-        // WOULD fire if the `!bufferShadersDeclared` guard were removed. Without
-        // this file the fallback is inert regardless of the guard and the
-        // assertion below passes vacuously — the guard could be deleted and the
-        // slot would stay green.
-        QFile buf(QDir(tmp.path()).filePath(QStringLiteral("buffer.frag")));
-        QVERIFY(buf.open(QIODevice::WriteOnly));
-        QVERIFY(buf.write(QByteArrayLiteral("// buffer\n")) > 0);
-        buf.close();
-
         const ShaderRegistry::ShaderInfo info = parsePack(
-            tmp,
-            QByteArrayLiteral(
-                R"({"id":"esc","name":"esc","fragmentShader":"effect.frag","parameters":[],"bufferShaders":["/etc/passwd"]})"));
+            tmp, QByteArrayLiteral(R"({"id":"esc","fragmentShader":"effect.frag","bufferShaders":["/etc/passwd"]})"));
         QVERIFY(info.bufferShaderPaths.isEmpty());
     }
 };

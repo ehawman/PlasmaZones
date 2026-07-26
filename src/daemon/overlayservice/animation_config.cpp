@@ -148,11 +148,9 @@ QVariantMap shaderParametersFor(const PAS::ShaderProfile& resolved, const QStrin
 /// without a registered config fall back to AnimatedValue's library
 /// default (150 ms OutCubic), same as a missing-profile lookup.
 ///
-/// Load-bearing, not documentation, for ONE surface: ZoneOverlay has no
-/// per-role config and genuinely routes through the animator, so this default is
-/// the motion it gets. ShaderPreview also has no config but never touches the
-/// animator at all (it is shown imperatively), so it merely RESOLVES to this if
-/// anything asks. The registration site below names both.
+/// Load-bearing, not documentation: two surface types deliberately have no
+/// per-role config and reach the animator through this default. The
+/// registration site below names them and says why.
 PAL::SurfaceAnimator::Config buildDefaultConfig()
 {
     return PAL::SurfaceAnimator::Config{};
