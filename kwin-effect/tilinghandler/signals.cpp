@@ -286,17 +286,12 @@ void TilingHandler::slotScreensChanged(const QStringList& screenIds, bool isDesk
         } else {
             QSet<QString> windowsOnRemovedScreens;
             for (KWin::EffectWindow* w : windows) {
-                // isDeleted: close-grabbed dying windows linger in the
-                // stacking order — getWindowId on them would re-pollute the
-                // scrubbed id caches (same hazard as the batch loop in
-                // wiring.cpp).
                 if (w && !w->isDeleted() && removed.contains(m_effect->getWindowScreenId(w))) {
-                    // Only restore borders for windows on the CURRENT desktop
-                    // AND activity. Windows in other contexts may still be
-                    // autotiled and must keep their borderless state —
-                    // restoring them here would leak title bars into those
-                    // contexts' autotile sessions.
-                    if (!w->isOnCurrentDesktop() || !w->isOnCurrentActivity()) {
+                    // Only restore borders for windows on the CURRENT desktop.
+                    // Windows on other desktops may still be autotiled and must keep
+                    // their borderless state — restoring them here would leak title bars
+                    // into other desktops' autotile sessions.
+                    if (!w->isOnCurrentDesktop()) {
                         continue;
                     }
                     // Skip sticky (all-desktops) and multi-desktop windows when
@@ -332,7 +327,7 @@ void TilingHandler::slotScreensChanged(const QStringList& screenIds, bool isDesk
                 QStringList autotileOrder;
                 for (KWin::EffectWindow* w : windows) {
                     if (w && !w->isDeleted() && m_effect->shouldHandleWindow(w) && w->isOnCurrentDesktop()
-                        && w->isOnCurrentActivity() && m_effect->getWindowScreenId(w) == screenId) {
+                        && m_effect->getWindowScreenId(w) == screenId) {
                         autotileOrder.append(m_effect->getWindowId(w));
                     }
                 }
@@ -344,8 +339,7 @@ void TilingHandler::slotScreensChanged(const QStringList& screenIds, bool isDesk
             // Unmaximize monocle windows on removed screens so they return to
             // normal geometry when resnapped or restored.
             for (KWin::EffectWindow* w : windows) {
-                if (!w || w->isDeleted() || !m_effect->shouldHandleWindow(w) || !w->isOnCurrentDesktop()
-                    || !w->isOnCurrentActivity()) {
+                if (!w || w->isDeleted() || !m_effect->shouldHandleWindow(w) || !w->isOnCurrentDesktop()) {
                     continue;
                 }
                 const QString screenId = m_effect->getWindowScreenId(w);
@@ -703,9 +697,8 @@ void TilingHandler::slotWindowFloatingChanged(const QString& windowId, bool isFl
 
 void TilingHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
 {
-    // isDeleted: the edge can race close teardown (Deleted shell), and
-    // proceeding would repollute the scrubbed id caches and arm a debounce
-    // for a corpse.
+    // isDeleted: same close-grab hazard the fullscreen slot documents — a
+    // dying window can still fire state signals during its close animation.
     if (!w || w->isDeleted() || !m_effect->shouldHandleWindow(w) || !m_effect->isTileableWindow(w)) {
         return;
     }
@@ -937,7 +930,8 @@ void TilingHandler::slotWindowMinimizedChanged(KWin::EffectWindow* w)
 
 void TilingHandler::slotWindowMaximizedStateChanged(KWin::EffectWindow* w, bool horizontal, bool vertical)
 {
-    if (m_suppressMaximizeChanged || !w) {
+    // isDeleted: same close-grab hazard the fullscreen slot documents.
+    if (m_suppressMaximizeChanged || !w || w->isDeleted()) {
         return;
     }
     const QString windowId = m_effect->getWindowId(w);

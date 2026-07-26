@@ -223,6 +223,12 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
                 return;
             }
             m_trackedScreenPerWindow[safeW] = newScreenId;
+            // A VS crossing changes the same rule-match inputs the physical
+            // outputChanged handler invalidates for (screenId, and the Mode
+            // stamp when the two VSes run different engines) — without this
+            // a Mode/screen-pinned appearance rule keeps its stale cached
+            // verdict after a cross-VS transfer.
+            invalidateRuleCacheForStateChange(getWindowId(safeW));
 
             // A virtual-screen crossing stales this window's cached rule verdict
             // exactly like the physical cross-screen move above: ScreenId,
