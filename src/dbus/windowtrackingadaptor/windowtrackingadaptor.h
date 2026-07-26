@@ -851,13 +851,19 @@ public:
     /// are handled by the snap placement directive, not here.
     QString applyOpenRoutingForTiling(const QString& windowId, const QString& screenId);
 
-    /// Engine-neutral RouteToScreen: if a matched rule pins @p windowId to a
-    /// different monitor, move the window there free. The route is honoured
-    /// whether or not the same rule also carries SnapToZone — a route + snap
-    /// normally places on the target through the snap placement directive and
-    /// never reaches here, but calculateSnapToPlacementRule declines whenever the
-    /// routed target is not in Snapping mode or resolves no layout, ordinal or
-    /// geometry, and those declines land here with nothing placed.
+    /// The canonical form of @p windowId as the window registry sees it, for
+    /// sibling adaptors that key per-window state and must agree with this
+    /// adaptor on identity. Window ids reach the daemon in both a raw
+    /// compositor form and the registry's canonical form for the same window
+    /// (a class-mutating app renames mid-life), so any map keyed on the
+    /// caller-supplied id splits into two independent entries. Returns
+    /// @p windowId unchanged when no registry is wired.
+    QString canonicalWindowId(const QString& windowId) const;
+
+    /// Engine-neutral RouteToScreen for a BARE route (no SnapToZone): if a matched
+    /// rule pins @p windowId to a different monitor and the rule carries no
+    /// SnapToZone (a route + snap is placed by the snap placement directive, which
+    /// resolves the zones ON the target screen), move the window there free.
     /// Translates the window's current frame geometry onto the target screen's
     /// available area (preserving its relative position, clamped to fit) and emits
     /// applyGeometryRequested with an empty zone id (a free placement, no snap

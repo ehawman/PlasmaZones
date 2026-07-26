@@ -230,25 +230,17 @@ bool WindowTrackingAdaptor::relayWindowFloatingChanged(const QString& windowId, 
     // doc: every emission channel must keep m_broadcastFloating equal to what
     // subscribers last heard, or the gate turns from a dedup into a
     // suppressor of genuine changes. setWindowFloating delegates here too.
-    // DELIBERATE divergence: the dedup keys on the CANONICAL (shadow) id so a
-    // class-mutated window dedups as one window, while the signal carries the
-    // CALLER'S raw id — subscribers resolve raw ids through their own
-    // canonicalization, and rewriting the id here would desync them from the
-    // other per-window signals on the same edge.
-    const QString shadowId = shadowWindowId(windowId);
-    // Absent entry NEVER counts as a match. The map is populated only by this
-    // relay, so after a daemon restart it is empty while WTS has restored
-    // floating windows and subscribers still believe "floating" — treating
-    // absent as false would swallow the first genuine unfloat entirely (no
-    // signal, and via setWindowFloating's early return no state-change
-    // emission or capture refresh either). The cost is one redundant
-    // broadcast per window on its first relay, which subscribers absorb
-    // idempotently.
-    const auto it = m_broadcastFloating.constFind(shadowId);
-    if (it != m_broadcastFloating.constEnd() && it.value() == floating) {
+    //
+    // The gate is keyed on the CANONICAL id: callers reach here with both raw
+    // effect ids and canonical engine-relay ids for the same window, and a
+    // raw-keyed gate would keep two independent last-broadcast states that
+    // each fail to dedup the other's emissions. The signal still carries the
+    // caller's id form, which is what subscribers match their own state on.
+    const QString gateKey = m_service->canonicalizeForLookup(windowId);
+    if (m_broadcastFloating.value(gateKey, false) == floating) {
         return false;
     }
-    m_broadcastFloating[shadowId] = floating;
+    m_broadcastFloating[gateKey] = floating;
     Q_EMIT windowFloatingChanged(windowId, floating, screenId);
     return true;
 }
