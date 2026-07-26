@@ -58,11 +58,11 @@ public:
     /// callback leaves no bookkeeping behind.
     void schedule(const QString& windowId, int intervalMs, std::function<void()> fire)
     {
-        // Supersede any pending entry FIRST: a bare insert would orphan the
-        // old entry's still-running timer, whose firing lambda would then
-        // consume (and delete) the NEW entry and run the stale callback in
-        // its place. Callers currently gate with contains()/cancel at every
-        // site; this makes the contract structural instead of by convention.
+        // Enforce one-pending-commit-per-window AT THE CLASS, not by caller
+        // convention: a double-schedule would otherwise leave the OLD timer
+        // alive to consume the (rekeyed) entry, deleteLater the NEW timer,
+        // and run the stale callback. Callers that want "an existing pending
+        // commit wins" still gate on contains() before calling.
         cancel(windowId);
         auto* timer = new QTimer(m_owner);
         timer->setSingleShot(true);

@@ -685,22 +685,14 @@ QString WindowTrackingAdaptor::applyOpenRoutingForTiling(const QString& windowId
             destDesktop = d;
         }
     }
-    // Live ActivityManager, not the registry's pushed mirror — the same source
-    // buildContextualRuleQuery reads for ActiveLayout, and for the same reason: the
-    // mirror is written from the activity-switch handler alone, so between a real
-    // switch and that handler running it names the previous activity and this gate
-    // would read the wrong screen's mode. Scope note: this file's two readers are
-    // converted; other daemon consumers (ScreenModeRouter::modeFor, the
-    // persistence restore path) still read the pushed mirrors, so no file-wide
-    // coherence is claimed here.
-    if (m_layoutManager->modeForScreen(target, destDesktop,
-                                       PhosphorWorkspaces::ActivityManager::currentActivityOrEmpty(m_activityManager))
-        != PhosphorZones::AssignmentEntry::Mode::Autotile) {
+    const auto targetMode = m_layoutManager->modeForScreen(target, destDesktop, m_layoutManager->currentActivity());
+    if (targetMode != PhosphorZones::AssignmentEntry::Mode::Autotile
+        && targetMode != PhosphorZones::AssignmentEntry::Mode::Scrolling) {
         qCDebug(lcDbusWindow) << "applyOpenRoutingForTiling: RouteToScreen target" << target
-                              << "is not in autotile mode — not redirecting" << windowId;
+                              << "is not in a tiling-family mode — not redirecting" << windowId;
         return QString();
     }
-    qCInfo(lcDbusWindow) << "applyOpenRoutingForTiling: routing" << windowId << "to autotile screen" << target;
+    qCInfo(lcDbusWindow) << "applyOpenRoutingForTiling: routing" << windowId << "to engine-managed screen" << target;
     Q_EMIT windowOutputMoveExpected(windowId, target);
     return target;
 }

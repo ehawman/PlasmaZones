@@ -928,20 +928,12 @@ void LayoutAdaptor::setAssignmentEntry(const QString& screenId, int virtualDeskt
         }
     }
 
-    // Reject an out-of-range mode like every other argument on this boundary
-    // (screenId / layout uuid / algorithm are validated-and-refused): a silent
-    // clamp would mis-map a caller's typo — or a future third mode — to
-    // Autotile.
-    if (mode < 0 || mode > 1) {
-        qCWarning(lcDbusLayout) << "setAssignmentEntry: mode out of range:" << mode;
-        return;
-    }
-
-    // The desktop was the one argument the comment above claimed to cover but
-    // did not. 0 is legal here (the documented screen-level entry); a negative
-    // number names a context nothing resolves, and persisting a rule for it grows
-    // the rule set with entries no cascade will ever read.
-    if (!validateDesktopNumber(virtualDesktop, QStringLiteral("set assignment entry"), /*allowZero=*/true)) {
+    // Reject rather than clamp: clamping an unknown future mode int to the
+    // nearest enumerator would silently apply the WRONG engine (this bug
+    // shipped once — Scrolling(2) was clamped to Autotile(1) and the third
+    // mode button applied Tiling).
+    if (mode < 0 || mode > static_cast<int>(PhosphorZones::AssignmentEntry::Scrolling)) {
+        qCWarning(lcDbusLayout) << "setAssignmentEntry: out-of-range mode" << mode << "for" << resolvedId;
         return;
     }
 
