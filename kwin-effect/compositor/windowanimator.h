@@ -106,21 +106,8 @@ public:
     // 100000). These clamp a profile that arrived over D-Bus, on the
     // compositor's paint path, where a legal-but-absurd value costs frames
     // rather than a rejected file. A minDistance past either bound means the
-    // same thing ("never animate").
-    //
-    // `kMaxDurationMs` is a BACKSTOP, not the operative bound: every producer
-    // already clamps into the transition-lifetime envelope [50, 2000] before a
-    // value can reach here (the global path in daemon_settings.cpp, the
-    // per-window override in shader_config_dbus.cpp), so no value in
-    // (2000, 10000] is currently reachable. It is kept deliberately, because a
-    // future producer that skipped its own clamp should hit something here
-    // rather than nothing — but if one ever does, this bound and the 2000 ms
-    // lifetime envelope will disagree, and the envelope is the one that matters.
-    //
-    // `sequenceMode` and `staggerInterval` are deliberately NOT clamped: neither
-    // is read on this path (the effect's cascade uses applyStaggeredOrImmediate),
-    // so there is nothing for a bad value to corrupt. Add a clamp here the moment
-    // one of them gains a consumer.
+    // same thing ("never animate"), but a duration between 10 s and the
+    // library ceiling is legal upstream and IS clamped here.
     static constexpr qreal kMaxDurationMs = 10000.0;
     static constexpr int kMaxMinDistancePx = 10000;
 

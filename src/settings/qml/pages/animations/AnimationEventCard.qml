@@ -124,13 +124,8 @@ Item {
     /// to commit a snapshot of the inherited values just to stay visually on
     /// (overrideEnabled is derived from stored state), which silently pinned
     /// a copy of the Global curve and duration the moment it was flipped.
-    /// Set by the toggle's ON path AND by a successful per-field revert (which
-    /// would otherwise collapse the editor the user is working in, once the
-    /// last stored field goes). Cleared by the toggle's OFF path, and by
-    /// `refreshFromTree` when an EXTERNAL clear moves `overrideEnabled` from
-    /// true to false — a transition, not just a false reading, because the
-    /// broadcasts every card accepts would otherwise close an editor another
-    /// card's edit had nothing to do with. Not persisted.
+    /// Cleared by the toggle's OFF path, and by `refreshFromTree` when an
+    /// EXTERNAL clear drops the stored state out from under it. Not persisted.
     property bool _editingTiming: false
     /// "The timing editor is open." Spelled once, because it drives the toggle,
     /// the section's visibility AND both edit guards — a fifth site that
@@ -385,6 +380,9 @@ Item {
         return writers._refreshMirrorDivergence.apply(writers, arguments);
     }
 
+    // Never read by name — the forwarders above go through the `writers` id.
+    // The property exists to give the object an owner so it lives as long as
+    // the card. Deleting it as "unused" takes every group writer with it.
     readonly property AnimationEventCardWriters _writers: AnimationEventCardWriters {
         id: writers
 
@@ -515,22 +513,10 @@ Item {
         // Discard, a profile switch, another surface writing this path — drops
         // overrideEnabled without touching the latch, leaving the toggle
         // reading ON and the timing section open over a card that stores
-        // nothing.
-        //
-        // Gated on a true→false TRANSITION, not on the current value. Both
-        // signal handlers refresh far more often than this card changes: the
-        // shader signal is a path-agnostic broadcast every card accepts, and
-        // onOverrideChanged accepts any ancestor path. Testing
-        // `!overrideEnabled` alone therefore closed the timing editor of a card
-        // the user had just latched open whenever ANY other card on the page
-        // was edited.
-        //
-        // Own writes are excluded via `selfDriven` on top of that: a per-field
-        // revert that happens to clear the last field must not close the editor
-        // under the user mid-edit. The `_committing` latches cannot stand in
-        // for it — every writer clears them before it refreshes, so they are
-        // always false by the time this runs.
-        if (wasEnabled && !root.overrideEnabled && !selfDriven)
+        // nothing. Own writes are excluded: a per-field revert that happens to
+        // clear the last field must not close the editor under the user
+        // mid-edit.
+        if (!root.overrideEnabled && !root._committing && !root._committingShader)
             root._editingTiming = false;
         // Effective values feed the controls. With no direct override the
         // controls preview the resolved profile from the parent chain.

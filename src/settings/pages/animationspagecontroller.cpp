@@ -13,7 +13,6 @@
 #include "settings/stores/shadersetstore.h"
 
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
-#include <PhosphorAnimation/Profile.h>
 #include <PhosphorAnimation/ProfilePaths.h>
 #include <PhosphorAnimation/ShaderProfileTree.h>
 
@@ -115,7 +114,6 @@ AnimationsPageController::AnimationsPageController(PhosphorAnimationShaders::Ani
                                       this);
 
     m_lastHadPendingChanges = hasPendingChanges();
-    m_lastStockSuppressedEvents = stockSuppressedEvents();
     // CLAUDE.md: only emit a signal when the value actually changed. The
     // sub-services and the mutators raise pendingChangesChanged unconditionally
     // (a no-op revert, a refused write), so gate the outward dirtyChanged on an
@@ -321,9 +319,11 @@ bool AnimationsPageController::dropFileSnapshotIfUnchanged(const QString& filePa
         return false;
     }
 
-    // Only sampled when we might emit: hasPendingChanges() returns two
-    // ShaderProfileTree values BY VALUE and compares them, and the Defer path
-    // (one call per file in a batch clear) never uses the result.
+    // Sampled before the removal so the emit below can compare against it.
+    // It is always true on the Emit path — `m_pendingFileSnapshots` still holds
+    // this file, so hasPendingChanges() takes its non-empty early-out — but it
+    // is written as a sample rather than a hardcoded true so the comparison
+    // below survives any future change to what makes the page dirty.
     const bool wasPending = signalPolicy == SnapshotDropSignal::Emit && hasPendingChanges();
     m_pendingFileSnapshots.remove(filePath);
     // Sole owner of the signal for this transition: the sub-services used to

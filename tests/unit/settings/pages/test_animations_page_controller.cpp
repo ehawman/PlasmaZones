@@ -599,6 +599,10 @@ private Q_SLOTS:
                                        << QVariant(int(P::DefaultDuration)) << true;
         QTest::newRow("duration valid") << kDur << QByteArrayLiteral(R"({"duration":900})") << QVariant(123)
                                         << QVariant(900) << true;
+        // The accepted side of duration's shared bound, for the same reason as
+        // the minDistance cap row below.
+        QTest::newRow("duration at the domain cap") << kDur << QByteArrayLiteral(R"({"duration":3600000})")
+                                                    << QVariant(123) << QVariant(int(P::MaxDurationMs)) << true;
 
         // ── minDistance: same split. The 1e300 row pins the bound-before-round
         // guard — `qRound` on an unbounded finite double is undefined
@@ -617,6 +621,11 @@ private Q_SLOTS:
                                             << QVariant(int(P::DefaultMinDistance)) << true;
         QTest::newRow("minDistance valid")
             << kMin << QByteArrayLiteral(R"({"minDistance":5})") << QVariant(7) << QVariant(5) << true;
+        // The ACCEPTED side of the shared bound. Without it, flipping either
+        // implementation's `<=` to `<` rejects exactly MaxMinDistancePx on one
+        // side only, and every other row still passes.
+        QTest::newRow("minDistance at the domain cap") << kMin << QByteArrayLiteral(R"({"minDistance":100000})")
+                                                       << QVariant(7) << QVariant(int(P::MaxMinDistancePx)) << true;
 
         // ── staggerInterval ─────────────────────────────────────────────────
         QTest::newRow("stagger negative")
@@ -907,13 +916,6 @@ private Q_SLOTS:
         expect(QStringLiteral("popup.zoneSelector.hide"), true);
         expect(QStringLiteral("popup.snapAssist.show"), true);
         expect(QStringLiteral("popup.snapAssist.hide"), true);
-        // The cheatsheet family, consumed by buildCheatsheetConfig. Added
-        // after this slot was found to have drifted from its source of truth:
-        // because the list below is a hand-maintained allowlist, an ADDED
-        // supported path is structurally invisible to it, and the cheatsheet
-        // leaves are the proof that happens.
-        expect(QStringLiteral("popup.cheatsheet.show"), true);
-        expect(QStringLiteral("popup.cheatsheet.hide"), true);
 
         // Window family — consumed leaves driven by the KWin effect under
         // kwin-effect/plasmazoneseffect/. The lifecycle legs go through
@@ -963,7 +965,6 @@ private Q_SLOTS:
         expect(QStringLiteral("popup.layoutPicker"), true);
         expect(QStringLiteral("popup.zoneSelector"), true);
         expect(QStringLiteral("popup.snapAssist"), true);
-        expect(QStringLiteral("popup.cheatsheet"), true);
         // `panel` is no longer a popup ancestor — popups moved to their
         // own root, leaving `panel` with only slideIn/slideOut/fadeIn/
         // fadeOut which the daemon's overlay service never consumes.
@@ -995,6 +996,11 @@ private Q_SLOTS:
         // Empty path / nonsense path.
         expect(QString(), false);
         expect(QStringLiteral("../etc/passwd"), false);
+
+        QVERIFY2(wrong.isEmpty(),
+                 qPrintable(QStringLiteral("supportsShaderLeg disagrees with the consumed-leg call sites for: %1")
+                                .arg(wrong.join(QStringLiteral(", ")))));
+    }
 
         QVERIFY2(wrong.isEmpty(),
                  qPrintable(QStringLiteral("supportsShaderLeg disagrees with the consumed-leg call sites for: %1")

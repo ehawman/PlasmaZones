@@ -64,8 +64,8 @@ file(GLOB _all_ts_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/plas
 
 # Per-language .ts files (plasmazones_de.ts, plasmazones_fr.ts, etc.)
 # Flat layout: translations/plasmazones_<lang>.ts → plasmazones_<lang>.qm
-# The English source template is excluded from compilation (no translations).
-set(TRANSLATION_TS_FILES ${_all_ts_files})
+file(GLOB TRANSLATION_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/plasmazones_*.ts")
+# Exclude the English source template from compilation (it has no translations)
 list(FILTER TRANSLATION_TS_FILES EXCLUDE REGEX "plasmazones_en\\.ts$")
 
 # --- update-ts target ---
@@ -73,6 +73,9 @@ list(FILTER TRANSLATION_TS_FILES EXCLUDE REGEX "plasmazones_en\\.ts$")
 # recognizes the C++ side natively. QML goes through the stub step first.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Qt6LinguistTools_FOUND AND Python3_Interpreter_FOUND)
+    # All .ts files to update (en template + per-language)
+    file(GLOB _all_ts_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/plasmazones_*.ts")
+
     # The stub list is only known after the script runs, so lupdate is pointed
     # at the whole stub tree via the @list file the script writes.
     add_custom_target(update-ts
