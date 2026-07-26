@@ -127,10 +127,6 @@ Item {
     /// Cleared by the toggle's OFF path, and by `refreshFromTree` when an
     /// EXTERNAL clear drops the stored state out from under it. Not persisted.
     property bool _editingTiming: false
-    /// "The timing editor is open." Spelled once, because it drives the toggle,
-    /// the section's visibility AND both edit guards — a fifth site that
-    /// remembered only one half would write while the section was hidden.
-    readonly property bool _timingEditorOpen: root.overrideEnabled || root._editingTiming
     /// This path's own stored TIMING profile, assigned by refreshFromTree from
     /// the read it already performs (so no extra file open). Drives the
     /// per-field status captions and the ownership tests below.
@@ -140,10 +136,6 @@ Item {
     /// cached them here to stay off the file-open path on a drag tick; that
     /// merge now happens C++-side against its own memoised reads, so the cache
     /// and its per-path read loop are gone with it.
-    ///
-    /// Not `readonly` because it is assigned rather than derived, but
-    /// `refreshFromTree` is its only writer — an outside assignment is
-    /// overwritten on the next refresh, like every other derived value here.
     property var _primaryRaw: ({})
     /// Whether this event DIRECTLY owns each timing field. Matches the
     /// presence tests the resolver uses: any engaged duration counts, and a
@@ -210,8 +202,8 @@ Item {
     /// too: a card that pins only the duration still has to track Global
     /// curve changes. Only a card owning BOTH fields short-circuits before
     /// the walk — Global cannot reach any of its controls. The overlay of the
-    /// card's own stored fields uses the _pathProfiles cache, so the cost
-    /// stays one chain walk with no file open on THIS side. resolvedProfile
+    /// card's own stored fields reads `_primaryRaw`, already in hand, so the
+    /// cost stays one chain walk with no file open on THIS side. resolvedProfile
     /// itself reads a per-ancestor override file first and consults the
     /// registry only where no user file exists, which is what keeps the walk
     /// honest immediately after a mutation.
@@ -352,9 +344,6 @@ Item {
     function _setOverrideMerged() {
         return writers._setOverrideMerged.apply(writers, arguments);
     }
-    function _setOverrideMergedLoop() {
-        return writers._setOverrideMergedLoop.apply(writers, arguments);
-    }
     function _anyWritePathSupportsShaderLeg() {
         return writers._anyWritePathSupportsShaderLeg.apply(writers, arguments);
     }
@@ -372,9 +361,6 @@ Item {
     }
     function _allWritePathsHold() {
         return writers._allWritePathsHold.apply(writers, arguments);
-    }
-    function _storedStateKey() {
-        return writers._storedStateKey.apply(writers, arguments);
     }
     function _refreshMirrorDivergence() {
         return writers._refreshMirrorDivergence.apply(writers, arguments);
