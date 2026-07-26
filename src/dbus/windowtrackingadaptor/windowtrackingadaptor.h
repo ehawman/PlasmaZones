@@ -1061,16 +1061,9 @@ Q_SIGNALS:
 public Q_SLOTS:
     /**
      * @brief Set a window's floating state explicitly (directional, not toggle).
-     *
-     * Routes by the (validated/recovered) screen's mode to a DEST engine, with
-     * the other engine as SOURCE. A window the destination does not yet track
-     * goes through the cross-engine handoff contract first: floats adopt
-     * unconditionally (releasing a tracked source); an unfloat whose float bit
-     * lives in the source is adopted by an autotile destination (tiling the
-     * arrival) or, for a snap destination, released from the source with a
-     * not-floating broadcast. The suspension-float classification is stamped
-     * before routing. Used by minimize/unminimize, drag-to-float, and monocle
-     * unmaximize handlers.
+     * Routes to the engine that owns the screen's mode (autotile or
+     * scrolling adopt via the cross-engine handoff; snap is handled locally).
+     * Used by minimize/unminimize, drag-to-float, and monocle unmaximize handlers.
      */
     void setWindowFloatingForScreen(const QString& windowId, const QString& screenId, bool floating);
 
