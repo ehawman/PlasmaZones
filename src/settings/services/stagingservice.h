@@ -18,8 +18,8 @@ class Settings;
 ///
 /// Covers three staging categories:
 ///   1. **Assignments** — per-(screen × desktop × activity) snapping /
-///      tiling layout assignments, plus full-context clears and the
-///      atomic mode+layout staging used by the Overview page.
+///      tiling layout assignments, plus per-slot clears and the atomic
+///      mode+layout staging used by the Overview page.
 ///   2. **Virtual-screen configurations** — staged virtual screen layouts
 ///      per physical screen, flushed to Settings (for persistence) BEFORE
 ///      `Settings::save()` and to the daemon (via D-Bus) AFTER.
@@ -36,10 +36,9 @@ class Settings;
 class StagingService
 {
 public:
-    /// A single entry in the assignment staging map. Exactly two shapes are
-    /// produced: `stageFullClear` sets `fullCleared`, and
-    /// `stageAssignmentEntry` sets `stagedMode` plus whichever layout fields
-    /// the context carries. `fullCleared` takes precedence at flush time.
+    /// A single entry in the assignment staging map. `stagedMode` (Overview
+    /// page's atomic write) takes precedence over the per-field snapping
+    /// / tiling fields.
     struct StagedAssignment
     {
         QString screenId;
@@ -48,7 +47,6 @@ public:
         std::optional<QString> snappingLayoutId;
         std::optional<QString> tilingAlgorithmId;
         std::optional<int> stagedMode;
-        bool fullCleared = false;
     };
 
     StagingService() = default;
@@ -60,14 +58,23 @@ public:
 
     // ── Assignment staging ────────────────────────────────────────────
 
-    /// Stage a full clear of the (screen × desktop × activity) context.
-    void stageFullClear(const QString& screen, int desktop, const QString& activity);
+    /// Stage a snapping-layout assignment. The snapping and tiling slots are
+    /// mutually exclusive in the unified Rule model — one assignment
+    /// context carries either a snapping layout or a tiling algorithm, not
+    /// both — so staging here clears any staged tiling assignment for the
+    /// same context. Callers that want to write both atomically must use
+    /// `stageAssignmentEntry`.
+    void stageSnapping(const QString& screen, int desktop, const QString& activity, const QString& layoutId);
+
+    /// Stage a tiling-algorithm assignment. See `stageSnapping` — the two
+    /// slots are mutually exclusive, so this clears any staged snapping
+    /// assignment for the same context.
+    void stageTiling(const QString& screen, int desktop, const QString& activity, const QString& layoutId);
 
     /// Remove any staged entry for the (screen × desktop × activity)
-    /// context entirely — a true unstage, unlike `stageFullClear`, which
-    /// stages a daemon-side clear that the flush pushes on Apply. After
-    /// this, the flush leaves the context's daemon-side assignment
-    /// untouched. No-op when nothing is staged for the context.
+    /// context entirely — a true unstage. After this, the flush leaves the
+    /// context's daemon-side assignment untouched. No-op when nothing is
+    /// staged for the context.
     void removeStagedAssignment(const QString& screen, int desktop, const QString& activity);
 
     /// Atomic mode+layout staging, the only way an assignment is staged with

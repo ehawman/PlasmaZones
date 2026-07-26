@@ -412,10 +412,99 @@ void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId
                     }
                 }
 
-                if (!physGeom.isValid()) {
-                    qCWarning(lcEffect) << "Physical output" << physicalScreenId
-                                        << "not found (hot-unplug?) — skipping VS config update;"
-                                        << "will re-fetch on reconnect";
+            QDBusPendingReply<QString> reply = *w;
+
+            // A newer fetch for this physId issued after this one makes
+            // this reply stale: its payload describes a superseded
+            // config. Drop it without touching m_virtualScreenDefs or
+            // m_daemonGate.virtualScreensReady — the latest fetch's reply owns those
+            // — but still run countdownVsGate so a startup batch's reply
+            // tally isn't left hanging on the superseded call.
+            const bool isLatest = self->m_daemonGate.vsFetchSeqPerPhysId.value(physicalScreenId) == seq;
+
+            // Live VS-config changes (generation == 0) flip
+            // m_daemonGate.virtualScreensReady = false in onVirtualScreensChanged so
+            // window-screen-crossing detection pauses until the reply
+            // lands. EVERY early-return below must restore the flag for
+            // generation == 0 — otherwise an errored / stale / malformed
+            // reply leaves the gate closed forever and VS crossings
+            // silently stop being detected for that physical screen.
+            // A live reply arriving while a startup batch is still outstanding
+            // must NOT open the gate: the batch owns it and countdownVsGate is
+            // the only thing entitled to flip it once the last reply lands.
+            // Opening it here would let crossing detection run against a
+            // half-populated m_virtualScreenDefs.
+            const auto restoreReadyIfLive = [self, generation]() {
+                if (generation == 0 && self->m_daemonGate.pendingVsConfigReplies == 0) {
+                    self->m_daemonGate.virtualScreensReady = true;
+                }
+            };
+
+            if (reply.isError()) {
+                qCDebug(lcEffect) << "fetchVirtualScreenConfig: no virtual screens for" << physicalScreenId
+                                  << reply.error().message();
+                if (isLatest) {
+                    self->m_virtualScreenDefs.remove(physicalScreenId);
+                }
+                countdownVsGate();
+                restoreReadyIfLive();
+                return;
+            }
+
+            if (!isLatest) {
+                countdownVsGate();
+                restoreReadyIfLive();
+                return;
+            }
+
+            const QString json = reply.value();
+            QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+            if (!doc.isObject()) {
+                self->m_virtualScreenDefs.remove(physicalScreenId);
+                countdownVsGate();
+                restoreReadyIfLive();
+                return;
+            }
+
+            QJsonArray screens = doc.object().value(QLatin1String("screens")).toArray();
+
+            // Look up the physical output geometry ONCE rather than per VS definition (O(N) vs O(N*M))
+            QRect physGeom;
+            const auto outputs = KWin::effects->screens();
+            for (const auto* out : outputs) {
+                if (self->outputScreenId(out) == physicalScreenId) {
+                    physGeom = out->geometry();
+                    break;
+                }
+            }
+
+            if (!physGeom.isValid()) {
+                qCWarning(lcEffect) << "Physical output" << physicalScreenId
+                                    << "not found (hot-unplug?) — skipping VS config update;"
+                                    << "will re-fetch on reconnect";
+            }
+
+            QVector<EffectVirtualScreenDef> defs;
+            for (const QJsonValue& val : screens) {
+                QJsonObject obj = val.toObject();
+                QJsonObject region = obj.value(QLatin1String("region")).toObject();
+
+                EffectVirtualScreenDef def;
+                def.id = obj.value(QLatin1String("id")).toString();
+
+                // Compute absolute geometry from fractional region within physical screen
+                if (physGeom.isValid()) {
+                    qreal rx = region.value(QLatin1String("x")).toDouble();
+                    qreal ry = region.value(QLatin1String("y")).toDouble();
+                    qreal rw = region.value(QLatin1String("width")).toDouble();
+                    qreal rh = region.value(QLatin1String("height")).toDouble();
+                    // Edge-consistent rounding: compute edges then derive width/height
+                    // to avoid 1px gaps between abutting virtual screens
+                    int left = physGeom.x() + qRound(rx * physGeom.width());
+                    int top = physGeom.y() + qRound(ry * physGeom.height());
+                    int right = physGeom.x() + qRound((rx + rw) * physGeom.width());
+                    int bottom = physGeom.y() + qRound((ry + rh) * physGeom.height());
+                    def.geometry = QRect(left, top, right - left, bottom - top);
                 }
 
                 QVector<EffectVirtualScreenDef> defs;
@@ -626,6 +715,10 @@ void PlasmaZonesEffect::onScreenRemoved(KWin::LogicalOutput* output)
     if (!output) {
         return;
     }
+    // Resolve the dying connector's id BEFORE the cache is dropped: resolving
+    // it afterwards would re-populate the fresh cache with the very entry this
+    // handler exists to purge.
+    const QString removedScreenId = outputScreenId(output);
     // Unplug twin of the onScreenAdded invalidation: KWin fires
     // screenRemoved BEFORE the per-window outputChanged cascade, and the
     // connected-output gate in scrollTrackedScreenFor exists for exactly
@@ -656,7 +749,7 @@ void PlasmaZonesEffect::onScreenRemoved(KWin::LogicalOutput* output)
     // reportScreenDesktop's m_lastScreenDesktop cache retains a stale value for
     // a disconnected connector. Runs before the motion-clock early-return below
     // so it fires even for an output that never had an animation clock.
-    m_lastScreenDesktop.remove(outputScreenId(output));
+    m_lastScreenDesktop.remove(removedScreenId);
 
     // Drop any live desktop-switch transition on this output. A disconnected
     // LogicalOutput* left in the transition manager's active map would dangle:

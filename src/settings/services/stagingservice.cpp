@@ -100,13 +100,31 @@ void StagingService::clearAll()
     m_tilingQuickSlots.clear();
 }
 
-void StagingService::stageFullClear(const QString& screen, int desktop, const QString& activity)
+// Snapping and tiling slots are mutually exclusive in the unified Rule
+// model: a single context (screen × desktop × activity) carries either a
+// snapping layout OR a tiling algorithm, never both. Staging one therefore
+// clears the other so the flush emits a coherent `setAssignmentEntry` with
+// matching engine mode. The earlier per-page "Snapping > Assignments" and
+// "Tiling > Assignments" flows treated the two slots as independent fields,
+// but those pages were retired by the Rule refactor — callers now
+// stage via `stageAssignmentEntry` (Overview page composite write) or via
+// the Rule pipeline. The per-field `stageSnapping` / `stageTiling`
+// entry points are kept for any future single-slot mutator that wants the
+// mutually-exclusive contract.
+void StagingService::stageSnapping(const QString& screen, int desktop, const QString& activity, const QString& layoutId)
 {
     auto& e = assignmentEntry(screen, desktop, activity);
-    e.fullCleared = true;
     e.stagedMode = std::nullopt;
-    e.snappingLayoutId = std::nullopt;
+    e.snappingLayoutId = layoutId;
     e.tilingAlgorithmId = std::nullopt;
+}
+
+void StagingService::stageTiling(const QString& screen, int desktop, const QString& activity, const QString& layoutId)
+{
+    auto& e = assignmentEntry(screen, desktop, activity);
+    e.stagedMode = std::nullopt;
+    e.tilingAlgorithmId = layoutId;
+    e.snappingLayoutId = std::nullopt;
 }
 
 void StagingService::removeStagedAssignment(const QString& screen, int desktop, const QString& activity)
@@ -120,7 +138,6 @@ void StagingService::stageAssignmentEntry(const QString& screen, int desktop, co
                                           const QString& snappingLayoutId, const QString& tilingAlgorithmId)
 {
     auto& e = assignmentEntry(screen, desktop, activity);
-    e.fullCleared = false;
     e.stagedMode = mode;
     e.snappingLayoutId = snappingLayoutId.isEmpty() ? std::nullopt : std::optional<QString>(snappingLayoutId);
     e.tilingAlgorithmId = tilingAlgorithmId.isEmpty() ? std::nullopt : std::optional<QString>(tilingAlgorithmId);
@@ -132,10 +149,6 @@ bool StagingService::stagedSnappingLayout(const QString& screen, int desktop, co
     const auto* s = assignmentEntryConst(screen, desktop, activity);
     if (!s) {
         return false;
-    }
-    if (s->fullCleared && !s->snappingLayoutId.has_value()) {
-        out = QString();
-        return true;
     }
     if (s->snappingLayoutId.has_value()) {
         out = *s->snappingLayoutId;
@@ -149,10 +162,6 @@ bool StagingService::stagedTilingLayout(const QString& screen, int desktop, cons
     const auto* s = assignmentEntryConst(screen, desktop, activity);
     if (!s) {
         return false;
-    }
-    if (s->fullCleared && !s->tilingAlgorithmId.has_value()) {
-        out = QString();
-        return true;
     }
     if (s->tilingAlgorithmId.has_value()) {
         const QString& val = *s->tilingAlgorithmId;
@@ -179,36 +188,12 @@ void StagingService::flushAssignmentsToDaemon()
         const auto& s = it.value();
         const bool isActivity = !s.activityId.isEmpty();
         const bool isDesktop = s.virtualDesktop > 0;
-        qCDebug(lcCore) << "  flush: screen=" << s.screenId << "fullCleared=" << s.fullCleared << "mode="
+        qCDebug(lcCore) << "  flush: screen=" << s.screenId << "mode="
                         << (s.stagedMode.has_value() ? QString::number(*s.stagedMode) : QStringLiteral("(none)"))
                         << "snapping="
                         << (s.snappingLayoutId.has_value() ? *s.snappingLayoutId : QStringLiteral("(none)"))
                         << "tiling="
                         << (s.tilingAlgorithmId.has_value() ? *s.tilingAlgorithmId : QStringLiteral("(none)"));
-
-        // Full clear — clear the entire entry for this context. The most
-        // specific family wins: a context carrying BOTH an activity and a
-        // desktop names a Combined rule, and letting the activity branch win
-        // would clear the pure-Activity family (screen, 0, activity) instead
-        // of the rule the staged context actually names.
-        if (s.fullCleared) {
-            if (isActivity && isDesktop) {
-                DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
-                                       QStringLiteral("clearAssignmentForScreenDesktopActivity"),
-                                       {s.screenId, s.virtualDesktop, s.activityId});
-            } else if (isActivity) {
-                DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
-                                       QStringLiteral("clearAssignmentForScreenActivity"), {s.screenId, s.activityId});
-            } else if (isDesktop) {
-                DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
-                                       QStringLiteral("clearAssignmentForScreenDesktop"),
-                                       {s.screenId, s.virtualDesktop});
-            } else {
-                DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
-                                       QStringLiteral("clearAssignment"), {s.screenId});
-            }
-            continue;
-        }
 
         // Normalise the tiling id — callers may store either the raw algo id
         // or the `autotile:` prefixed form; the D-Bus surface wants the raw id.
@@ -231,6 +216,64 @@ void StagingService::flushAssignmentsToDaemon()
                                    QStringLiteral("setAssignmentEntry"),
                                    {s.screenId, s.virtualDesktop, s.activityId, mode, snapping, tiling});
         }
+
+        const bool hasSnap = s.snappingLayoutId.has_value();
+        const bool hasTile = s.tilingAlgorithmId.has_value();
+        if (!hasSnap && !hasTile) {
+            continue;
+        }
+
+        // If BOTH fields are staged (e.g. snap assign followed by tiling clear
+        // on the same context), the two per-field D-Bus calls are not atomic:
+        // `assignLayoutToScreen(snap)` followed by `setAssignmentEntry(mode=0,
+        // "", "")` clobbers the snap we just assigned. Coalesce into a single
+        // `setAssignmentEntry` so the daemon writes the combined state in one
+        // shot. Mode = 1 when a non-empty tiling algo is staged, 0 otherwise.
+        if (hasSnap && hasTile) {
+            const QString snap = *s.snappingLayoutId;
+            const QString tile = normTile(*s.tilingAlgorithmId);
+            const int mode = tile.isEmpty() ? 0 : 1;
+            DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
+                                   QStringLiteral("setAssignmentEntry"),
+                                   {s.screenId, s.virtualDesktop, s.activityId, mode, snap, tile});
+            continue;
+        }
+
+        // Only snap staged — use the per-field path. An empty staged value
+        // here has no dedicated D-Bus surface (there is no `clearSnappingOnly`
+        // method), so it is skipped: the page routes a "Default" pick through
+        // stageAssignmentEntry, whose explicit-mode branch above carries the
+        // empty slot alongside the mode pin.
+        if (hasSnap) {
+            const QString& layoutId = *s.snappingLayoutId;
+            if (layoutId.isEmpty()) {
+                continue;
+            }
+            QDBusMessage reply;
+            if (isActivity) {
+                reply = DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
+                                               QStringLiteral("assignLayoutToScreenActivity"),
+                                               {s.screenId, s.activityId, layoutId});
+            } else if (isDesktop) {
+                reply = DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
+                                               QStringLiteral("assignLayoutToScreenDesktop"),
+                                               {s.screenId, s.virtualDesktop, layoutId});
+            } else {
+                reply = DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
+                                               QStringLiteral("assignLayoutToScreen"), {s.screenId, layoutId});
+            }
+            if (reply.type() == QDBusMessage::ErrorMessage) {
+                qCWarning(lcCore) << "  assignLayout FAILED:" << reply.errorMessage();
+            }
+            continue;
+        }
+
+        // Only tile staged. Empty ≡ tiling-clear (reverts to snapping mode 0).
+        const QString tile = normTile(*s.tilingAlgorithmId);
+        const int mode = tile.isEmpty() ? 0 : 1;
+        DaemonDBus::callDaemon(QString(PhosphorProtocol::Service::Interface::LayoutRegistry),
+                               QStringLiteral("setAssignmentEntry"),
+                               {s.screenId, s.virtualDesktop, s.activityId, mode, QString(), tile});
     }
     m_assignments.clear();
 }

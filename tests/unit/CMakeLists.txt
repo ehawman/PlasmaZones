@@ -1430,8 +1430,8 @@ target_link_libraries(test_dbus_validation PRIVATE Qt6::Test Qt6::Core Qt6::DBus
 add_test(NAME test_dbus_validation COMMAND test_dbus_validation)
 
 # LayoutAdaptor signal contract test. Pins the rule: property mutations emit
-# the compact layoutPropertyChanged and neither layoutChanged nor
-# layoutListChanged. Also covers the active-layout-per-screen wire.
+# the compact layoutPropertyChanged only, never layoutChanged(json) and never
+# layoutListChanged.
 add_executable(test_layout_adaptor_signals dbus/test_layout_adaptor_signals.cpp)
 # PhosphorZones for the LayoutRegistry / Layout / Zone the fixture builds, and
 # PhosphorLayoutApi for LayoutId::makeAutotileId — both constructed directly

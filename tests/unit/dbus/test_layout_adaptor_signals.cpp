@@ -6,20 +6,16 @@
  * @brief LayoutAdaptor signal emission contract tests.
  *
  * Pins the rule: property mutations (setLayoutHidden, setLayoutAutoAssign,
- * setLayoutAspectRatioClass) emit the compact
- * `layoutPropertyChanged(layoutId, property, value)` and NEITHER
- * `layoutChanged` NOR `layoutListChanged`. The whole-layout and list signals
- * are reserved for genuine add/delete/reload operations (onLayoutsChanged,
+ * setLayoutAspectRatioClass) emit the compact `layoutPropertyChanged` and
+ * NOTHING else. Neither the heavyweight `layoutChanged(json)` nor
+ * `layoutListChanged` may fire, because neither the serialised layout nor the
+ * list is what the mutation changed. layoutListChanged stays reserved for
+ * genuine add/delete/reload operations (onLayoutsChanged,
  * notifyLayoutListChanged).
  *
- * Read the tests, not an older description of them: the assertions below
- * require layoutChanged.count() == 0. An earlier revision of this comment
- * described the Phase-1.2 state, where property mutations still emitted
- * layoutChanged and only the list signal was dropped. Anyone "restoring" that
- * emission on the strength of the comment would fail every test in this file.
- *
- * Also covers the active-layout-per-screen wire (discussion #919): the
- * snapshot readback, the changed-screens broadcast, and the empty-id contract.
+ * Subscribers reload from the property payload, so narrowing the emission is
+ * behavior-preserving on the client side and saves a full layout marshal per
+ * property mutation.
  */
 
 #include <QTest>
