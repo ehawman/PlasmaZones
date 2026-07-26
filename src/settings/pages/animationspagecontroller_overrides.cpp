@@ -111,27 +111,7 @@ QVariantMap AnimationsPageController::rawProfile(const QString& path) const
     // "Overridden for this event", with a live revert link, next to the
     // INHERITED value the sanitizer had substituted — the card contradicting
     // itself on the one screen this controller exists to make honest.
-    // Through the memo, not a second read of the same file: QML calls this once
-    // per write path on every refreshFromTree, which runs after every commit —
-    // i.e. every tick of a duration drag. An uncached read here would falsify
-    // `cachedDiskProfile`'s own "one read per path per mutation" contract.
-    return cachedDiskProfile(path);
-}
-
-QVariantMap AnimationsPageController::cachedDiskProfile(const QString& path) const
-{
-    const auto cached = m_diskProfileCache.constFind(path);
-    if (cached != m_diskProfileCache.constEnd()) {
-        return cached.value();
-    }
-    QVariantMap fresh = sanitizedProfileMap(readProfileJson(profileFilePath(path)));
-    m_diskProfileCache.insert(path, fresh);
-    return fresh;
-}
-
-void AnimationsPageController::invalidateDiskProfileCache() const
-{
-    m_diskProfileCache.clear();
+    return sanitizedProfileMap(readProfileJson(profileFilePath(path)));
 }
 
 QVariantMap AnimationsPageController::cachedDiskProfile(const QString& path) const
