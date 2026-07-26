@@ -90,15 +90,6 @@ if(Qt6LinguistTools_FOUND AND Python3_Interpreter_FOUND)
         # committed catalogs already carry none, so this makes the target
         # reproduce the state the repo is actually kept in rather than relying
         # on whoever runs it remembering the flag.
-        #
-        # The trade-off is deliberate: if a scrape gap (see the incident notes
-        # in this file's history) makes lupdate miss a still-live string, this
-        # flag deletes its translations from all seven catalogs in the same
-        # run. That deletion is NOT data loss — the catalogs are committed, so
-        # `git diff` shows every dropped <message> before it is ever pushed,
-        # and the translations come back verbatim from git history once the
-        # scrape gap is fixed. Review the catalog diff after every update-ts
-        # run; a wave of deletions you did not expect IS the scrape-gap alarm.
         COMMAND Qt6::lupdate
             -no-obsolete
             -I ${CMAKE_SOURCE_DIR}/src

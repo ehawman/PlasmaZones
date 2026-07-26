@@ -1135,8 +1135,8 @@ add_test(NAME test_animations_qml_contracts COMMAND test_animations_qml_contract
 # Companion test executable: how inheritance resolution stays honest against
 # the debounced-watcher-fed PhosphorProfileRegistry. Split out of
 # test_animations_page_controller.cpp to keep both files under the size ceiling.
-# No animationpagescope.cpp here, unlike the sibling: nothing in these slots
-# or in _animations_ctrl_SRCS references AnimationPageScope.
+# No animationpagescope.cpp: nothing in these slots or in _animations_ctrl_SRCS
+# references AnimationPageScope. Only test_animations_qml_contracts needs it.
 add_executable(test_animations_profile_store_sync
     settings/pages/test_animations_profile_store_sync.cpp
     ${_animations_ctrl_SRCS}

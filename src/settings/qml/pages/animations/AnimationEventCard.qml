@@ -247,6 +247,12 @@ Item {
     // persist a dead override that the daemon resolver would shadow
     // any user-intended setting with via deeper-leaf-wins overlay.
     // Source-of-truth list: `src/core/types/animationshadersupportedpaths.h`.
+    //
+    // Declared on the card ROOT rather than inside the editor, because the card
+    // is what reaches `settingsController` and hands the answer down as the
+    // editor's `shaderLegSupported` property. The editor takes it as an input so
+    // it stays reusable by hosts with no per-event path at all
+    // (GlobalTimingDefaultsCard).
     readonly property bool _shaderLegSupported: settingsController.animationsPage.supportsShaderLeg(root.eventPath)
     // Number of shader overrides on paths strictly DEEPER than this card's
     // eventPath. Only meaningful for parent-node cards: a stale leaf
@@ -477,10 +483,15 @@ Item {
     /// per cleared path, and an unguarded handler would recompute the
     /// divergence banner against a half-refreshed card, flickering it on
     /// mid-batch.
+    /// Returns false when the controller refused (an async discard is in
+    /// flight). The caller has to honour that: the controller raises the
+    /// refusal toast itself, so turning the toggle off anyway would leave the
+    /// user looking at an off switch beside a message saying it could not be
+    /// turned off.
     function _clearOverrideOnAll() {
         root._committing = true;
         try {
-            settingsController.animationsPage.clearOverridesUnder(root._writePaths);
+            return settingsController.animationsPage.clearOverridesUnder(root._writePaths) >= 0;
         } finally {
             root._committing = false;
             root._inheritRev++;
@@ -520,18 +531,35 @@ Item {
     // controller's "async discard in flight" sentinel). Summing a -1 into
     // the count would make a refusal indistinguishable from a smaller
     // successful clear.
+    //
+    // Suppressed with _committingShader for the same reason as the two timing
+    // group writers: each successful clear writes the shader tree, which the
+    // controller relays as a path-agnostic shaderProfileChanged, and an
+    // unguarded handler would run refreshShaderFromTree mid-loop and recompute
+    // the shadowing-children count and the divergence banner against a
+    // half-cleared tree.
+    //
+    // Stops at the first refusal. The controller toasts per refused call, so
+    // carrying on would raise one identical toast per write path for a single
+    // user action, and a refusal is all-or-nothing anyway (the in-flight gate
+    // does not change between iterations).
     function _clearShaderOverrideDescendantsOnAll() {
-        const paths = root._writePaths;
-        var cleared = 0;
-        var refused = false;
-        for (var i = 0; i < paths.length; ++i) {
-            const n = settingsController.animationsPage.clearShaderOverrideDescendants(paths[i]);
-            if (n < 0)
-                refused = true;
-            else
+        root._committingShader = true;
+        try {
+            const paths = root._writePaths;
+            var cleared = 0;
+            for (var i = 0; i < paths.length; ++i) {
+                const n = settingsController.animationsPage.clearShaderOverrideDescendants(paths[i]);
+                if (n < 0)
+                    return -1;
                 cleared += n;
+            }
+            return cleared;
+        } finally {
+            root._committingShader = false;
+            root.refreshShaderFromTree();
+            root.refreshFromTree();
         }
-        return refused ? -1 : cleared;
     }
 
     /// True iff every write path already carries @p effectId as its DIRECT
@@ -711,13 +739,13 @@ Item {
         root._shadowingChildrenCount = shadowing;
         // Divergence is deliberately NOT recomputed here. refreshFromTree owns
         // it, and every call site of this function calls refreshFromTree
-        // alongside it (the three shader group writers' finally blocks and
+        // alongside it (the two group writers' finally blocks and
         // onShaderProfileChanged call it immediately after; Component.onCompleted
-        // runs refreshFromTree FIRST and this function second, which is
-        // equally fine because refreshFromTree recomputes the divergence
-        // itself from live reads, so the order between the two is moot).
-        //
-        // A future caller that runs this ALONE must call refreshFromTree too
+        // calls it FIRST, which is equally fine because refreshFromTree seeds
+        // both caches itself and computes the divergence from them), so the
+        // banner still tracks the shader tree. Recomputing on both would walk every
+        // write path twice per shader-param slider tick, which is drag rate.
+        // A future caller that runs this ALONE must call refreshFromTree too,
         // or the banner goes stale.
     }
 
@@ -986,10 +1014,6 @@ Item {
     }
 
     SettingsCard {
-        // ── Shader effect picker (independent of timing override) ─
-        // Independent of timing override — users can drop a shader on
-        // an event without touching its timing. The visibility gate
-        // `root._shaderLegSupported` is declared on the card root so
         // ── Shared timing + shader editor body ────────────────────
         // All the inline timing controls (curve thumbnail,
         // Customize… button, timing-mode combo, duration slider)
@@ -1059,11 +1083,13 @@ Item {
                 if (root._anyWritePathSupportsShaderLeg())
                     root._clearShaderOverrideOnAll();
 
-                // Gated: the controller refuses (and toasts) during an async
-                // discard, and on a partial failure — closing the editor anyway
-                // left the toggle visibly off beside a message saying it could
-                // not be changed. refreshFromTree has already run inside the
-                // call, so the toggle re-derives from the tree either way.
+                // Only close the timing editor if the clear was actually
+                // accepted. The controller refuses (and toasts) while an async
+                // discard is in flight, including when there was nothing to
+                // clear, so latching the editor shut regardless left the toggle
+                // visibly off next to a message saying it could not be changed.
+                // refreshFromTree has already run inside the call, so the
+                // toggle re-derives its own state from the tree either way.
                 if (root._clearOverrideOnAll())
                     root._editingTiming = false;
             }
