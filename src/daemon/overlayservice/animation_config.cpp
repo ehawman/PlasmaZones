@@ -10,8 +10,8 @@
  *     resolveShaderEffect (debug-log only) / shaderParametersFor
  *     (resolved leg → per-event parameter overrides)
  *   - build*Config factories (one per overlay role: Osd, LayoutPicker,
- *     ZoneSelector, SnapAssist, Cheatsheet). Each documents the visual
- *     shape it encodes.
+ *     ZoneSelector, SnapAssist, Cheatsheet), plus buildDefaultConfig for
+ *     everything else. Each documents the visual shape it encodes.
  *   - OverlayService::setupSurfaceAnimator - animator construction +
  *     initial config registration
  *   - OverlayService::applyShaderProfilesToAnimator - per-role re-
@@ -92,8 +92,9 @@ namespace PAS = PhosphorAnimationShaders;
 ///
 /// **Source-of-truth note.** The settings UI gates its shader picker on
 /// `src/core/types/animationshadersupportedpaths.h::shaderSupportedEventPaths`,
-/// which enumerates exactly the paths consumed by `resolveShaderEffect`
-/// in the build*Config functions below. When a new shader-leg surface
+/// which enumerates the paths consumed HERE by `resolveShaderEffect` in the
+/// build*Config functions below AND the window / desktop legs the kwin-effect
+/// consumes (see that header's own consumer list). When a new shader-leg surface
 /// lands here, append its leg paths to that list in lockstep so the
 /// settings UI starts surfacing the picker on the new path.
 QString resolveShaderEffect(const PAS::ShaderProfileTree& tree, const QString& path)
