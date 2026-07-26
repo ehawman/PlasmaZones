@@ -10,8 +10,8 @@
  *     resolveShaderEffect (debug-log only) / shaderParametersFor
  *     (resolved leg → per-event parameter overrides)
  *   - build*Config factories (one per overlay role: Osd, LayoutPicker,
- *     ZoneSelector, SnapAssist, Cheatsheet), plus buildDefaultConfig for
- *     everything else. Each documents the visual shape it encodes.
+ *     ZoneSelector, SnapAssist, Cheatsheet). Each documents the visual
+ *     shape it encodes.
  *   - OverlayService::setupSurfaceAnimator - animator construction +
  *     initial config registration
  *   - OverlayService::applyShaderProfilesToAnimator - per-role re-

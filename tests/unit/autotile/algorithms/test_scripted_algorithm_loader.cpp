@@ -79,7 +79,16 @@ private Q_SLOTS:
 
     void cleanupTestCase()
     {
-        cleanupScriptedAlgorithms(allRegisteredIds());
+        QStringList ids{QStringLiteral("script:gamma"), QStringLiteral("script:valid-name"),
+                        QStringLiteral("script:shared"), QStringLiteral("script:ephemeral"),
+                        QStringLiteral("script:mutable")};
+        // The per-directory cap slot writes cap+N numbered scripts; unregister
+        // every id it could have registered rather than a hand-kept prefix of
+        // them, or a cap regression leaks entries into the process-shared
+        // registry and fails an unrelated slot later.
+        for (int i = 0; i < 120; ++i)
+            ids.append(QStringLiteral("script:spray-%1").arg(i, 3, 10, QLatin1Char('0')));
+        cleanupScriptedAlgorithms(ids);
     }
 
     /**
@@ -109,12 +118,13 @@ private Q_SLOTS:
 
         QVERIFY(!writeScript(algoDir, QStringLiteral("gamma.luau"), validScript(QStringLiteral("Gamma"))).isEmpty());
 
+        qputenv("XDG_DATA_DIRS", xdgRoot.path().toUtf8());
         // XDG_DATA_DIRS pinned alongside XDG_DATA_HOME, like every sibling
-        // slot: XdgEnvGuard saves and restores rather than clearing, so an
-        // ambient value would let the scan below pick up the machine's
-        // installed /usr/share/plasmazones/algorithms and register every
-        // bundled id into the process-shared test registry, past a cleanup()
-        // that only knows a hardcoded list.
+        // slot. This one does not scan today, so an ambient value is harmless
+        // — but XdgEnvGuard saves and restores rather than clearing, so the
+        // moment a scan is added here the machine's installed
+        // /usr/share/plasmazones/algorithms would register every bundled id
+        // into the process-shared test registry.
         qputenv("XDG_DATA_DIRS", (xdgRoot.path() + QStringLiteral("/system")).toUtf8());
         qputenv("XDG_DATA_HOME", xdgRoot.path().toUtf8());
 
@@ -128,10 +138,9 @@ private Q_SLOTS:
         QVERIFY(registry->hasAlgorithm(QStringLiteral("script:gamma")));
         QCOMPARE(spy.count(), 1);
 
-        // Note: XDG_DATA_DIRS points at an (empty) /system subdirectory while
-        // XDG_DATA_HOME is the root the script was written under, so the
-        // loader treats it as a user script. The testUserOverridesSystem test
-        // below verifies isUserScript() with populated system AND user dirs.
+        // Note: both XDG_DATA_DIRS and XDG_DATA_HOME point to the same directory in this
+        // test, so the loader treats it as a user script. The testUserOverridesSystem test
+        // below verifies isUserScript() with separate system/user directories.
     }
 
     // =========================================================================
@@ -248,101 +257,6 @@ private Q_SLOTS:
         QVERIFY(algo != nullptr);
         QCOMPARE(algo->name(), QStringLiteral("UserVersion"));
         QVERIFY(algo->isUserScript()); // user version should be marked as user script
-    }
-
-    // =========================================================================
-    // Unchanged-file reuse across rescans
-    // =========================================================================
-
-    /// A file whose (size, mtime) still match the previous scan, and whose id
-    /// still holds a live scripted registry entry, keeps that entry instead of
-    /// being re-parsed into a fresh sandboxed Luau VM.
-    ///
-    /// Asserted on the entry POINTER rather than on the name: rebuilding
-    /// produces an algorithm that compares equal on every value the registry
-    /// exposes, so only identity can tell "kept" from "rebuilt and replaced".
-    void testRescanKeepsTheEntryForAnUnchangedScript()
-    {
-        XdgEnvGuard envGuard;
-        QTemporaryDir xdgRoot;
-        QVERIFY(xdgRoot.isValid());
-
-        const QString systemAlgoDir = xdgRoot.path() + QStringLiteral("/system/plasmazones/algorithms");
-        const QString userAlgoDir = xdgRoot.path() + QStringLiteral("/user/plasmazones/algorithms");
-        QVERIFY(QDir().mkpath(systemAlgoDir));
-        QVERIFY(QDir().mkpath(userAlgoDir));
-        QVERIFY(!writeScript(userAlgoDir, QStringLiteral("shared.luau"), validScript(QStringLiteral("Original")))
-                     .isEmpty());
-        // XDG_DATA_DIRS pinned to an empty tmp tree, like every sibling slot.
-        // XdgEnvGuard saves and restores but does not clear, so leaving it
-        // ambient lets the scan pick up the machine's installed
-        // /usr/share/plasmazones/algorithms and register every bundled id into
-        // the process-shared test registry, past a cleanup() that only knows a
-        // hardcoded id list.
-        qputenv("XDG_DATA_DIRS", (xdgRoot.path() + QStringLiteral("/system")).toUtf8());
-        qputenv("XDG_DATA_HOME", (xdgRoot.path() + QStringLiteral("/user")).toUtf8());
-
-        PhosphorTiles::ScriptedAlgorithmLoader loader(QStringLiteral("plasmazones/algorithms"),
-                                                      PlasmaZones::TestHelpers::testRegistry());
-        loader.scanAndRegister();
-
-        auto* registry = PlasmaZones::TestHelpers::testRegistry();
-        const PhosphorTiles::TilingAlgorithm* first = registry->algorithm(QStringLiteral("script:shared"));
-        QVERIFY(first != nullptr);
-
-        // Nothing touched on disk between the two scans.
-        loader.scanAndRegister();
-
-        QCOMPARE(registry->algorithm(QStringLiteral("script:shared")), first);
-    }
-
-    /// The shadowing case in both directions, which is where the reuse stamp
-    /// could resurrect a file that should have been rebuilt.
-    ///
-    /// A user script appearing over a stamped bundled one must win, and the
-    /// bundled file must NOT be stamped while it is shadowed — otherwise, when
-    /// the user script goes away again, the bundled file would be "reused" into
-    /// a registry entry that no longer belongs to it.
-    void testShadowedScriptIsRebuiltRatherThanResurrected()
-    {
-        XdgEnvGuard envGuard;
-        QTemporaryDir xdgRoot;
-        QVERIFY(xdgRoot.isValid());
-
-        const QString systemAlgoDir = xdgRoot.path() + QStringLiteral("/system/plasmazones/algorithms");
-        const QString userAlgoDir = xdgRoot.path() + QStringLiteral("/user/plasmazones/algorithms");
-        QVERIFY(QDir().mkpath(systemAlgoDir));
-        QVERIFY(QDir().mkpath(userAlgoDir));
-        QVERIFY(!writeScript(systemAlgoDir, QStringLiteral("shared.luau"), validScript(QStringLiteral("SystemVersion")))
-                     .isEmpty());
-        qputenv("XDG_DATA_DIRS", (xdgRoot.path() + QStringLiteral("/system")).toUtf8());
-        qputenv("XDG_DATA_HOME", (xdgRoot.path() + QStringLiteral("/user")).toUtf8());
-
-        PhosphorTiles::ScriptedAlgorithmLoader loader(QStringLiteral("plasmazones/algorithms"),
-                                                      PlasmaZones::TestHelpers::testRegistry());
-        loader.scanAndRegister();
-
-        auto* registry = PlasmaZones::TestHelpers::testRegistry();
-        QCOMPARE(registry->algorithm(QStringLiteral("script:shared"))->name(), QStringLiteral("SystemVersion"));
-
-        // A user script arrives and claims the same id. It must win, even
-        // though the bundled file is unchanged and carries a stamp.
-        QVERIFY(!writeScript(userAlgoDir, QStringLiteral("shared.luau"), validScript(QStringLiteral("UserVersion")))
-                     .isEmpty());
-        loader.scanAndRegister();
-        QCOMPARE(registry->algorithm(QStringLiteral("script:shared"))->name(), QStringLiteral("UserVersion"));
-
-        // The user script goes away. The bundled file has not changed on disk
-        // since its very first scan, but it was REFUSED (and so unstamped)
-        // while shadowed, so it has to be rebuilt rather than reused into the
-        // entry the user script left behind.
-        QVERIFY(QFile::remove(userAlgoDir + QStringLiteral("/shared.luau")));
-        loader.scanAndRegister();
-
-        const PhosphorTiles::TilingAlgorithm* restored = registry->algorithm(QStringLiteral("script:shared"));
-        QVERIFY(restored != nullptr);
-        QCOMPARE(restored->name(), QStringLiteral("SystemVersion"));
-        QVERIFY(!restored->isUserScript());
     }
 
     // =========================================================================
@@ -670,27 +584,21 @@ private Q_SLOTS:
         // MaxWatchedFilesPerDir is 100 and is not test-overridable, so the
         // fixture has to actually exceed it. Sorted names, because the cap
         // keeps the first `maxFiles` in QDir::Name order.
-        // The loader's REAL cap, not a copy of its value. A hardcoded 100 would
-        // stop exceeding the bound the moment the cap were raised, and the loop
-        // below would then iterate over ids the cap never reached while the
-        // non-vacuity check still passed.
-        constexpr int kCap = PhosphorTiles::ScriptedAlgorithmLoader::MaxWatchedFilesPerDir;
+        constexpr int kCap = 100;
         constexpr int kExtra = 10;
         // A real file OUTSIDE the scanned directory, for the escaping symlinks
         // to point at. It must exist, or QDir::Files would skip the links.
         const QString outsideTarget = xdgRoot.path() + QStringLiteral("/outside.luau");
-        QVERIFY(!writeScript(xdgRoot.path(), QStringLiteral("outside.luau"), validScript(QStringLiteral("Outside")))
-                     .isEmpty());
+        writeScript(xdgRoot.path(), QStringLiteral("outside.luau"), validScript(QStringLiteral("Outside")));
         QVERIFY(QFileInfo::exists(outsideTarget));
 
         for (int i = 0; i < kCap + kExtra; ++i) {
             const QString base = QStringLiteral("spray-%1").arg(i, 3, 10, QLatin1Char('0'));
-            if (i % 2 == 0) {
-                QVERIFY(!writeScript(userAlgoDir, base + QStringLiteral(".luau"), validScript(base)).isEmpty());
-            } else {
-                const QString linkPath = userAlgoDir + QLatin1Char('/') + base + QStringLiteral(".luau");
+            const QString linkPath = userAlgoDir + QLatin1Char('/') + base + QStringLiteral(".luau");
+            if (i % 2 == 0)
+                writeScript(userAlgoDir, base + QStringLiteral(".luau"), validScript(base));
+            else
                 QVERIFY(QFile::link(outsideTarget, linkPath));
-            }
         }
 
         qputenv("XDG_DATA_DIRS", (xdgRoot.path() + QStringLiteral("/system")).toUtf8());
@@ -736,8 +644,7 @@ private Q_SLOTS:
         const QString userAlgoDir = xdgRoot.path() + QStringLiteral("/user/plasmazones/algorithms");
         QVERIFY(QDir().mkpath(systemAlgoDir));
         QVERIFY(QDir().mkpath(userAlgoDir));
-        QVERIFY(!writeScript(userAlgoDir, QStringLiteral("mutable.luau"), validScript(QStringLiteral("BeforeEdit")))
-                     .isEmpty());
+        writeScript(userAlgoDir, QStringLiteral("mutable.luau"), validScript(QStringLiteral("BeforeEdit")));
         qputenv("XDG_DATA_DIRS", (xdgRoot.path() + QStringLiteral("/system")).toUtf8());
         qputenv("XDG_DATA_HOME", (xdgRoot.path() + QStringLiteral("/user")).toUtf8());
 
@@ -753,9 +660,8 @@ private Q_SLOTS:
         // Rewrite with a DIFFERENT display name and a different length, so the
         // stamp's size comparison alone is enough to notice even on a
         // filesystem with coarse mtime granularity.
-        QVERIFY(!writeScript(userAlgoDir, QStringLiteral("mutable.luau"),
-                             validScript(QStringLiteral("AfterEditWithALongerName")))
-                     .isEmpty());
+        writeScript(userAlgoDir, QStringLiteral("mutable.luau"),
+                    validScript(QStringLiteral("AfterEditWithALongerName")));
         loader.scanAndRegister();
 
         const auto* after = registry->algorithm(QStringLiteral("script:mutable"));

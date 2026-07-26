@@ -18,20 +18,19 @@
 
 #include <PhosphorAnimation/CurveLoader.h>
 #include <PhosphorAnimation/CurveRegistry.h>
-#include <PhosphorAnimation/PhosphorCurve.h>
 #include <PhosphorAnimation/PhosphorProfileRegistry.h>
 #include <PhosphorAnimation/Profile.h>
 #include <PhosphorAnimation/ProfileLoader.h>
 #include <PhosphorAnimation/ProfilePaths.h>
-#include <PhosphorAnimation/QtQuickClockManager.h>
 
+#include <QDir>
 #include <QLatin1StringView>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include <array>
 #include <memory>
-#include <utility>
 
 namespace PlasmaZones {
 
@@ -169,13 +168,6 @@ void Daemon::setupAnimationProfiles()
         requestAnimationProfilePublish();
     });
     connect(m_curveLoader.get(), &CurveLoader::curvesChanged, this, [this]() {
-        // Same staleness rule as the profilesChanged handler above: a cached
-        // raw profile may hold a Profile::curve pointer resolved against the
-        // pre-edit curve. Self-correcting even without this (curvesChanged is
-        // also wired to the profile loader's debounced rescan, whose
-        // profilesChanged clears the cache), but that leaves one publish tick
-        // serving the stale curve; the clear is free.
-        m_rawJsonProfiles.clear();
         requestAnimationProfilePublish();
     });
 
@@ -254,16 +246,6 @@ void Daemon::publishActiveAnimationProfile()
     // On JSON delete, the loader emits profilesChanged, this function
     // re-runs, and the settings-default path is restored.
     //
-    // SCOPE of that contract: it holds when the JSON exists at the loader's
-    // FIRST scan (setup runs the scan before the first untagged publish).
-    // A user JSON dropped at a settings-driven path AT RUNTIME, into a
-    // session that already published untagged, is deliberately NOT adopted:
-    // reloadFromOwner's "direct owner always wins" rule makes the loader
-    // step aside for the untagged entry, so the file takes effect on the
-    // next daemon start. That is the ownership model, not an accident —
-    // Settings is the live tuning surface, and handing a live session over
-    // to a file drop mid-run would fight the slider the user is holding.
-    //
     // This runs on the settings-slider hot path (~30 Hz during drag), so
     // ownership is resolved with an O(1) `ownerOf()` lookup rather than
     // `entries()`, which copies and sorts the full tracked set every tick.
@@ -294,14 +276,7 @@ void Daemon::publishActiveAnimationProfile()
         // below, and this is a ~30 Hz path where each ownerOf() is a locked
         // lookup.
         const QString pathOwner = reg.ownerOf(*path);
-        // Compared against the tag CONSTANT, not m_profileLoader->ownerTag(): the
-        // tag is a file-scope constant, so ownership is knowable without the
-        // loader object being alive. Keying on the object's liveness meant that
-        // a settings write after stop() (which resets m_profileLoader but leaves
-        // the animationProfileChanged connection armed) evaluated this false and
-        // re-registered the path UNTAGGED, overwriting the user's Global.json
-        // entry with settings defaults and permanently orphaning the file.
-        const bool loaderOwnsPath = pathOwner == QString(kPlasmaZonesUserProfilesOwnerTag);
+        const bool loaderOwnsPath = m_profileLoader && pathOwner == m_profileLoader->ownerTag();
         if (loaderOwnsPath) {
             // A user JSON owns this path, but its unset fields must still fall
             // back to the user's settings rather than to library defaults.
