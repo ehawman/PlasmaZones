@@ -247,9 +247,6 @@ Item {
     // persist a dead override that the daemon resolver would shadow
     // any user-intended setting with via deeper-leaf-wins overlay.
     // Source-of-truth list: `src/core/types/animationshadersupportedpaths.h`.
-    // On the card ROOT, not in the editor: the card reaches settingsController
-    // and hands the answer down as `shaderLegSupported`, which keeps the editor
-    // reusable by hosts with no event path (GlobalTimingDefaultsCard).
     readonly property bool _shaderLegSupported: settingsController.animationsPage.supportsShaderLeg(root.eventPath)
     // Number of shader overrides on paths strictly DEEPER than this card's
     // eventPath. Only meaningful for parent-node cards: a stale leaf
@@ -890,14 +887,13 @@ Item {
         // advanced page) has to re-run this card's refresh or the banner goes
         // stale. Refreshing costs a re-read of the unchanged primary.
         // "global" is the tree ROOT, and ProfilePaths::parentPath maps every
-        // category root to it as a bare literal, so a startsWith(path + ".")
-        // test never matches it. Every other ancestor IS spelled as a dotted
-        // prefix, so the loop below covers them; the root is the only gap.
-        // The case this closes is a `global.json` override FILE (a motion-set
-        // import writes one, and a Discard / Reset / scoped revert emits
-        // overrideChanged("global") for it). Edits to the Global CARD are a
-        // different path — that writes ISettings, handled by the Connections
-        // block above.
+        // category root to it as a bare literal, not as a dotted prefix. A
+        // startsWith(path + ".") test therefore never matches it, so clearing
+        // or reverting a field on the Global card left every descendant card
+        // showing the pre-revert value — this card's whole reason for
+        // listening, still broken for the one path every card inherits from.
+        // Special-cased rather than folded into the prefix test because the
+        // root genuinely is not spelled like an ancestor of anything.
         if (path === "global")
             return true;
 
@@ -985,6 +981,15 @@ Item {
     }
 
     SettingsCard {
+        // ── Shader effect picker (independent of timing override) ─
+        // Independent of timing override — users can drop a shader on
+        // an event without touching its timing. The visibility gate
+        // `root._shaderLegSupported` is declared on the card root so
+        // it's reachable from every nested binding below; declaring
+        // it here would scope it to this ColumnLayout and the outer
+        // `root.<id>` references would silently resolve to undefined
+        // (defaulting `visible:` to true and showing the picker on
+        // every event regardless of daemon support).
         // ── Shared timing + shader editor body ────────────────────
         // All the inline timing controls (curve thumbnail,
         // Customize… button, timing-mode combo, duration slider)

@@ -11,9 +11,8 @@ import org.kde.kirigami as Kirigami
  * @brief Popup dialog for full curve editing (drag-handle bezier or spring sliders).
  *
  * Spring axis uses (omega, zeta) per `PhosphorAnimation::Spring`. The
- * `Save as preset…` footer saves the working curve through
- * `AnimationsPageController::addUserPreset`, plus the duration the host passes
- * in — easing mode only, since a spring has no duration the user can see.
+ * `Save as preset…` footer saves the working curve, plus the duration the
+ * host passes in, through `AnimationsPageController::addUserPreset`.
  */
 Kirigami.Dialog {
     id: root
@@ -360,7 +359,7 @@ Kirigami.Dialog {
         SettingsRow {
             visible: root._workingMode === CurvePresets.timingModeSpring
             title: i18n("Damping ratio (ζ)")
-            description: i18n("Values below 1 bounce before settling. At 1 and above the spring settles without bouncing, more slowly the higher it goes.")
+            description: i18n("Below 1 bounces, 1 settles without bouncing, above 1 is slow and heavy")
 
             SettingsSlider {
                 accessibleName: i18n("Damping ratio")
@@ -414,8 +413,10 @@ Kirigami.Dialog {
                     // a single `curve` string (easing wire format or
                     // "spring:omega,zeta") plus duration. The controller
                     // stamps `name` automatically.
-                    var profile = {};
-                    if (root._workingMode === CurvePresets.timingModeEasing) {
+                    var profile = {
+                        "duration": root.duration
+                    };
+                    if (root.timingMode === CurvePresets.timingModeEasing)
                         profile.curve = root._workingCurve;
                         profile.duration = root._workingDuration;
                     } else {

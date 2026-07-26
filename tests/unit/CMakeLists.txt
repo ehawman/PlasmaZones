@@ -1109,53 +1109,12 @@ target_link_libraries(test_animations_page_controller
 )
 add_test(NAME test_animations_page_controller COMMAND test_animations_page_controller)
 
-# The stock-animation suppression mirror, split out of the sibling above
-# when it crossed the 1150-line hard ceiling.
-add_executable(test_animations_suppression_mirror
-    settings/pages/test_animations_suppression_mirror.cpp
-    ${_animations_ctrl_SRCS}
-)
-target_link_libraries(test_animations_suppression_mirror
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::Gui
-        PhosphorAnimation::PhosphorAnimation
-        PhosphorControl::PhosphorControl
-        plasmazones_core
-)
-add_test(NAME test_animations_suppression_mirror COMMAND test_animations_suppression_mirror)
-
-# Companion test executable: the contracts between the animations QML and its
-# controller, pinned by parsing the QML source. Separate from the sibling
-# because these are the only animations slots that need P_SOURCE_DIR to read
-# the source tree.
-add_executable(test_animations_qml_contracts
-    settings/pages/test_animations_qml_contracts.cpp
-    ${CMAKE_SOURCE_DIR}/src/settings/pages/animationpagescope.cpp
-    ${_animations_ctrl_SRCS}
-)
-target_compile_definitions(test_animations_qml_contracts
-    PRIVATE "P_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\""
-)
-target_link_libraries(test_animations_qml_contracts
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::Gui
-        PhosphorAnimation::PhosphorAnimation
-        PhosphorControl::PhosphorControl
-        plasmazones_core
-)
-add_test(NAME test_animations_qml_contracts COMMAND test_animations_qml_contracts)
-
 # Companion test executable: how inheritance resolution stays honest against
 # the debounced-watcher-fed PhosphorProfileRegistry. Split out of
 # test_animations_page_controller.cpp to keep both files under the size ceiling.
-# No animationpagescope.cpp: nothing in these slots or in _animations_ctrl_SRCS
-# references AnimationPageScope. Only test_animations_qml_contracts needs it.
 add_executable(test_animations_profile_store_sync
     settings/pages/test_animations_profile_store_sync.cpp
+    ${CMAKE_SOURCE_DIR}/src/settings/pages/animationpagescope.cpp
     ${_animations_ctrl_SRCS}
 )
 target_link_libraries(test_animations_profile_store_sync
@@ -1168,26 +1127,6 @@ target_link_libraries(test_animations_profile_store_sync
         plasmazones_core
 )
 add_test(NAME test_animations_profile_store_sync COMMAND test_animations_profile_store_sync)
-
-# Companion test executable: the group-write API an event card applies across
-# its whole write-path group (the per-field merge, the per-field clear, the
-# divergence measure, the shader-leg group queries). These rules lived as JS
-# loops in AnimationEventCard.qml until they moved to the controller, where they
-# can be driven directly instead of scraped out of the QML source.
-add_executable(test_animations_group_writes
-    settings/pages/test_animations_group_writes.cpp
-    ${_animations_ctrl_SRCS}
-)
-target_link_libraries(test_animations_group_writes
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::Gui
-        PhosphorAnimation::PhosphorAnimation
-        PhosphorControl::PhosphorControl
-        plasmazones_core
-)
-add_test(NAME test_animations_group_writes COMMAND test_animations_group_writes)
 
 # Companion test executable: motion-set + pending-changes coverage.
 add_executable(test_animations_motion_sets

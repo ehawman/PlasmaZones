@@ -90,24 +90,13 @@ namespace PAS = PhosphorAnimationShaders;
 /// setSettings() handler later re-registers configs with the live tree once
 /// settings exist, applying any user overrides on top.
 ///
-/// **Source-of-truth note.** The settings UI gates its shader picker on the
-/// paths in `src/core/types/animationshadersupportedpaths.h`. The editable
-/// SSOT is `shaderConsumedLeafEventPaths` there (the leaf list);
-/// `shaderSupportedEventPaths` is DERIVED from it by walking ancestors, so a
-/// new shader-leg surface's leg paths must be appended to
-/// `shaderConsumedLeafEventPaths`, in lockstep with the `resolveShaderLeg`
-/// consumption below, so the settings UI starts surfacing the picker on the
-/// new path.
-///
-/// The build*Config factories need BOTH halves of a leg (the effect id and
-/// the parameter map), and
-/// asking the two path-taking helpers for them resolved the same path twice —
-/// four walks per config, twenty per `applyShaderProfilesToAnimator`, each one
-/// overlay-merging every override up the parent chain. This is not a paint path,
-/// but a settings-edit signal storm multiplies it. Resolving once here also keeps
-/// the `resolveShaderWithDefault` knowledge in ONE place instead of two helpers
-/// that must agree.
-PAS::ShaderProfile resolveShaderLeg(const PAS::ShaderProfileTree& tree, const QString& path)
+/// **Source-of-truth note.** The settings UI gates its shader picker on
+/// `src/core/types/animationshadersupportedpaths.h::shaderSupportedEventPaths`,
+/// which enumerates exactly the paths consumed by `resolveShaderEffect`
+/// in the build*Config functions below. When a new shader-leg surface
+/// lands here, append its leg paths to that list in lockstep so the
+/// settings UI starts surfacing the picker on the new path.
+QString resolveShaderEffect(const PAS::ShaderProfileTree& tree, const QString& path)
 {
     return PAS::resolveShaderWithDefault(tree, path);
 }
