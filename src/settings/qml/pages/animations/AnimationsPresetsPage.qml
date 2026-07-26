@@ -65,16 +65,6 @@ SettingsFlickable {
     /// preset DOES carry one, applying it writes that duration too — otherwise
     /// the duration a user saved with the curve was recorded and then silently
     /// ignored on every use, which is worse than not recording it.
-    // The single predicate for "this preset carries a usable duration",
-    // returning the value the write would use or -1. Both the row label and
-    // applyAsDefault() go through it, so a row can never show a duration that
-    // is then not written, or hide one that is. Entries come straight out of a
-    // JSON file the user can hand-edit, so the type check is not optional:
-    // `"500"` would otherwise pass `> 0` on its way to an int Q_PROPERTY.
-    function _usableDuration(d) {
-        return (typeof d === "number" && isFinite(d) && d > 0) ? Math.round(d) : -1;
-    }
-
     function applyAsDefault(curveStr, duration) {
         // Global path is settings-driven (kSettingsDrivenProfilePaths in
         // src/daemon/daemon.cpp). Writing through the existing
@@ -82,9 +72,8 @@ SettingsFlickable {
         // publishActiveAnimationProfile pick it up via the same wire
         // every other Global edit uses.
         root.appSettings.animationEasingCurve = curveStr;
-        const ms = root._usableDuration(duration);
-        if (ms > 0)
-            root.appSettings.animationDuration = ms;
+        if (duration !== undefined && duration > 0)
+            root.appSettings.animationDuration = duration;
     }
 
     contentHeight: content.implicitHeight
@@ -184,7 +173,7 @@ SettingsFlickable {
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.label)
-                            text: i18n("Use as default")
+                            text: i18n("Use as Default")
                             onClicked: root.applyAsDefault(modelData.curve, modelData.duration)
                         }
                     }
@@ -231,7 +220,7 @@ SettingsFlickable {
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.name)
-                            text: i18n("Use as default")
+                            text: i18n("Use as Default")
                             onClicked: root.applyAsDefault(modelData.curve, modelData.duration)
                         }
 
@@ -358,12 +347,8 @@ SettingsFlickable {
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.name)
-                            text: i18n("Use as default")
-                            // Curve only, like the built-in spring rows above.
-                            // A spring settles on its own physics, so the row
-                            // shows no duration — and must not write one a
-                            // hand-edited file happens to carry.
-                            onClicked: root.applyAsDefault(modelData.curve)
+                            text: i18n("Use as Default")
+                            onClicked: root.applyAsDefault(modelData.curve, modelData.duration)
                         }
 
                         Button {
