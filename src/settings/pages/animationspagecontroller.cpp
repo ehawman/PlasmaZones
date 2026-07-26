@@ -13,6 +13,7 @@
 #include "settings/stores/shadersetstore.h"
 
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
+#include <PhosphorAnimation/Profile.h>
 #include <PhosphorAnimation/ProfilePaths.h>
 #include <PhosphorAnimation/ShaderProfileTree.h>
 
@@ -207,6 +208,14 @@ void AnimationsPageController::setProfileStoreRefresher(std::function<void()> re
 void AnimationsPageController::forgetCachedOverrideFiles()
 {
     invalidateDiskProfileCache();
+    // …and tell the page. Dropping the memo alone only guarantees the NEXT read
+    // is honest; an open card does not re-read on its own, so a hand-edit to the
+    // profiles directory would still show the pre-edit value until something
+    // unrelated rebound it. The empty path is the tree-wide reload broadcast the
+    // cards already understand (AnimationEventCard's `_pathAffectsThisCard`
+    // returns true for it), which is right here: an external write can have
+    // touched any path.
+    Q_EMIT overrideChanged(QString());
 }
 
 void AnimationsPageController::refreshProfileStore()
@@ -297,11 +306,9 @@ bool AnimationsPageController::dropFileSnapshotIfUnchanged(const QString& filePa
         return false;
     }
 
-    // Sampled before the removal so the emit below can compare against it.
-    // It is always true on the Emit path — `m_pendingFileSnapshots` still holds
-    // this file, so hasPendingChanges() takes its non-empty early-out — but it
-    // is written as a sample rather than a hardcoded true so the comparison
-    // below survives any future change to what makes the page dirty.
+    // Only sampled when we might emit: hasPendingChanges() returns two
+    // ShaderProfileTree values BY VALUE and compares them, and the Defer path
+    // (one call per file in a batch clear) never uses the result.
     const bool wasPending = signalPolicy == SnapshotDropSignal::Emit && hasPendingChanges();
     m_pendingFileSnapshots.remove(filePath);
     // Sole owner of the signal for this transition: the sub-services used to

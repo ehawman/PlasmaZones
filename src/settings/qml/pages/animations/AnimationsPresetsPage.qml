@@ -72,7 +72,10 @@ SettingsFlickable {
         // publishActiveAnimationProfile pick it up via the same wire
         // every other Global edit uses.
         root.appSettings.animationEasingCurve = curveStr;
-        if (duration !== undefined && duration > 0)
+        // Type-checked, not just truthy: the entry comes straight out of a JSON
+        // file in a directory the user can hand-edit, so `"500"` would otherwise
+        // pass `> 0` and be assigned to an int Q_PROPERTY.
+        if (typeof duration === "number" && isFinite(duration) && duration > 0)
             root.appSettings.animationDuration = duration;
     }
 
