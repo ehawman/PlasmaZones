@@ -512,24 +512,23 @@ PhosphorProtocol::DragOutcome WindowDragAdaptor::endDrag(const QString& windowId
     // Daemon has no placement decision to make; the outcome just carries
     // the release screen so the plugin can pass it to
     // setWindowFloatingForScreen.
-    // Dispatch on the bypass reason as a default-less switch so -Wswitch
-    // flags the NEXT enumerator addition here (the build runs -Wall without
-    // -Werror, so it is a warning) instead of letting it fall silently into
-    // the snap path — which is exactly how LayoutSuppressed was missed on
-    // first landing. Bypass exits route
-    // through resetDragState (not a bare id clear) so zone state inherited
-    // from a mid-drag screen crossing dies with the drag.
-    switch (bypassReason) {
-    case PhosphorProtocol::DragBypassReason::AutotileScreen:
-        // Autotile drag-insert: if a preview is live, commit it so the
-        // window takes its picked slot in the stack on the next retile.
-        // The autotile engine owns final geometry; no float outcome needed.
-        // Deliberately autotile-only (see the drop.cpp twin).
+    if (bypassReason == PhosphorProtocol::DragBypassReason::AutotileScreen) {
+        // Autotile drag-insert: if a preview is live ON THE RELEASE SCREEN,
+        // commit it so the window takes its picked slot in the stack on the
+        // next retile. The autotile engine owns final geometry; no float
+        // outcome needed. Deliberately autotile-only (see the drop.cpp
+        // twin). Screen-matched: a fast drop can land elsewhere before any
+        // dragMoved tick cancelled the departed preview — committing then
+        // would reorder the wrong screen and return NoOp instead of the
+        // real outcome.
         if (m_autotileEngine && m_autotileEngine->hasDragInsertPreview()) {
-            m_autotileEngine->commitDragInsertPreview();
-            outcome.action = PhosphorProtocol::DragOutcome::NoOp;
-            resetDragState();
-            return outcome;
+            if (m_autotileEngine->dragInsertPreviewScreenId() == resolveScreenAt(QPointF(cursorX, cursorY)).screenId) {
+                m_autotileEngine->commitDragInsertPreview();
+                outcome.action = PhosphorProtocol::DragOutcome::NoOp;
+                m_draggedWindowId.clear();
+                return outcome;
+            }
+            m_autotileEngine->cancelDragInsertPreview();
         }
         // Release screen is resolved plugin-side from the cursor position,
         // but we pass the cursor through so the daemon can log it. The
