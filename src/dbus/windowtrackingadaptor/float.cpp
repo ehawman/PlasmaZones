@@ -270,6 +270,12 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
         return;
     }
 
+    if (screenId.isEmpty()) {
+        // Same bail as windowScreenChanged: an empty screen matches no
+        // engine's claim and would silently fall through to the snap arm.
+        qCWarning(lcDbusWindow) << "setWindowFloatingForScreen: empty screenId for" << windowId << "- ignored";
+        return;
+    }
     qCInfo(lcDbusWindow) << "setWindowFloatingForScreen: windowId=" << windowId << "floating=" << floating
                          << "screen=" << effectiveScreenId;
 
@@ -326,8 +332,8 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
     // destination engine, which doesn't track the window and early-returns,
     // while the source engine's float bit stays set with no broadcast, so
     // the window reads floating through its own context's mode lens forever.
-    // The two destinations need DIFFERENT handling:
-    //   - Autotile dest: adopt via the handoff (release source, receive with
+    // ADOPTING destinations (autotile AND scrolling) differ from a SNAP one:
+    //   - Adopting dest: adopt via the handoff (release source, receive with
     //     wasFloating=false tiles the arrival and announces it on the
     //     passive sync channel); the trailing relay dedups against that.
     //   - Snap dest: NO adoption. A handoffReceive here would add nothing:
@@ -378,48 +384,18 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
         }
     }
 
-    // dest is provably non-null here: the routing chain above returns when
-    // neither engine is wired.
-    // Thread the effect's authoritative live screen so the engine resolves
-    // this float/unfloat against the window's REAL current monitor, not its
-    // (possibly stale) tracked association. Without this, unfloating a window
-    // that drifted to another monitor while floating non-deterministically
-    // teleports it back to its source-monitor zone (Discussion #724).
-    dest->setWindowFloat(windowId, floating, effectiveScreenId);
-
-    // Declassify only after the routed engine call above has consumed the
-    // suspension bit, and — on the SNAP destination — only when the unfloat
-    // actually landed. A REFUSED suspension unfloat (the engine's
-    // cross-monitor confinement kept the window floating in place) must stay
-    // classified: the effect retries the unminimize unfloat on a timer, and an
-    // unconditional clear here made every retry run as an unconfined USER
-    // unfloat — reinstating the Discussion #724 teleport 250 ms late.
-    //
-    // The question is asked of the SNAP ENGINE directly, not through
-    // WTS::isWindowFloating: that facade answers through the mode lens of the
-    // window's TRACKED screen, while this function routed by the caller's
-    // live screen, so mid-mode-flip it can report the OTHER engine's bit (see
-    // the KNOWN ASYMMETRY note on isWindowFloating). Only the snap engine
-    // implements the suspension contract; an autotile destination never reads
-    // the bit, so it declassifies unconditionally as before.
-    // The clear lands before the recapture below so that capture reads the
-    // window's real post-unfloat state instead of taking the minimize-preserve
-    // path. (The commitSnap-wired capture that fires INSIDE the routed call,
-    // while the bit is still set, stays correct for a different reason: it
-    // passes fromStateChange=true, which bypasses that guard entirely.)
-    if (!floating) {
-        const bool snapSlotDest = m_snapEngine && dest == m_snapEngine.data();
-        if (snapSlotDest && !m_cachedSnapEngine) {
-            // Reduced wiring (a non-SnapEngine in the snap slot): the
-            // suspension contract cannot be evaluated, so the clear degrades
-            // to unconditional. Say so rather than degrading silently.
-            qCDebug(lcDbusWindow) << "setWindowFloatingForScreen: snap slot holds a non-SnapEngine for" << windowId
-                                  << "— declassifying unconditionally";
-        }
-        const bool stillFloating = snapSlotDest && m_cachedSnapEngine && m_cachedSnapEngine->isFloating(windowId);
-        if (!stillFloating) {
-            m_service->clearSuspensionFloat(windowId);
-        }
+    if (!dest) {
+        // Post-clearEngine / unwired fixture: the write cannot be applied
+        // anywhere, and silence here would contradict the qCInfo above.
+        qCWarning(lcDbusWindow) << "setWindowFloatingForScreen: no engine available for" << windowId;
+    }
+    if (dest) {
+        // Thread the effect's authoritative live screen so the engine resolves
+        // this float/unfloat against the window's REAL current monitor, not its
+        // (possibly stale) tracked association. Without this, unfloating a window
+        // that drifted to another monitor while floating non-deterministically
+        // teleports it back to its source-monitor zone (Discussion #724).
+        dest->setWindowFloat(windowId, floating, screenId);
     }
     if (recaptureAfterFloatWrite) {
         // Snap-dest unfloat: re-anchor the live placement record after the
