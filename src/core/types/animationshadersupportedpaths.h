@@ -155,8 +155,8 @@ inline const QSet<QString>& supportedShaderPathSet()
     return kSupported;
 }
 
-/// Convenience predicate used by the settings UI (Q_INVOKABLE-bridged)
-/// (Q_INVOKABLE-bridged). The only callers today are the two in
+/// Convenience predicate used by the settings UI (Q_INVOKABLE-bridged).
+/// The only callers today are the two in
 /// `animationspagecontroller_shaders.cpp`.
 inline bool eventPathSupportsShaderLeg(const QString& path)
 {
@@ -186,9 +186,9 @@ inline bool eventPathSupportsShaderLeg(const QString& path)
 inline PhosphorAnimationShaders::ShaderProfileTree
 pruneShaderProfileTreeToSupportedPaths(const PhosphorAnimationShaders::ShaderProfileTree& src)
 {
-    // No membership SET needed: iterating the (memoised) SSOT list is itself
-    // the filter, and `supportedShaderPathSet()` is built from that same
-    // list, so the two cannot disagree.
+    // No membership SET needed any more: iterating the SSOT list is itself the
+    // filter, and `supportedShaderPathSet()` is built from that same list, so the
+    // two cannot disagree.
     PhosphorAnimationShaders::ShaderProfileTree pruned;
     // The baseline is a single global ShaderProfile (the "global" root default),
     // not one of the path-keyed overrides this filter operates on, so it is
