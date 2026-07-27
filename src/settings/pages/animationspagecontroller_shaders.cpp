@@ -258,7 +258,8 @@ bool AnimationsPageController::acceptableShaderEffectId(const QString& effectId,
     // later as a corrupt resolve. 256 chars is well above any legitimate effect
     // id length and well below the cost of letting garbage through.
     if (!effectId.isEmpty()
-        && (effectId.size() > 256 || effectId.contains(QLatin1Char('/')) || effectId.contains(QLatin1Char('\0')))) {
+        && (effectId.size() > 256 || effectId.contains(QLatin1Char('/')) || effectId.contains(QLatin1Char('\\'))
+            || effectId.contains(QLatin1String("..")) || effectId.contains(QLatin1Char('\0')))) {
         qCWarning(lcConfig) << context
                             << ": rejecting effectId with illegal length/character; size=" << effectId.size();
         return false;
