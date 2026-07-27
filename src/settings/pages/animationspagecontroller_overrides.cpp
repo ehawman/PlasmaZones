@@ -81,8 +81,11 @@ QString AnimationsPageController::userMotionSetsDir() const
     // Not perfectly parallel to production, but every test depends on
     // the "profile files at tmp root" convention so restructuring would
     // be a multi-test churn for no behavioural benefit.
-    // The suffix is derived from the production accessor rather than spelled
-    // again, so the two cannot drift.
+    // The suffix is derived from the production accessor, which tracks a
+    // rename of the LEAF segment only: mid() from lastIndexOf('/') keeps just
+    // the last segment, and a separator-free accessor would make lastIndexOf
+    // return -1 and mid(-1) yield the whole string. Both shapes are unreal
+    // today (the accessor is "/plasmazones/motionsets").
     if (!m_userProfilesDirOverride.isEmpty()) {
         const QString subdir = ConfigDefaults::userMotionSetsSubdir();
         return m_userProfilesDirOverride + subdir.mid(subdir.lastIndexOf(QLatin1Char('/')));
@@ -277,8 +280,12 @@ AnimationsPageController::writeOverrideFileOnly(const QString& path, const QVari
         // false into allWritten with no toast of its own, so the slider
         // snaps back with nothing in the journal.
         qCWarning(lcConfig) << "setOverride: cannot create profiles directory" << dir;
-        return OverrideFileWrite::Failed;
+        return false;
     }
+    // Capture dirty state AFTER the cheap validity / mkpath guards so an
+    // invalid path doesn't pay for a hasPendingChanges() walk.
+    const bool wasPending = hasPendingChanges();
+
     const QString filePath = profileFilePath(path);
 
     // Strip the name field for the equality compare against on-disk content

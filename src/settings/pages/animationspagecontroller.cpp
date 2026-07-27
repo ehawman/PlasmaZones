@@ -114,6 +114,7 @@ AnimationsPageController::AnimationsPageController(PhosphorAnimationShaders::Ani
                                       this);
 
     m_lastHadPendingChanges = hasPendingChanges();
+    m_lastStockSuppressedEvents = stockSuppressedEvents();
     // CLAUDE.md: only emit a signal when the value actually changed. The
     // sub-services and the mutators raise pendingChangesChanged unconditionally
     // (a no-op revert, a refused write), so gate the outward dirtyChanged on an
