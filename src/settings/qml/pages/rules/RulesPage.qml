@@ -50,7 +50,7 @@ SettingsFlickable {
     // the nav-shortcut guard had a live window at both edges of an animating
     // modal. visible covers the whole popup lifetime (the spelling
     // ConfirmDialogs.qml already uses for the same predicate).
-    readonly property bool anyModalOpen: addRuleWizard.visible || windowPickerDialog.visible || ruleEditorSheet.visible || page._forceSaveConfirmOpen
+    readonly property bool anyModalOpen: addRuleWizard.visible || windowPickerDialog.visible || ruleEditorSheet.visible || colorParamDialog.visible || curveParamDialog.visible || page._forceSaveConfirmOpen
     /// Internal bridge updated by `forceSaveConfirm.onVisibleChanged` so
     /// `anyModalOpen` can read it without forward-referencing an id that
     /// is declared further down in the file.
