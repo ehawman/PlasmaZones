@@ -88,8 +88,6 @@ Kirigami.Dialog {
         root._workingCurve = "";
         root._workingOmega = 0;
         root._workingZeta = 0;
-        root._workingMode = root.timingMode;
-        root._workingDuration = root.duration;
         root._dirty = false;
     }
     onOpened: {
@@ -104,6 +102,12 @@ Kirigami.Dialog {
         _workingOmega = springOmega;
         _workingZeta = springZeta;
         root._workingMode = root.timingMode;
+        // Seed the duration snapshot at OPEN, alongside _workingMode and for the
+        // same reason: read live it would shift the preview tempo mid-tuning and,
+        // worse, "Save as preset…" stamped whatever it happened to hold — 0 on a
+        // first open, which _usableDuration then discards, silently dropping the
+        // duration the user saved with the curve.
+        root._workingDuration = root.duration;
         root._dirty = false;
     }
 

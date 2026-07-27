@@ -523,6 +523,66 @@ void Daemon::stop()
     // says so in three places) would come back up with them silently gone.
     teardownIdleConnections();
 
+    // Unregister D-Bus object path and service to prevent late calls during shutdown
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    bus.unregisterObject(QString(PhosphorProtocol::Service::ObjectPath));
+    bus.unregisterService(QString(PhosphorProtocol::Service::Name));
+
+    // Sever the remaining raw-pointer adaptors from the unique_ptr members
+    // they borrow. ~QObject destroys these adaptors AFTER all unique_ptr
+    // members have already run their destructors, so without detach the
+    // adaptors would see dangling pointers during the destruction window —
+    // and the SettingsAdaptor dtor's save-on-teardown would deref a freed
+    // Settings object. Each adaptor's detach() is null-safe + idempotent.
+    //
+    // WHY ONLY THESE FOUR: SettingsAdaptor has the confirmed dtor-UAF
+    // (debounced save timer flush). ShaderAdaptor + ControlAdaptor have
+    // non-trivial signal wiring + cached state that benefits from
+    // explicit teardown for the same "queued D-Bus call lands during
+    // destruction window" defense-in-depth. RuleAdaptor borrows
+    // m_ruleStore (a unique_ptr) and m_settings; without detach
+    // its slot bodies could deref freed memory during the window after
+    // ~Daemon's body returns — that is when the unique_ptr members
+    // (including m_ruleStore) run their destructors, and the
+    // raw-Qt-parented RuleAdaptor only runs its own destructor
+    // *after* that, as part of QObject child cleanup.
+    //
+    // The other nine raw-Qt-parented adaptors (LayoutAdaptor,
+    // OverlayAdaptor, ZoneDetectionAdaptor, WindowTrackingAdaptor,
+    // DBusScreenAdaptor, WindowDragAdaptor, CompositorBridgeAdaptor,
+    // SnapAdaptor, TilingAdaptor) all ship destructors that don't
+    // deref any borrowed pointer — most are `= default` / empty-body
+    // (no member access), and the two outliers do only self-cleanup
+    // on a Qt-child member: DBusScreenAdaptor ships an empty out-of-
+    // line body, and WindowTrackingAdaptor's `~WindowTrackingAdaptor`
+    // calls `m_service->setShouldTrackPredicate({})` on its Qt-child
+    // m_service to clear a captured-this lambda before the child
+    // tears down (see Pass-3 commit c4e3c5125). The substantive
+    // safety claim is "no borrowed-pointer deref runs in any of their
+    // destructors" — confirmed by inspecting each header + cpp pair,
+    // not header alone. QDBusConnection::unregisterObject (invoked above) blocks new
+    // method dispatch to them before we begin tearing down, and Qt's
+    // sender-destruction auto-disconnect cleans up signal wiring when the
+    // borrowed sender (m_layoutManager, etc.) is destroyed during member
+    // destruction. Adding detach() to those nine would require null-guarding
+    // every slot body (they currently rely on the "borrowed pointer is
+    // always valid" invariant), which is a larger refactor than the
+    // defense-in-depth buys. If a future adaptor grows a dtor body that
+    // derefs a borrowed member, add detach() to it AND wire the call here
+    // — same pattern as these four.
+    if (m_settingsAdaptor) {
+        m_settingsAdaptor->detach();
+    }
+    if (m_shaderAdaptor) {
+        m_shaderAdaptor->detach();
+    }
+    if (m_controlAdaptor) {
+        m_controlAdaptor->detach();
+    }
+    if (m_ruleAdaptor) {
+        m_ruleAdaptor->detach();
+    }
+
     if (!m_running) {
         return;
     }
@@ -796,375 +856,6 @@ void Daemon::stop()
     m_scrollEngine.reset();
 
     // All three engines borrowed m_crossSurfaceResolver (injected at construction).
-    // They are destroyed immediately above, so the borrow is already dead;
-    // reset the resolver here too so the teardown order is explicit and
-    // grep-discoverable — matching the exclude-rule / window-rule borrow
-    // severing above — and survives a future member-declaration reorder.
-    m_crossSurfaceResolver.reset();
-
-    // Unregister D-Bus object path and service to prevent late calls during shutdown
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    bus.unregisterObject(QString(PhosphorProtocol::Service::ObjectPath));
-    bus.unregisterService(QString(PhosphorProtocol::Service::Name));
-
-    // Sever the remaining raw-pointer adaptors from the unique_ptr members
-    // they borrow. ~QObject destroys these adaptors AFTER all unique_ptr
-    // members have already run their destructors, so without detach the
-    // adaptors would see dangling pointers during the destruction window —
-    // and the SettingsAdaptor dtor's save-on-teardown would deref a freed
-    // Settings object. Each adaptor's detach() is null-safe + idempotent.
-    //
-    // WHY ONLY THESE FOUR: SettingsAdaptor has the confirmed dtor-UAF
-    // (debounced save timer flush). ShaderAdaptor + ControlAdaptor have
-    // non-trivial signal wiring + cached state that benefits from
-    // explicit teardown for the same "queued D-Bus call lands during
-    // destruction window" defense-in-depth. RuleAdaptor borrows
-    // m_ruleStore (a unique_ptr) and m_settings; without detach
-    // its slot bodies could deref freed memory during the window after
-    // ~Daemon's body returns — that is when the unique_ptr members
-    // (including m_ruleStore) run their destructors, and the
-    // raw-Qt-parented RuleAdaptor only runs its own destructor
-    // *after* that, as part of QObject child cleanup.
-    //
-    // The other nine raw-Qt-parented adaptors (LayoutAdaptor,
-    // OverlayAdaptor, ZoneDetectionAdaptor, WindowTrackingAdaptor,
-    // DBusScreenAdaptor, WindowDragAdaptor, CompositorBridgeAdaptor,
-    // SnapAdaptor, TilingAdaptor) all ship destructors that don't
-    // deref any borrowed pointer — most are `= default` / empty-body
-    // (no member access), and the two outliers do only self-cleanup
-    // on a Qt-child member: DBusScreenAdaptor ships an empty out-of-
-    // line body, and WindowTrackingAdaptor's `~WindowTrackingAdaptor`
-    // calls `m_service->setShouldTrackPredicate({})` on its Qt-child
-    // m_service to clear a captured-this lambda before the child
-    // tears down (see Pass-3 commit c4e3c5125). The substantive
-    // safety claim is "no borrowed-pointer deref runs in any of their
-    // destructors" — confirmed by inspecting each header + cpp pair,
-    // not header alone. QDBusConnection::unregisterObject (invoked above) blocks new
-    // method dispatch to them before we begin tearing down, and Qt's
-    // sender-destruction auto-disconnect cleans up signal wiring when the
-    // borrowed sender (m_layoutManager, etc.) is destroyed during member
-    // destruction. Adding detach() to those nine would require null-guarding
-    // every slot body (they currently rely on the "borrowed pointer is
-    // always valid" invariant), which is a larger refactor than the
-    // defense-in-depth buys. If a future adaptor grows a dtor body that
-    // derefs a borrowed member, add detach() to it AND wire the call here
-    // — same pattern as these four.
-    if (m_settingsAdaptor) {
-        m_settingsAdaptor->detach();
-    }
-    if (m_shaderAdaptor) {
-        m_shaderAdaptor->detach();
-    }
-    if (m_controlAdaptor) {
-        m_controlAdaptor->detach();
-    }
-    if (m_ruleAdaptor) {
-        m_ruleAdaptor->detach();
-    }
-
-    // Shader registries + warm-bake pool: torn down ABOVE the !m_running gate
-    // because they are ctor/init-origin (setupAnimationShaderEffects /
-    // setupSurfaceShaderEffects / setupShaderWarmBakes all run from init(),
-    // before start() sets m_running). An init-without-start teardown (a failed
-    // init, or a double-stop) must still null the OverlayService's borrows and
-    // run the registries' destructors, or ~OverlayService is left holding two
-    // dangling registry pointers — the same reverse-destruction hazard the
-    // adaptor detaches above guard against.
-    m_shaderBakePool.clear();
-    m_shaderBakePool.waitForDone(500);
-    if (m_overlayService) {
-        m_overlayService->setAnimationShaderRegistry(nullptr);
-    }
-    m_animationShaderRegistry.reset();
-    // Reset the surface registry here too so its QFileSystemWatcher and the
-    // effectsChanged → warm-bake connection (captured by value into the init()
-    // lambda, targeting `this`) are torn down before the event loop can spin
-    // during shutdown. Null the overlay service's borrow FIRST (Stage d wired
-    // the OSD decoration consumer), mirroring the animation registry above.
-    if (m_overlayService) {
-        m_overlayService->setSurfaceShaderRegistry(nullptr);
-    }
-    m_surfaceShaderRegistry.reset();
-    // Clear the warm-bake dedup so a stop() -> init() cycle re-warms every
-    // pack (the registries are rebuilt, so a remembered fingerprint would
-    // wrongly suppress the fresh bake), and the hash does not grow unbounded
-    // across cycles.
-    m_scheduledBakeFingerprints.clear();
-
-    // initEnginesAndWiring lends the resolver to OverlayService before
-    // start() marks the daemon running. Detach it above the running gate so a
-    // failed init cannot leave ~OverlayService pumping deferred deletes with a
-    // resolver that reverse member destruction has already freed.
-    if (m_overlayService) {
-        m_overlayService->setContextResolver(nullptr);
-    }
-
-    // The borrow-severing blocks below are ALSO init-origin (initEnginesAndWiring
-    // wires them, and init() can complete without start() ever running), so they
-    // must sit ABOVE the running gate: on an init-without-start teardown (failed
-    // init, ~Daemon after init()) the captured `this` / raw-member closures would
-    // otherwise stay installed while member destruction frees what they deref.
-    // Every one of them is a null-safe idempotent clear, so running them on a
-    // never-inited daemon is a no-op.
-
-    // Clear adaptor engine pointers BEFORE destroying the engines.
-    // Adaptors are Qt children of the daemon (destroyed later); a D-Bus call
-    // arriving between engine destruction and adaptor destruction would otherwise
-    // access freed memory. After clearing, ensureEngine() returns false.
-    if (m_autotileAdaptor) {
-        m_autotileAdaptor->clearEngine();
-    }
-    if (m_snapAdaptor) {
-        m_snapAdaptor->clearEngine();
-    }
-
-    // Null the WindowDragAdaptor's engine pointer for the same reason.
-    // Clear engine references before destruction
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setEngines(nullptr, nullptr);
-    }
-
-    // Clear the late-bound WTS float / mode callbacks that capture `this` (Daemon,
-    // via screenModeForWindow) — symmetric with the setShouldTrackPredicate /
-    // setShouldRestorePredicate clears, so the "every `this`-capturing predicate is
-    // cleared before teardown" contract stays grep-discoverable and survives a
-    // future ownership/order refactor.
-    if (m_windowTrackingAdaptor && m_windowTrackingAdaptor->service()) {
-        auto* wts = m_windowTrackingAdaptor->service();
-        wts->setEngineFloatResolver({});
-        wts->setEngineFloatWriter({});
-        wts->setEngineFloatLister({});
-        wts->setAutotileModePredicate({});
-        wts->setAutotileTiledPredicate({});
-        // Deliberately NOT cleared here: the snap-state resolver (setSnapStateResolver)
-        // and setSnapEngine both capture/store only QPointer(snapEngine), so they
-        // self-null when the engine is destroyed — there is no `this`/raw-pointer
-        // capture to invalidate, unlike the float callbacks above.
-    }
-
-    // Drop the D-Bus borrowers' non-owning resolver / router / WTA pointers.
-    // Explicit symmetric clear across all three borrowers — SnapAdaptor's
-    // resolver is also nulled defensively by clearEngine() above, but doing
-    // it here too keeps the teardown contract grep-discoverable and survives
-    // a future refactor of clearEngine() that might stop touching the
-    // resolver pointer.
-    if (m_snapAdaptor) {
-        m_snapAdaptor->setContextResolver(nullptr);
-    }
-    if (m_windowDragAdaptor) {
-        m_windowDragAdaptor->setContextResolver(nullptr);
-    }
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setContextResolver(nullptr);
-        // m_screenModeRouter is destroyed on the running path below; null its
-        // WTA borrow before that reset so any D-Bus call landing in the gap
-        // between this teardown and the bus unregister can't deref
-        // a freed router pointer. SnapAdaptor's clearEngine() does
-        // the symmetric clear (snapadaptor.cpp).
-        m_windowTrackingAdaptor->setScreenModeRouter(nullptr);
-    }
-    if (m_autotileAdaptor) {
-        // Sever the autotile adaptor's post-construction borrow of the WTA (wired
-        // in init() so the autotile open path can resolve RouteToScreen /
-        // RouteToDesktop rules). The autotile open path no-ops on a null WTA, so
-        // a D-Bus open landing in the teardown gap can't drive routing against
-        // half-torn-down state. Symmetric with the resolver / router clears above
-        // and honours the shutdown-nullptr contract documented in autotileadaptor.h.
-        m_autotileAdaptor->setWindowTrackingAdaptor(nullptr);
-    }
-
-    // Sever SnapEngine's borrow of m_excludeRuleSet (a daemon-owned value
-    // member) BEFORE m_snapEngine.reset(). Declaration order currently
-    // guarantees lifetime, but a future reorder or ownership move could
-    // silently introduce a dangling pointer through isAppIdExcluded if
-    // a late shutdown call landed; the explicit clear here makes the
-    // teardown contract grep-discoverable and survives that refactor.
-    // `m_snapEngine` is base-typed `PlacementEngineBase*`; the setter
-    // lives on the concrete `SnapEngine`. qobject_cast mirrors the
-    // concreteAutotile narrowing a few lines below.
-    if (auto* concreteSnap = qobject_cast<PhosphorSnapEngine::SnapEngine*>(m_snapEngine.get())) {
-        concreteSnap->setExcludeRuleSet(nullptr);
-    }
-
-    // Likewise sever WindowTrackingAdaptor's borrow of m_ruleStore (used by
-    // its restore-position evaluator) before the store is destroyed. Same
-    // grep-discoverable teardown contract as the SnapEngine exclude borrow above.
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setRuleStore(nullptr);
-    }
-
-    // Clear the autotile context-gap provider, which captures `this` (Daemon, via
-    // m_layoutManager / currentDesktopForScreen / currentActivity). No live deref
-    // can occur today — m_autotileEngine is destroyed on the running path below
-    // while `this` is still alive — but clearing it keeps the "every
-    // `this`-capturing closure is cleared before teardown" contract complete and
-    // grep-discoverable, exactly like the SnapEngine exclude-rule borrow above.
-    // `m_autotileEngine` is base-typed `PlacementEngineBase*`;
-    // setContextGapProvider lives on the concrete engine.
-    if (auto* concreteAutotile = qobject_cast<PhosphorTileEngine::AutotileEngine*>(m_autotileEngine.get())) {
-        concreteAutotile->setContextGapProvider({});
-    }
-
-    // Everything ABOVE this gate is init/ctor-origin teardown that must run on
-    // an init-without-start path (a failed init, a double-stop): the adaptor
-    // detaches, the D-Bus unregister, the loader resets, the QML-static
-    // null-outs, the shader-registry teardown, and the borrow-severing clears
-    // just above — all of which either sever a BORROWED pointer a member
-    // destructor would otherwise deref, or are idempotent no-ops. Everything
-    // BELOW is start()-origin (the persistent sender reconnects, the state
-    // save, and the engine/resolver member RESETS established during a running
-    // session); running those without a prior start() could touch half-wired
-    // state. Hence the gate sits here.
-    if (!m_running) {
-        return;
-    }
-
-    // start() reconnects these persistent senders on every run
-    // (connectScreenSignals / connectDesktopActivity / connectShortcutSignals /
-    // connectOverlaySignals / initializeAutotile); sever them here or a
-    // stop()→start() cycle stacks duplicate lambda connections and every
-    // shortcut / screen / desktop / overlay signal dispatches its handler
-    // twice on the second run. Scoped per-sender, NOT a blanket
-    // settings-style disconnect, for the reason documented above
-    // teardownIdleConnections(): every connection these senders hold on
-    // `this` is made in per-start code, so severing them is exactly undone
-    // by the next start(). This sweep covers the connectScreenSignals /
-    // connectDesktopActivity / connectShortcutSignals connections in
-    // start.cpp; the connectLayoutSignals / connectOverlaySignals connections
-    // (whose sender m_layoutManager is mixed and must not be blanket-severed)
-    // are instead tracked in m_restartScopedConnections and cleared at the
-    // top of connectLayoutSignals(), and the WTA-to-drag-adaptor fan-out uses
-    // Qt::UniqueConnection. The two schemes are complementary, not
-    // alternatives — this one owns the persistent-sender sweep, that one owns
-    // the mixed-sender and non-daemon-receiver connections.
-    if (m_shortcutManager) {
-        m_shortcutManager->disconnect(this);
-    }
-    if (m_screenManager) {
-        m_screenManager->disconnect(this);
-    }
-    if (m_virtualDesktopManager) {
-        m_virtualDesktopManager->disconnect(this);
-    }
-    if (m_activityManager) {
-        m_activityManager->disconnect(this);
-    }
-    if (m_overlayService) {
-        m_overlayService->disconnect(this);
-    }
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->disconnect(this);
-    }
-    // The per-start connections the sweep above cannot reach by sender
-    // (the m_settings cheatsheet refilter), severed by handle.
-    for (const QMetaObject::Connection& conn : std::as_const(m_perStartConnections)) {
-        disconnect(conn);
-    }
-    m_perStartConnections.clear();
-
-    // Per-session change-gate state: a stale tiled-count entry would make the
-    // first placementChanged of the next init/start cycle read as "unchanged"
-    // and silently skip its save trigger.
-    m_lastTiledCountByScreen.clear();
-    // Per-session restore staging: entries computed against the pre-stop
-    // window set must not feed a post-restart KCM apply with dead geometry.
-    m_pendingSnapFloatRestores.clear();
-
-    // Release the shortcut grabs and the Portal session with the connections:
-    // registerShortcuts() on the next start() lazily recreates the registry
-    // and backend, and starting from an empty entry table avoids the second
-    // run's re-registration warning.
-    if (m_shortcutManager) {
-        m_shortcutManager->unregisterShortcuts();
-    }
-
-    // stop() deliberately does NOT unregister the settings-driven entries
-    // (`Global`, …), shed the shell-family-seed partition, or clear the
-    // low-precedence owner tag. `m_profileRegistry` is a value member, so it
-    // dies with the Daemon and no later Daemon can inherit its contents —
-    // there is no shared registry to leave polluted. The only way another
-    // consumer ever reached it was the QML static default pointer, and that is
-    // nulled above, before this gate.
-    //
-    // Shedding them here would be actively wrong. All three are re-established
-    // only from `setupAnimationProfiles()`, which runs from the CONSTRUCTOR:
-    // neither `init()` nor `start()` calls it. A stop()→start() cycle on the
-    // same instance is supported (see the re-publish of the three QML statics
-    // and the idle re-arm in `start()`), and shedding them would bring it back
-    // with an empty seed partition and an empty low-precedence tag —
-    // `resolveWithInheritance` degrades to a single-layer walk and every shell
-    // `PhosphorMotionAnimation { profile: … }` resolves against nothing.
-    // Leaving them in place is what makes the cycle come back whole.
-    //
-    // The one partition stop() still sheds is the loader-owned user-JSON
-    // partition (tagged `kPlasmaZonesUserProfilesOwnerTag`), and only as a side
-    // effect of the loader teardown ABOVE (the loader resets are hoisted above
-    // the m_running gate): `m_profileLoader` / `m_curveLoader`
-    // are reset so their destructors run NOW (issuing their own
-    // `clearOwner(ownerTag)` and tearing down the QFileSystemWatchers) rather
-    // than in the `~Daemon` body, where they would fire path-change signals
-    // into a half-destroyed object. The user-JSON entries are optional
-    // overrides on top of the seeds, so losing them across a cycle only drops
-    // the user's authored tweaks, not the shell's ability to resolve — and the
-    // seeds that remain keep inheritance working. The raw-JSON snapshot is
-    // cleared with them, since it mirrors exactly the entries those destructors
-    // drop. (The clears and resets themselves run ABOVE the m_running gate,
-    // hoisted next to the QML-static null-outs they pair with — the loaders
-    // are ctor-origin, so an init-without-start teardown needs them too.)
-
-    // Stop pending timers to prevent callbacks during shutdown
-    m_geometryUpdateTimer.stop();
-    m_geometryUpdatePending = false;
-
-    // Disconnect scripted algorithm loader to prevent file watcher events during teardown
-    if (m_scriptedAlgorithmLoader) {
-        m_scriptedAlgorithmLoader->disconnect();
-    }
-
-    // Hide overlay
-    hideOverlay();
-
-    // Save state
-    m_layoutManager->saveLayouts();
-    m_layoutManager->saveAssignments();
-    m_settings->save();
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->saveStateOnShutdown();
-    }
-
-    m_reapplyGeometriesTimer.stop();
-
-    // Autotile per-window restore state is included in WTA's saveStateOnShutdown()
-    // above via the unified WindowPlacementStore (refreshOpenWindowPlacements
-    // captures every open window's placement). No separate save needed.
-    //
-    // Do NOT call setAutotileScreens({}) here — it emits windowsReleased
-    // which clears WTS floating state and restarts the save timer, potentially
-    // overwriting the correct WTS state saved above. The engine is destroyed
-    // immediately after, so cleanup is unnecessary.
-
-    // The engine borrows, WTS callbacks, and resolver/router/WTA borrower
-    // pointers were all severed ABOVE the running gate (they are init-origin);
-    // from here on only the member RESETS remain. Order: the resolver and its
-    // three adapters die first, then the underlying router /
-    // VirtualDesktopManager / ActivityManager / Settings can safely reset().
-    m_contextResolver.reset();
-    m_settingsGateAdapter.reset();
-    m_screenModeAdapter.reset();
-    m_workspaceStateAdapter.reset();
-
-    // Destroy the router. Engines below outlive it so any in-flight
-    // navigatorForShortcut path completes with the engine pointers it
-    // already captured before the router went away.
-    m_screenModeRouter.reset();
-
-    // Destroy engines now (during stop(), before Qt child destruction order).
-    // Their exclude-rule / rule-store / context-gap borrows were severed
-    // above the running gate.
-    m_snapEngine.reset();
-    m_autotileEngine.reset();
-
-    // Both engines borrowed m_crossSurfaceResolver (injected at construction).
     // They are destroyed immediately above, so the borrow is already dead;
     // reset the resolver here too so the teardown order is explicit and
     // grep-discoverable — matching the exclude-rule / window-rule borrow

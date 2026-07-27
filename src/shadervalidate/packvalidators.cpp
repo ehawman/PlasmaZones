@@ -211,6 +211,16 @@ int validatePack(const QString& packDir, QTextStream& out)
             if (!declaredVert.isEmpty() && !QFile::exists(QDir(packDir).filePath(declaredVert))) {
                 lints << QStringLiteral("vertex shader missing: %1").arg(declaredVert);
             }
+            // A custom-named vertexShader is silently ignored by the zone
+            // runtime, which only ever loads a file named `zone.vert` (see the
+            // vertex-resolution note below). Warn so the author is not misled by
+            // a green validator into thinking their custom vertex stage runs.
+            if (!declaredVert.isEmpty() && QFileInfo(declaredVert).fileName() != QLatin1String("zone.vert")) {
+                lints << QStringLiteral(
+                             "vertexShader '%1' is ignored at load: the zone runtime only uses a file named "
+                             "zone.vert (sibling, else shared). Rename it to zone.vert or drop the declaration.")
+                             .arg(declaredVert);
+            }
             // Duplicate ids must be linted from the RAW array: the parser
             // dedupes (first declaration wins), so the parsed struct can
             // never show the author their repeated id.
