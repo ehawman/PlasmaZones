@@ -607,28 +607,9 @@ void Daemon::stop()
     // the user's authored tweaks, not the shell's ability to resolve — and the
     // seeds that remain keep inheritance working. The raw-JSON snapshot is
     // cleared with them, since it mirrors exactly the entries those destructors
-    // drop.
-    m_rawJsonProfiles.clear();
-
-    // Stop the publish coalescing trampoline before resetting the
-    // loaders — the timer is a member QTimer, so its `timeout` slot
-    // would otherwise still fire on the next event-loop tick after
-    // m_settings (its data source) has been destroyed.
-    m_animationPublishTimer.stop();
-    m_animationPublishPending = false;
-
-    // Reset the loaders explicitly so the QFileSystemWatcher inside
-    // each is torn down NOW, before any other shutdown step has a
-    // chance to spin the event loop. Without this, the unique_ptrs
-    // would only destruct at the end of the ~Daemon body, leaving a
-    // window where stale path-change signals could fire into a
-    // half-destroyed object — visible in tests that re-construct the
-    // daemon, and theoretically observable in production on a
-    // configure-reload cycle. ProfileLoader's destructor issues its
-    // own `clearOwner(kPlasmaZonesUserProfilesOwnerTag)` so the
-    // per-daemon `m_profileRegistry` value member sheds those entries here.
-    m_profileLoader.reset();
-    m_curveLoader.reset();
+    // drop. (The clears and resets themselves run ABOVE the m_running gate,
+    // hoisted next to the QML-static null-outs they pair with — the loaders
+    // are ctor-origin, so an init-without-start teardown needs them too.)
     m_shaderBakePool.clear();
     m_shaderBakePool.waitForDone(500);
     if (m_overlayService) {

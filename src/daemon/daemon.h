@@ -181,23 +181,24 @@ private:
      *        so QML `PhosphorMotionAnimation { profile: "<path>" }` resolves
      *        to the user's active animation settings and live-updates on edit.
      *
-     * Scans the XDG `plasmazones/curves` and `plasmazones/profiles` directories
-     * for user-authored definitions and installs live-reload watchers (via
-     * constructAnimationLoaders); seeds the shell animation family defaults
-     * (`seedShellAnimationFamilies`) and installs their owner tag as the
-     * registry's low-precedence tag so seed entries never ship in the published
-     * motion tree; publishes the three QML statics
+     * Scans the XDG `plasmazones/curves` and `plasmazones/profiles`
+     * directories for user-authored definitions and installs live-reload
+     * watchers (via constructAnimationLoaders); seeds the shell animation
+     * family defaults (`seedShellAnimationFamilies`) and installs their
+     * owner tag as the registry's low-precedence tag so seed entries never
+     * ship in the published motion tree; publishes the three QML statics
      * (`PhosphorCurve::setDefaultRegistry`,
      * `PhosphorProfileRegistry::setDefaultRegistry`,
      * `QtQuickClockManager::setDefaultManager`) that `stop()` clears; and
-     * registers the daemon's active animation Profile under the settings-driven
-     * path set — `ProfilePaths::Global` today (kSettingsDrivenProfilePaths) —
-     * with every other path resolving through inheritance.
+     * registers the daemon's active animation Profile under the
+     * settings-driven path set — `ProfilePaths::Global` today
+     * (kSettingsDrivenProfilePaths) — with every other path resolving
+     * through inheritance.
      *
      * Live updates route through the coalescing 0 ms trampoline
      * `requestAnimationProfilePublish`: `Settings::animationProfileChanged`,
-     * `ProfileLoader::profilesChanged`, and `CurveLoader::curvesChanged` all arm
-     * it, and the publish re-registers only when the registry observes a
+     * `ProfileLoader::profilesChanged`, and `CurveLoader::curvesChanged` all
+     * arm it, and the publish re-registers only when the registry observes a
      * value-or-owner change.
      */
     void setupAnimationProfiles();
@@ -970,9 +971,10 @@ private:
 
     /// Coalescing trampoline for the publish path — see
     /// `requestAnimationProfilePublish`. Single-shot, and a VALUE member (no
-    /// QObject parent), so destruction is automatic; only its `pending` flag is
-    /// used (the timeout slot fires at 0 ms regardless of when the
-    /// trampoline was first armed during the current event-loop tick).
+    /// QObject parent), so destruction is automatic. Paired with the separate
+    /// `m_animationPublishPending` flag declared below (the timeout slot
+    /// fires at 0 ms regardless of when the trampoline was first armed
+    /// during the current event-loop tick).
     QTimer m_animationPublishTimer;
     bool m_animationPublishPending = false;
 
@@ -1174,12 +1176,9 @@ private:
     /// animation/surface registries which are recreated each init).
     QMetaObject::Connection m_zoneWarmBakeConnection;
     /// Skip-unchanged gate for the warm bakes: "<category>:<id>" → last
-    /// scheduled fingerprint (vert path + vert mtime + frag path + frag mtime +
-    /// param preamble). The fingerprint is built as a SUPERSET of the real bake
-    /// cache key (ShaderNodeRhi::shaderCacheKey, which also folds the file
-    /// mtimes in), so an unchanged pack is skipped on a whole-catalog registry
-    /// emit while a pack whose .frag/.vert body was edited re-warms — the paths
-    /// alone would stay identical across such an edit and wrongly suppress it.
+    /// scheduled fingerprint (vert + frag + param preamble). The bake cache
+    /// is keyed on that same content, so re-queuing an unchanged pack on a
+    /// whole-catalog registry emit is pure wasted pool work.
     QHash<QString, QString> m_scheduledBakeFingerprints;
 
     // Geometry update debouncing to prevent cascade of redundant recalculations

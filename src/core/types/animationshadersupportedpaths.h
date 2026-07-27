@@ -14,7 +14,7 @@ namespace PlasmaZones {
 
 /// Leaf event paths the daemon's overlay service AND the KWin effect
 /// actually resolve a shader effect for, by one of three mechanisms:
-/// a @c resolveShaderEffect(tree, ...) call inside one of
+/// a @c resolveShaderLeg(tree, ...) call inside one of
 /// the @c build*Config factories in @c src/daemon/overlayservice/animation_config.cpp
 /// (@c buildOsdConfig / @c buildLayoutPickerConfig /
 /// @c buildZoneSelectorConfig / @c buildSnapAssistConfig /
@@ -23,9 +23,9 @@ namespace PlasmaZones {
 /// @c kwin-effect/plasmazoneseffect/ (window_lifecycle for the open, close and
 /// focus legs, window_connections for move and maximize, daemon_apply for
 /// minimize); or a
-/// @c resolveShaderWithDefault(tree, ...) call, which drives both the
+/// @c resolveShaderWithDefault(tree, ...) call, which drives the
 /// screen-level desktop legs from
-/// @c kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp and the snap geometry
+/// @c kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp, the snap geometry
 /// legs through @c applyWindowGeometry in
 /// @c kwin-effect/plasmazoneseffect/drag_snap.cpp, and the read-only
 /// @c packOwnsEvent predicate inside @c syncStockEffectSuppression
@@ -116,7 +116,7 @@ inline QStringList shaderConsumedLeafEventPaths()
 /// drops any persisted entry on those paths, so a config from an earlier app
 /// revision can never SERVE one (the entry may still sit in the file until an
 /// unrelated edit rewrites it).
-inline QStringList shaderSupportedEventPaths()
+inline const QStringList& shaderSupportedEventPaths()
 {
     // Function-local static, mirroring supportedShaderPathSet() below: the
     // taxonomy is process-constant, and the pruner calls this on EVERY
@@ -186,9 +186,9 @@ inline bool eventPathSupportsShaderLeg(const QString& path)
 inline PhosphorAnimationShaders::ShaderProfileTree
 pruneShaderProfileTreeToSupportedPaths(const PhosphorAnimationShaders::ShaderProfileTree& src)
 {
-    // No membership SET needed any more: iterating the SSOT list is itself the
-    // filter, and `supportedShaderPathSet()` is built from that same list, so the
-    // two cannot disagree.
+    // No membership SET needed: iterating the (memoised) SSOT list is itself
+    // the filter, and `supportedShaderPathSet()` is built from that same
+    // list, so the two cannot disagree.
     PhosphorAnimationShaders::ShaderProfileTree pruned;
     // The baseline is a single global ShaderProfile (the "global" root default),
     // not one of the path-keyed overrides this filter operates on, so it is
