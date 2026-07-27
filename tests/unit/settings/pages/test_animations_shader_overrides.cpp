@@ -47,7 +47,6 @@ using PlasmaZones::TestHelpers::IsolatedConfigGuard;
 /// (a slot forgetting IsolatedConfigGuard writes real user config). Slots
 /// unpack it with a structured binding so their bodies keep the plain
 /// `c` / `registry` / `settings` names.
-namespace {
 struct ControllerFixture
 {
     PlasmaZones::TestHelpers::IsolatedConfigGuard guard;
@@ -55,7 +54,6 @@ struct ControllerFixture
     PhosphorAnimationShaders::AnimationShaderRegistry registry;
     PlasmaZones::AnimationsPageController c{&registry, &settings};
 };
-} // namespace
 
 class TestAnimationsShaderOverrides : public QObject
 {
@@ -638,10 +636,8 @@ private Q_SLOTS:
     /// divergence banner would report a difference the user never caused.
     void setShaderOverrideOnPaths_writesEveryPathInTheGroup()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         const QStringList group{QStringLiteral("window.appearance.open"), QStringLiteral("window.appearance.close")};
 
@@ -661,10 +657,8 @@ private Q_SLOTS:
     /// still written — a group mixing the two must not be all-or-nothing.
     void setShaderOverrideOnPaths_skipsPathsWithNoShaderLeg()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         const QString supported = QStringLiteral("window.appearance.open");
         const QString unsupported = QStringLiteral("editor.snapIn");
@@ -683,10 +677,8 @@ private Q_SLOTS:
     /// return distinguishes "cleared two" from "there was nothing to clear".
     void clearShaderOverrideOnPaths_countsOnlyPathsThatHeldOne()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         const QString primary = QStringLiteral("window.appearance.open");
         const QString mirror = QStringLiteral("window.appearance.close");
@@ -705,10 +697,8 @@ private Q_SLOTS:
     /// the card's picker renders "None" as an unset row.
     void allPathsHoldShaderEffect_distinguishesTheNoneSentinelFromNoOverride()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         const QString primary = QStringLiteral("window.appearance.open");
         const QString mirror = QStringLiteral("window.appearance.close");
@@ -724,10 +714,8 @@ private Q_SLOTS:
     /// case below, which is the half that actually needs the sentinel.
     void clearShaderOverrideDescendantsOnPaths_sumsAcrossTheGroup()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         QVERIFY(c.setShaderOverride(QStringLiteral("popup.layoutPicker.show"), QStringLiteral("pixelate"), {}));
         QVERIFY(c.setShaderOverride(QStringLiteral("popup.zoneSelector.show"), QStringLiteral("pixelate"), {}));
@@ -746,10 +734,8 @@ private Q_SLOTS:
     /// clear, and the card gates its feedback on telling the two apart.
     void clearShaderOverrideDescendantsOnPaths_reportsARefusalRatherThanASmallerCount()
     {
-        IsolatedConfigGuard guard;
-        Settings settings;
-        PhosphorAnimationShaders::AnimationShaderRegistry registry;
-        AnimationsPageController c(&registry, &settings);
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
 
         QVERIFY(c.setShaderOverride(QStringLiteral("popup.layoutPicker.show"), QStringLiteral("pixelate"), {}));
         QVERIFY(c.setShaderOverride(QStringLiteral("popup.zoneSelector.show"), QStringLiteral("pixelate"), {}));
@@ -788,6 +774,104 @@ private Q_SLOTS:
         QCOMPARE(toasts.count(), 1);
         QCOMPARE(dirtied.count(), 0);
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
+    }
+
+    /// The GROUP write path — the only one QML uses — applies the SAME
+    /// effect-id boundary check as the per-path setter. Before this slot,
+    /// deleting the acceptableShaderEffectId gate in setShaderOverrideOnPaths
+    /// left the suite green while a typo'd id flowed into the persisted tree.
+    void setShaderOverrideOnPaths_rejectsUnknownEffectIdWithPopulatedRegistry()
+    {
+        const QString dataDir = QStringLiteral(PLASMAZONES_SOURCE_DIR "/data/animations");
+        if (!QDir(dataDir).exists())
+            QSKIP("data/animations not found — running outside source tree");
+
+        IsolatedConfigGuard guard;
+        Settings settings;
+        PhosphorAnimationShaders::AnimationShaderRegistry registry;
+        registry.addSearchPath(dataDir, PhosphorFsLoader::LiveReload::Off);
+        QVERIFY2(!registry.effectIds().isEmpty(), "precondition: registry populated so the gate is armed");
+        AnimationsPageController c(&registry, &settings);
+
+        const QStringList group{QStringLiteral("popup.layoutPicker.show"), QStringLiteral("popup.zoneSelector.show")};
+        QSignalSpy spy(&c, &AnimationsPageController::pendingChangesChanged);
+        QCOMPARE(c.setShaderOverrideOnPaths(group, QStringLiteral("no-such-effect"), {}), -1);
+        QCOMPARE(spy.count(), 0);
+        for (const QString& path : group)
+            QVERIFY2(c.rawShaderProfile(path).isEmpty(), "refused group write must not touch the tree");
+
+        QVERIFY(registry.hasEffect(QStringLiteral("pixelate")));
+        QCOMPARE(c.setShaderOverrideOnPaths(group, QStringLiteral("pixelate"), {}), 2);
+    }
+
+    /// Async-refusal parity for the group setter, matching the family's
+    /// per-path and descendants twins: -1, one toast, no tree write.
+    void setShaderOverrideOnPaths_refusesWhileAsyncDiscardIsInFlight()
+    {
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
+        QVERIFY(c.setOverride(QStringLiteral("popup"), QVariantMap{{QStringLiteral("duration"), 200}}));
+
+        QSignalSpy done(&c, &AnimationsPageController::discardResult);
+        QSignalSpy toasts(&c, &AnimationsPageController::toastRequested);
+        c.asyncRevertPending();
+        QTest::ignoreMessage(
+            QtWarningMsg,
+            QRegularExpression(QStringLiteral("setShaderOverrideOnPaths: refusing while an async discard")));
+        QCOMPARE(
+            c.setShaderOverrideOnPaths({QStringLiteral("popup.layoutPicker.show")}, QStringLiteral("dissolve"), {}),
+            -1);
+        QCOMPARE(toasts.count(), 1);
+        QVERIFY(c.rawShaderProfile(QStringLiteral("popup.layoutPicker.show")).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
+    }
+
+    /// And the group clearer's refusal.
+    void clearShaderOverrideOnPaths_refusesWhileAsyncDiscardIsInFlight()
+    {
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
+        QVERIFY(c.setShaderOverride(QStringLiteral("popup.layoutPicker.show"), QStringLiteral("pixelate"), {}));
+        QVERIFY(c.setOverride(QStringLiteral("popup"), QVariantMap{{QStringLiteral("duration"), 200}}));
+
+        QSignalSpy done(&c, &AnimationsPageController::discardResult);
+        QSignalSpy toasts(&c, &AnimationsPageController::toastRequested);
+        c.asyncRevertPending();
+        QTest::ignoreMessage(
+            QtWarningMsg,
+            QRegularExpression(QStringLiteral("clearShaderOverrideOnPaths: refusing while an async discard")));
+        QCOMPARE(c.clearShaderOverrideOnPaths({QStringLiteral("popup.layoutPicker.show")}), -1);
+        QCOMPARE(toasts.count(), 1);
+        QVERIFY2(!c.rawShaderProfile(QStringLiteral("popup.layoutPicker.show")).isEmpty(),
+                 "refused clear must leave the stored override in place");
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
+    }
+
+    /// The non-empty parameters branch of the group setter, plus its
+    /// compare-and-skip: params land in the persisted tree for every path,
+    /// and re-sending the identical group still REPORTS every path (the
+    /// requested end state holds, so each is counted as written) while
+    /// performing zero settings writes — which is what keeps a param slider
+    /// resting on its value from paying a write per tick. The zero-write half
+    /// is observed through the absence of any dirty announcement.
+    void setShaderOverrideOnPaths_writesParametersAndSkipsIdenticalRewrite()
+    {
+        ControllerFixture fx;
+        [[maybe_unused]] auto& [guard, settings, registry, c] = fx;
+
+        const QStringList group{QStringLiteral("popup.layoutPicker.show"), QStringLiteral("popup.zoneSelector.show")};
+        const QVariantMap params{{QStringLiteral("strength"), 0.7}};
+        QCOMPARE(c.setShaderOverrideOnPaths(group, QStringLiteral("pixelate"), params), 2);
+        for (const QString& path : group) {
+            const QVariantMap stored = c.rawShaderProfile(path);
+            QCOMPARE(stored.value(QStringLiteral("effectId")).toString(), QStringLiteral("pixelate"));
+            QCOMPARE(stored.value(QStringLiteral("parameters")).toMap().value(QStringLiteral("strength")).toDouble(),
+                     0.7);
+        }
+
+        QSignalSpy dirtied(&c, &AnimationsPageController::pendingChangesChanged);
+        QCOMPARE(c.setShaderOverrideOnPaths(group, QStringLiteral("pixelate"), params), 2);
+        QCOMPARE(dirtied.count(), 0);
     }
 };
 
