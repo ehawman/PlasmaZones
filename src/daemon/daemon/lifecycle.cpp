@@ -698,7 +698,8 @@ void Daemon::stop()
     //
     // The one partition stop() still sheds is the loader-owned user-JSON
     // partition (tagged `kPlasmaZonesUserProfilesOwnerTag`), and only as a side
-    // effect of the loader teardown below: `m_profileLoader` / `m_curveLoader`
+    // effect of the loader teardown ABOVE (the loader resets are hoisted above
+    // the m_running gate): `m_profileLoader` / `m_curveLoader`
     // are reset so their destructors run NOW (issuing their own
     // `clearOwner(ownerTag)` and tearing down the QFileSystemWatchers) rather
     // than in the `~Daemon` body, where they would fire path-change signals

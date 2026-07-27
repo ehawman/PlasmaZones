@@ -70,6 +70,10 @@ QString PhosphorLocalizedContext::i18nc(const QString& context, const QString& t
 
 QString PhosphorLocalizedContext::i18np(const QString& singular, const QString& plural, int nRaw) const
 {
+    // Qt's plural-form selection is undefined for a negative numerus, and the
+    // English-fallback branch below would pick "plural" for it too; clamp so
+    // both paths treat a stray negative as zero rather than mis-rendering.
+    const int n = qMax(0, nRaw);
     // The SINGULAR is always the catalog key: lupdate indexes the numerus
     // message under it, and translate() with a numerus arg picks the right
     // numerusform via the target language's plural rules. Pre-selecting the
@@ -80,6 +84,13 @@ QString PhosphorLocalizedContext::i18np(const QString& singular, const QString& 
     // substitutes %n into the source text even when no translator is
     // installed, so the numerus result can never be compared against the
     // source to detect a catalog miss.
+    //
+    // KNOWN LIMITATION: a translation whose text is byte-identical to the
+    // English singular is indistinguishable from a catalog miss here, so for
+    // such an entry n != 1 falls back to the English plural rather than the
+    // catalog's second numerusform. Harmless for the current catalogs; a
+    // future language that legitimately keeps the singular identical to English
+    // would need the numerus form to differ, or a translator-installed probe.
     const QByteArray key = singular.toUtf8();
     const QString probe = QCoreApplication::translate("plasmazones", key.constData());
     if (probe == singular) {
@@ -100,7 +111,9 @@ QString PhosphorLocalizedContext::i18np(const QString& singular, const QString& 
 QString PhosphorLocalizedContext::i18ncp(const QString& context, const QString& singular, const QString& plural,
                                          int nRaw) const
 {
-    // Same key + probe contract as i18np above.
+    // Same key + probe contract as i18np above, including the negative-n clamp
+    // and the identical-to-English limitation.
+    const int n = qMax(0, nRaw);
     const QByteArray key = singular.toUtf8();
     const QByteArray ctx = context.toUtf8();
     const QString probe = QCoreApplication::translate("plasmazones", key.constData(), ctx.constData());
