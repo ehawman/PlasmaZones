@@ -154,7 +154,7 @@ public:
     /// Drop a live animation without scheduling any damage.
     ///
     /// Asymmetric with `reapAnimationsForClock` and the completion path, which
-    /// both repaint. That makes these two safe ONLY for a caller that either
+    /// both repaint. That makes this safe ONLY for a caller that either
     /// commits geometry immediately afterwards (KWin damages old+new on
     /// moveResize) or is tearing the window down. Every caller does one or the
     /// other today; a new one that does neither will leave the last animated

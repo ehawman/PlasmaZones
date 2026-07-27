@@ -97,9 +97,9 @@ namespace PAS = PhosphorAnimationShaders;
 /// consumes (see that header's own consumer list). When a new shader-leg surface
 /// lands here, append its leg paths to that list in lockstep so the
 /// settings UI starts surfacing the picker on the new path.
-/// One tree walk per leg, for the build*Config functions below.
 ///
-/// They need BOTH halves of a leg (the effect id and the parameter map), and
+/// The build*Config factories need BOTH halves of a leg (the effect id and
+/// the parameter map), and
 /// asking the two path-taking helpers for them resolved the same path twice —
 /// four walks per config, twenty per `applyShaderProfilesToAnimator`, each one
 /// overlay-merging every override up the parent chain. This is not a paint path,
