@@ -274,14 +274,7 @@ PhosphorAnimation::RetargetResult WindowAnimator::retargetWithResult(KWin::Effec
     Q_ASSERT_X(false, "WindowAnimator::retargetWithResult",
                "AnimatedValue rejected retarget without marking complete — spec was never installed");
     if (auto stale = m_animations.find(handle); stale != m_animations.end()) {
-        // United with `preservedBounds`, mirroring the DegenerateReap path above.
-        // Post-failure bounds alone are not enough: the condition this branch
-        // describes is "no spec was installed", in which case `bounds()` is a
-        // default-constructed QRectF and the erase would schedule NO repaint at
-        // all, leaving the last animated frame on screen. `preservedBounds` was
-        // captured before `retarget()` and is already correct.
-        const QRectF postBounds = stale->second.bounds().marginsAdded(expandedPadding(handle, stale->second));
-        const QRectF bounds = preservedBounds.isValid() ? preservedBounds.united(postBounds) : postBounds;
+        const QRectF bounds = stale->second.bounds().marginsAdded(expandedPadding(handle, stale->second));
         m_animations.erase(stale);
         if (bounds.isValid()) {
             onRepaintNeeded(handle, bounds);

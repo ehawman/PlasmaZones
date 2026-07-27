@@ -116,7 +116,7 @@ inline QStringList shaderConsumedLeafEventPaths()
 /// drops any persisted entry on those paths, so a config from an earlier app
 /// revision can never SERVE one (the entry may still sit in the file until an
 /// unrelated edit rewrites it).
-inline const QStringList& shaderSupportedEventPaths()
+inline QStringList shaderSupportedEventPaths()
 {
     // Function-local static, mirroring supportedShaderPathSet() below: the
     // taxonomy is process-constant, and the pruner calls this on EVERY
@@ -155,8 +155,8 @@ inline const QSet<QString>& supportedShaderPathSet()
     return kSupported;
 }
 
-/// Convenience predicate used by the settings UI (Q_INVOKABLE-bridged).
-/// The only callers today are the two in
+/// Convenience predicate used by the settings UI (Q_INVOKABLE-bridged)
+/// (Q_INVOKABLE-bridged). The only callers today are the two in
 /// `animationspagecontroller_shaders.cpp`.
 inline bool eventPathSupportsShaderLeg(const QString& path)
 {

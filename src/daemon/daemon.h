@@ -970,10 +970,9 @@ private:
 
     /// Coalescing trampoline for the publish path — see
     /// `requestAnimationProfilePublish`. Single-shot, and a VALUE member (no
-    /// QObject parent), so destruction is automatic. Paired with the separate
-    /// `m_animationPublishPending` flag declared below (the timeout slot
-    /// fires at 0 ms regardless of when the trampoline was first armed
-    /// during the current event-loop tick).
+    /// QObject parent), so destruction is automatic; only its `pending` flag is
+    /// used (the timeout slot fires at 0 ms regardless of when the
+    /// trampoline was first armed during the current event-loop tick).
     QTimer m_animationPublishTimer;
     bool m_animationPublishPending = false;
 

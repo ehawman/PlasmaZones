@@ -1070,9 +1070,9 @@ target_compile_definitions(test_tiling_algorithm_controller PRIVATE "P_SOURCE_DI
 add_test(NAME test_tiling_algorithm_controller COMMAND test_tiling_algorithm_controller)
 
 # Animations-controller sources shared by the seven test executables below
-# (page controller / QML contracts / profile-store sync / motion sets / presets
-# / shader overrides). One list so a new controller source file can't silently
-# miss one of the six.
+# (page controller / QML contracts / profile-store sync / motion sets / presets /
+# shader overrides / group writes). One list so a new controller source file
+# cannot silently miss one of the seven.
 set(_animations_ctrl_SRCS
     ${CMAKE_SOURCE_DIR}/src/settings/pages/animationspagecontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/pages/animationspagecontroller_shaders.cpp

@@ -469,6 +469,14 @@ int AnimationsPageController::clearOverridesForPaths(const QStringList& eventPat
         case OverrideFileRemoval::Absent:
             // Nothing to clear at this path, which is most of them on any
             // scoped reset. Not a failure: the desired end state already holds.
+            //
+            // And deliberately NOT a rescan trigger, unlike the same enumerator
+            // in `clearFieldOnPaths`. There, every path reaching the removal was
+            // classified as CARRYING the field a moment earlier, so Absent means
+            // the file vanished underneath and the registry may still hold it.
+            // Here the caller hands over a whole subtree with no such
+            // precondition, so Absent is the common case and refreshing on it
+            // would re-read the entire profiles directory on nearly every call.
             break;
         case OverrideFileRemoval::Failed:
             // The file is there and could not be removed. Counting it as a

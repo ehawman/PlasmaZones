@@ -947,22 +947,13 @@ if(BUILD_TESTING)
     add_test(NAME shader_validate_surface
              COMMAND plasmazones-shader-validate --surface ${PROJECT_SOURCE_DIR}/data/surface)
 
-    # The XDG half of the standard isolation, applied by hand — NOT a stray copy
-    # that should have used the shared helper. These three tests have no target of
-    # their own (they all invoke the one `plasmazones-shader-validate` command), and
-    # `phosphor_apply_test_isolation` keys its sandbox on a TARGET name, so it
-    # cannot apply here. Giving the module a sandbox key independent of the
-    # target name is the only way to fold this in.
-    #
-    # The validator's pack ENUMERATION never touches QStandardPaths — it walks
-    # the explicit --overlay/--animation/--surface directory arguments and
-    # derives include paths from them (packvalidators.cpp). The one host
-    # exposure this sandbox closes is narrower: SurfaceShaderRegistry's
-    # `builtin:` buffer fallback resolves through QStandardPaths when a pack
-    # names a builtin buffer whose sibling `../shared/` copy is missing —
-    # never the case for the bundled packs today, so this is a
-    # belt-and-braces pin rather than a live-failure fix.
-    # The bus half is not needed: the validator never touches D-Bus.
+    # The XDG half of the standard isolation, applied by hand because these three
+    # share ONE command target and the helper keys its per-target sandbox on the
+    # target name. Without it the validator resolves pack search paths through
+    # QStandardPaths and picks up whatever packs are installed in the developer's
+    # real XDG_DATA_DIRS, so "are the BUNDLED packs valid?" silently becomes "are
+    # the bundled packs plus everything installed locally valid?". The bus half is
+    # not needed: the validator never touches D-Bus.
     set(_pz_shader_validate_xdg "${CMAKE_BINARY_DIR}/test-xdg/shader_validate")
     file(MAKE_DIRECTORY "${_pz_shader_validate_xdg}/config" "${_pz_shader_validate_xdg}/data"
                         "${_pz_shader_validate_xdg}/state" "${_pz_shader_validate_xdg}/cache")
@@ -973,11 +964,6 @@ if(BUILD_TESTING)
             "XDG_STATE_HOME=${_pz_shader_validate_xdg}/state"
             "XDG_CACHE_HOME=${_pz_shader_validate_xdg}/cache"
             "XDG_DATA_DIRS=${_pz_shader_validate_xdg}/data")
-        # These bypass phosphor_apply_test_isolation (target-keyed, can't apply
-        # to a shared command), so they'd otherwise be the only isolated tests
-        # with no default timeout. Pin the same 120s a hung glslang invocation
-        # would need to wedge the run.
-        set_tests_properties(${_pz_sv} PROPERTIES TIMEOUT 120)
     endforeach()
 endif()
 

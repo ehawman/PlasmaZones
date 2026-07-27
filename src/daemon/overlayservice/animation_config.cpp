@@ -102,32 +102,29 @@ QString resolveShaderEffect(const PAS::ShaderProfileTree& tree, const QString& p
     return PAS::resolveShaderWithDefault(tree, path);
 }
 
-QString resolveShaderEffect(const PAS::ShaderProfileTree& tree, const QString& path)
+/// One tree walk per leg, for the build*Config functions below.
+///
+/// They need BOTH halves of a leg (the effect id and the parameter map), and
+/// asking the two path-taking helpers for them resolved the same path twice —
+/// four walks per config, twenty per `applyShaderProfilesToAnimator`, each one
+/// overlay-merging every override up the parent chain. This is not a paint path,
+/// but a settings-edit signal storm multiplies it. Resolving once here also keeps
+/// the `resolveShaderWithDefault` knowledge in ONE place instead of two helpers
+/// that must agree.
+PAS::ShaderProfile resolveShaderLeg(const PAS::ShaderProfileTree& tree, const QString& path)
 {
-    // Route through resolveShaderLeg so the `resolveShaderWithDefault`
-    // knowledge genuinely lives in one place (this helper is debug-log-only
-    // today; keeping it a thin forwarder means it cannot drift from the
-    // build*Config resolution).
-    return resolveShaderLeg(tree, path).effectiveEffectId();
+    return PAS::resolveShaderWithDefault(tree, path);
 }
 
-/// Extract the per-event parameter overrides from an already-resolved leg
-/// (the caller resolves the tree via resolveShaderLeg). When the resolved
-/// shader is @p path's built-in default AND that default is the fade overlay
-/// pack, and the user left `scaleAmount` unset, seed it from
-/// @p fadeScaleAmount — the surface's prior C++ scale depth
+/// Resolve a path against the shader profile tree (via the built-in default)
+/// and extract the per-event parameter overrides. When the resolved shader is
+/// the built-in "fade" overlay default and the user left `scaleAmount` unset,
+/// seed it from @p fadeScaleAmount — the surface's prior C++ scale depth
 /// (1 - showScaleFrom on show, 1 - hideScaleTo on hide; 0.0 for opacity-only
 /// surfaces) — so the shader reproduces the surface's existing pop feel. A user
-/// override of the shader (to anything but the default) or of scaleAmount
-/// itself wins. The seed only fires when the overlay default for this path IS
-/// "fade" (checked below): if the overlay default is ever retuned to a
-/// different pack id, the seeding silently stops rather than following the new
-/// default — the `builtinDefault == "fade"` guard is a deliberate scale-seed
-/// that is specific to the fade pack's scaleAmount parameter, not a generic
-/// contract that tracks whatever the default becomes.
-QVariantMap shaderParametersFor(const PAS::ShaderProfile& resolved, const QString& path, double fadeScaleAmount)
+/// override of the shader (to anything but fade) or of scaleAmount itself wins.
+QVariantMap shaderParametersFor(const PAS::ShaderProfile& resolved, double fadeScaleAmount)
 {
-    namespace PP = PhosphorAnimation::ProfilePaths;
     QVariantMap params = resolved.effectiveParameters();
     const QString builtinDefault = PP::defaultShaderEffectIdForPath(path);
     if (builtinDefault == QLatin1String("fade") && resolved.effectiveEffectId() == builtinDefault
@@ -148,9 +145,11 @@ QVariantMap shaderParametersFor(const PAS::ShaderProfile& resolved, const QStrin
 /// without a registered config fall back to AnimatedValue's library
 /// default (150 ms OutCubic), same as a missing-profile lookup.
 ///
-/// Load-bearing, not documentation: two surface types deliberately have no
-/// per-role config and reach the animator through this default. The
-/// registration site below names them and says why.
+/// Load-bearing, not documentation, for ONE surface: ZoneOverlay has no
+/// per-role config and genuinely routes through the animator, so this default is
+/// the motion it gets. ShaderPreview also has no config but never touches the
+/// animator at all (it is shown imperatively), so it merely RESOLVES to this if
+/// anything asks. The registration site below names both.
 PAL::SurfaceAnimator::Config buildDefaultConfig()
 {
     return PAL::SurfaceAnimator::Config{};
@@ -186,8 +185,8 @@ PAL::SurfaceAnimator::Config buildOsdConfig(const PAS::ShaderProfileTree& tree)
         .hideShaderEffectId = hideLeg.effectiveEffectId(),
         .showShaderProfile = PP::OsdShow,
         .hideShaderProfile = PP::OsdHide,
-        .showShaderParameters = shaderParametersFor(showLeg, PP::OsdShow, 1.0 - kShowScaleFrom),
-        .hideShaderParameters = shaderParametersFor(hideLeg, PP::OsdHide, 1.0 - kHideScaleTo)};
+        .showShaderParameters = shaderParametersFor(showLeg, 1.0 - kShowScaleFrom),
+        .hideShaderParameters = shaderParametersFor(hideLeg, 1.0 - kHideScaleTo)};
 }
 
 /// LayoutPicker: OSD-style fade-and-pop shape with a softer scale
@@ -227,8 +226,8 @@ PAL::SurfaceAnimator::Config buildLayoutPickerConfig(const PAS::ShaderProfileTre
         .hideShaderEffectId = hideLeg.effectiveEffectId(),
         .showShaderProfile = PP::PopupLayoutPickerShow,
         .hideShaderProfile = PP::PopupLayoutPickerHide,
-        .showShaderParameters = shaderParametersFor(showLeg, PP::PopupLayoutPickerShow, 1.0 - kShowScaleFrom),
-        .hideShaderParameters = shaderParametersFor(hideLeg, PP::PopupLayoutPickerHide, 1.0 - kHideScaleTo)};
+        .showShaderParameters = shaderParametersFor(showLeg, 1.0 - kShowScaleFrom),
+        .hideShaderParameters = shaderParametersFor(hideLeg, 1.0 - kHideScaleTo)};
 }
 
 /// Cheatsheet: fade+scale twin of the layout picker. Every leg resolves
@@ -255,8 +254,8 @@ PAL::SurfaceAnimator::Config buildCheatsheetConfig(const PAS::ShaderProfileTree&
         .hideShaderEffectId = hideLeg.effectiveEffectId(),
         .showShaderProfile = PP::PopupCheatsheetShow,
         .hideShaderProfile = PP::PopupCheatsheetHide,
-        .showShaderParameters = shaderParametersFor(showLeg, PP::PopupCheatsheetShow, 1.0 - kShowScaleFrom),
-        .hideShaderParameters = shaderParametersFor(hideLeg, PP::PopupCheatsheetHide, 1.0 - kHideScaleTo)};
+        .showShaderParameters = shaderParametersFor(showLeg, 1.0 - kShowScaleFrom),
+        .hideShaderParameters = shaderParametersFor(hideLeg, 1.0 - kHideScaleTo)};
 }
 
 /// ZoneSelector: opacity-only show/hide. `keepMappedOnHide=true` so the
@@ -285,8 +284,8 @@ PAL::SurfaceAnimator::Config buildZoneSelectorConfig(const PAS::ShaderProfileTre
         .showShaderProfile = PP::PopupZoneSelectorShow,
         .hideShaderProfile = PP::PopupZoneSelectorHide,
         // Opacity-only surface (no scale leg) → fade scaleAmount 0.0 (pure fade).
-        .showShaderParameters = shaderParametersFor(showLeg, PP::PopupZoneSelectorShow, 0.0),
-        .hideShaderParameters = shaderParametersFor(hideLeg, PP::PopupZoneSelectorHide, 0.0)};
+        .showShaderParameters = shaderParametersFor(showLeg, 0.0),
+        .hideShaderParameters = shaderParametersFor(hideLeg, 0.0)};
 }
 
 /// SnapAssist: full show/hide pair. Pre-unified-shell, snap-assist
@@ -327,8 +326,8 @@ PAL::SurfaceAnimator::Config buildSnapAssistConfig(const PAS::ShaderProfileTree&
         .showShaderProfile = PP::PopupSnapAssistShow,
         .hideShaderProfile = PP::PopupSnapAssistHide,
         // Opacity-only surface (no scale leg) → fade scaleAmount 0.0 (pure fade).
-        .showShaderParameters = shaderParametersFor(showLeg, PP::PopupSnapAssistShow, 0.0),
-        .hideShaderParameters = shaderParametersFor(hideLeg, PP::PopupSnapAssistHide, 0.0)};
+        .showShaderParameters = shaderParametersFor(showLeg, 0.0),
+        .hideShaderParameters = shaderParametersFor(hideLeg, 0.0)};
 }
 
 } // namespace

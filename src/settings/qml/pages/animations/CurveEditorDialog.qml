@@ -49,13 +49,6 @@ Kirigami.Dialog {
     /// The editors below are gated on this too, so the dialog stays a stable
     /// modal over the state it opened on.
     property int _workingMode: CurvePresets.timingModeEasing
-    /// The duration snapshotted at open, for the same reason as _workingMode:
-    /// `duration` reaches this dialog through the same live host chain the
-    /// mode does (the card's _applyEffective reassigns currentDuration on
-    /// every refresh, including _reseedFromInherited at Global-slider drag
-    /// rate), so reading it live shifted the EasingPreview tempo mid-tuning
-    /// and changed the duration "Save as preset…" stamps.
-    property real _workingDuration: 0
     property bool _dirty: false
     property bool _savingPreset: false
 
@@ -88,6 +81,7 @@ Kirigami.Dialog {
         root._workingCurve = "";
         root._workingOmega = 0;
         root._workingZeta = 0;
+        root._workingMode = root.timingMode;
         root._dirty = false;
     }
     onOpened: {
@@ -102,12 +96,6 @@ Kirigami.Dialog {
         _workingOmega = springOmega;
         _workingZeta = springZeta;
         root._workingMode = root.timingMode;
-        // Seed the duration snapshot at OPEN, alongside _workingMode and for the
-        // same reason: read live it would shift the preview tempo mid-tuning and,
-        // worse, "Save as preset…" stamped whatever it happened to hold — 0 on a
-        // first open, which _usableDuration then discards, silently dropping the
-        // duration the user saved with the curve.
-        root._workingDuration = root.duration;
         root._dirty = false;
     }
 
@@ -126,7 +114,7 @@ Kirigami.Dialog {
             // against the wrong feel, and it would disagree with the duration
             // "Save as preset…" stamps a few lines below.
             animationDuration: root.duration
-            previewEnabled: root.visible && root.timingMode === CurvePresets.timingModeEasing
+            previewEnabled: root.visible && root._workingMode === CurvePresets.timingModeEasing
             onCurveEdited: function (newCurve) {
                 root._workingCurve = newCurve;
                 root._dirty = true;
@@ -415,7 +403,7 @@ Kirigami.Dialog {
                     // "spring:omega,zeta") plus duration. The controller
                     // stamps `name` automatically.
                     var profile = {};
-                    if (root.timingMode === CurvePresets.timingModeEasing) {
+                    if (root._workingMode === CurvePresets.timingModeEasing) {
                         profile.curve = root._workingCurve;
                         profile.duration = root.duration;
                     } else {
