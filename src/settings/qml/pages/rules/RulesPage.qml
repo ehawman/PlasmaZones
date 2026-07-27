@@ -49,12 +49,12 @@ SettingsFlickable {
     // transition finishes and false at the START of the exit transition, so
     // the nav-shortcut guard had a live window at both edges of an animating
     // modal. visible covers the whole popup lifetime (the spelling
-    // ConfirmDialogs.qml already uses for the same predicate). forceSaveConfirm
-    // is read directly: it is a plain nested id in this same component, so the
-    // reference resolves regardless of lexical order — no bridge needed, and
-    // reading .visible here (not the old onOpened/onClosed bridge) closes the
-    // same transition-edge gap the note above describes.
-    readonly property bool anyModalOpen: addRuleWizard.visible || windowPickerDialog.visible || ruleEditorSheet.visible || colorParamDialog.visible || curveParamDialog.visible || forceSaveConfirm.visible
+    // ConfirmDialogs.qml already uses for the same predicate).
+    readonly property bool anyModalOpen: addRuleWizard.visible || windowPickerDialog.visible || ruleEditorSheet.visible || page._forceSaveConfirmOpen
+    /// Internal bridge updated by `forceSaveConfirm.onVisibleChanged` so
+    /// `anyModalOpen` can read it without forward-referencing an id that
+    /// is declared further down in the file.
+    property bool _forceSaveConfirmOpen: false
 
     onAnyModalOpenChanged: {
         // Defensive truthy-check: this page can be hosted by consumers
@@ -184,7 +184,7 @@ SettingsFlickable {
     /// into filteredRules re-ran all of that on every search KEYSTROKE and
     /// filter toggle. Filtering the cached array is the cheap half.
     readonly property var _rulesSnapshot: {
-        void (page.modelRevision); // touch to re-run on every rebuild
+        var rev = page.modelRevision;
         return page.controller.rulesSnapshot();
     }
     readonly property var filteredRules: {

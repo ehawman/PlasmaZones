@@ -207,28 +207,13 @@ QtObject {
                 color: parent._isAccent ? parent._accentColor : parent._hex
                 Accessible.name: _param.label
                 onClicked: {
-                    // Open the PAGE-LEVEL colour picker (via the appSettings
-                    // bridge) rather than a delegate-scoped ColorDialog: a
-                    // rule-list rebuild while the dialog is open would destroy
-                    // this delegate and tear the popup down under the user. The
-                    // target param key is captured in the transient accepted
-                    // handler, which self-disconnects on close.
-                    var picker = row.appSettings ? row.appSettings.colorPicker : null;
-                    if (!picker)
-                        return;
-                    var key = _param.key;
-                    function acceptedHandler() {
-                        picker.accepted.disconnect(acceptedHandler);
-                        picker.rejected.disconnect(rejectedHandler);
-                        row.actionEdited(row._withParam(key, row._toHexArgb(picker.selectedColor)));
-                    }
-                    function rejectedHandler() {
-                        picker.accepted.disconnect(acceptedHandler);
-                        picker.rejected.disconnect(rejectedHandler);
-                    }
-                    picker.accepted.connect(acceptedHandler);
-                    picker.rejected.connect(rejectedHandler);
-                    picker.openFor(swatch.color);
+                    // Seed imperatively at open (the ShaderParamsEditor
+                    // convention): ColorDialog writes selectedColor itself as
+                    // the user drags, and that JS-side write SEVERS a
+                    // declarative binding permanently — a Cancel then left
+                    // the next open on the rejected colour.
+                    colorDialog.selectedColor = swatch.color;
+                    colorDialog.open();
                 }
             }
 
@@ -241,6 +226,13 @@ QtObject {
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            ColorDialog {
+                id: colorDialog
+
+                options: ColorDialog.ShowAlphaChannel
+                onAccepted: row.actionEdited(row._withParam(_param.key, row._toHexArgb(selectedColor)))
             }
         }
     }

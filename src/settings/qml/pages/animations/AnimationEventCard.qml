@@ -418,8 +418,9 @@ Item {
         // it, and every call site of this function calls refreshFromTree
         // alongside it (the three shader group writers' finally blocks and
         // onShaderProfileChanged call it immediately after; Component.onCompleted
-        // calls it FIRST, which is equally fine because refreshFromTree
-        // recomputes the divergence itself from live reads).
+        // runs refreshFromTree FIRST and this function second, which is
+        // equally fine because refreshFromTree recomputes the divergence
+        // itself from live reads, so the order between the two is moot).
         //
         // A future caller that runs this ALONE must call refreshFromTree too
         // or the banner goes stale.

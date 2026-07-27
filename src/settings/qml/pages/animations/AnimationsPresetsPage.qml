@@ -176,15 +176,14 @@ SettingsFlickable {
                             // carry no duration today, so this renders the
                             // bare curve — but a future duration-bearing
                             // built-in cannot silently diverge.
-                            readonly property int usableDuration: root._usableDuration(modelData.duration)
-                            text: usableDuration > 0 ? i18nc("curve, then duration in milliseconds", "%1 · %2 ms", modelData.curve, usableDuration) : modelData.curve
+                            text: root._usableDuration(modelData.duration) > 0 ? i18nc("curve wire format, then the preset's duration", "%1 · %2 ms", modelData.curve, root._usableDuration(modelData.duration)) : modelData.curve
                             color: Kirigami.Theme.disabledTextColor
                             font: Kirigami.Theme.smallFont
                         }
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.label)
-                            text: i18n("Use as Default")
+                            text: i18n("Use as default")
                             onClicked: root.applyAsDefault(modelData.curve, modelData.duration)
                         }
                     }
@@ -231,7 +230,7 @@ SettingsFlickable {
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.name)
-                            text: i18n("Use as Default")
+                            text: i18n("Use as default")
                             onClicked: root.applyAsDefault(modelData.curve, modelData.duration)
                         }
 
@@ -358,7 +357,7 @@ SettingsFlickable {
 
                         Button {
                             Accessible.name: i18n("Use %1 as default", modelData.name)
-                            text: i18n("Use as Default")
+                            text: i18n("Use as default")
                             // Curve only, like the built-in spring rows above.
                             // A spring settles on its own physics, so the row
                             // shows no duration — and must not write one a
