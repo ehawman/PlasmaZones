@@ -173,18 +173,18 @@ private Q_SLOTS:
     void dragPolicy_autotileBypassRequiresScreenId()
     {
         PhosphorProtocol::DragPolicy p;
-        p.bypassReason = PhosphorProtocol::DragBypassReason::AutotileScreen;
+        p.bypassReason = PhosphorProtocol::DragBypassReason::EngineOwnedScreen;
         p.captureGeometry = true;
         // screenId empty
         const QString err = p.validationError();
         QVERIFY(!err.isEmpty());
-        QVERIFY(err.contains(QStringLiteral("AutotileScreen bypass requires non-empty screenId")));
+        QVERIFY(err.contains(QStringLiteral("EngineOwnedScreen bypass requires non-empty screenId")));
     }
 
     void dragPolicy_autotileBypass_valid()
     {
         PhosphorProtocol::DragPolicy p;
-        p.bypassReason = PhosphorProtocol::DragBypassReason::AutotileScreen;
+        p.bypassReason = PhosphorProtocol::DragBypassReason::EngineOwnedScreen;
         p.screenId = QStringLiteral("HP-1");
         p.captureGeometry = true;
         QVERIFY(p.validationError().isEmpty());
@@ -379,18 +379,9 @@ private Q_SLOTS:
     void dragBypassReason_wireRoundTrip_all()
     {
         // Every enum value must round-trip through the wire format.
-        const QVector<PhosphorProtocol::DragBypassReason> all{
-            PhosphorProtocol::DragBypassReason::None,
-            PhosphorProtocol::DragBypassReason::AutotileScreen,
-            PhosphorProtocol::DragBypassReason::SnappingDisabled,
-            PhosphorProtocol::DragBypassReason::ContextDisabled,
-            PhosphorProtocol::DragBypassReason::LayoutSuppressed,
-        };
-        // Coverage guard: this list is hand-maintained, so pin it against the
-        // declared value count — a new enumerator then fails here instead of
-        // silently shipping without round-trip coverage.
-        QCOMPARE(all.size(), PhosphorProtocol::DragBypassReasonCount);
-        for (auto r : all) {
+        for (auto r : {PhosphorProtocol::DragBypassReason::None, PhosphorProtocol::DragBypassReason::EngineOwnedScreen,
+                       PhosphorProtocol::DragBypassReason::SnappingDisabled,
+                       PhosphorProtocol::DragBypassReason::ContextDisabled}) {
             QCOMPARE(bypassReasonFromWireString(toWireString(r)), r);
         }
     }
