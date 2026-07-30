@@ -232,18 +232,20 @@ bool WindowTrackingAdaptor::shouldRestoreFloatedPosition(const QString& windowId
         return globalDefault;
     }
 
-    ensureRuleEvaluator();
-    // Shares m_ruleEvaluator with shouldFloatByRule; resolveCached is keyed on
-    // (windowId, ruleSet revision) and ignores the query on a hit. Safe on the snap
-    // engine, which consults this once per window lifetime on the open path, where
-    // the effect has already pushed the window's full metadata. The autotile engine
-    // also reaches it mid-session (insertWindow via backfillWindows), and passes
-    // useCache=false so that resolve sees the current context — see shouldFloatByRule.
-    // An uncached resolve builds its context from THIS query, so the autotile wiring
-    // also hands over the insert screen as screenIdHint; without it the fresh query
-    // would go out with ScreenId / ActiveLayout unstamped on the open path.
-    const PhosphorRules::ResolvedActions resolved =
-        useCache ? m_ruleEvaluator->resolveCached(windowId, *query) : m_ruleEvaluator->resolve(*query);
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    // resolveCached is keyed on (windowId, ruleSet revision) and ignores the
+    // query on a hit. Safe HERE because this predicate stamps nothing beyond
+    // what buildRuleQueryForWindow produced — there is no per-call context to
+    // lose — and the effect pushes the window's full metadata before the
+    // engine's open-path resolve, so the first (and only) resolve for a window
+    // sees complete metadata. The cache is shared with shouldRestoreToZoneOnLogin
+    // and placementZonesByRule, which are cacheable for the same reason.
+    // shouldFloatByRule and scrollOpenRuleParams deliberately opted OUT: they
+    // stamp ScreenId and Mode per call, and a cache hit would silently discard
+    // both.
+    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
     if (const std::optional<PhosphorRules::RuleAction> action =
             resolved.slot(QString(PhosphorRules::ActionSlot::RestorePosition))) {
         // A matched RestorePosition rule overrides the global setting.
