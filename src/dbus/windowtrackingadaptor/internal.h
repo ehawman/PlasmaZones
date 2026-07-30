@@ -166,20 +166,19 @@ buildRuleQueryForWindow(const QPointer<PhosphorEngine::WindowRegistry>& registry
     query.windowType = meta->windowType;
     query.virtualDesktop = meta->virtualDesktop;
     query.activity = meta->activity;
-    // The four screen-derived context fields (ScreenId, ActiveLayout,
-    // ScreenOrientation, Mode) are not stamped here, because the window metadata
-    // carries no screen. All four are filled by the caller-side wrapper
-    // WindowTrackingAdaptor::buildContextualRuleQuery, which resolves the window's
-    // screen (or takes the open path's hint) and reads that screen's context.
-    //
-    // They are NOT optional fields: WindowQuery::valueForField returns each of
-    // them always-engaged, so leaving one unstamped compares an empty string
-    // rather than reporting "no value". `Equals <x>` correctly fails against
-    // that, and an empty-Equals leaf cannot be authored (MatchExpression::isValid
-    // rejects it), but a NEGATED leaf matches. That is why the wrapper is
-    // mandatory rather than merely preferable.
-    // Extended properties — optional→optional copy preserves engagement exactly,
-    // so a field the effect could not observe stays disengaged and inert here too.
+    // Screen-derived context fields (ScreenId, Mode, ScreenOrientation, ActiveLayout)
+    // are intentionally NOT stamped here: the window metadata does not carry the
+    // window's screen geometry / active layout, and this daemon-side query feeds the
+    // open-path Float / Restore / placement resolvers only. The effect's live
+    // per-window query (ruleQueryFor) stamps ScreenId / Mode / ScreenOrientation, so
+    // a rule pairing one of those with a window property resolves there but not on
+    // this path. Two callers here do know more and pin what they know on top of
+    // the query this builds: placementZonesByRule stamps ScreenId, and
+    // scrollOpenRuleParams stamps ScreenId plus Mode. Both are documented at
+    // their own call sites, including why the latter resolves uncached. ActiveLayout is populated only by the
+    // windowless context cascade (never by either per-window query), so it is context-scoped in practice — which is the
+    // primary use of all four of these fields anyway. Extended properties — optional→optional copy preserves engagement
+    // exactly, so a field the effect could not observe stays disengaged and inert here too.
     query.isMinimized = meta->isMinimized;
     query.isFullscreen = meta->isFullscreen;
     query.isSticky = meta->isSticky;
