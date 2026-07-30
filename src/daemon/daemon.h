@@ -845,6 +845,8 @@ private:
     /// AFTER initializeAutotile() — sharing one list would drop these handles
     /// the moment after they were installed.
     QList<QMetaObject::Connection> m_autotileShortcutConnections;
+    /// Scrolling twin of the list above, cleared and refilled on the same
+    /// schedule and kept separate for the same reason.
     QList<QMetaObject::Connection> m_scrollingShortcutConnections;
 
     std::unique_ptr<PhosphorWorkspaces::VirtualDesktopManager> m_virtualDesktopManager;
