@@ -612,6 +612,154 @@ void Daemon::stop()
     // across cycles.
     m_scheduledBakeFingerprints.clear();
 
+    // initEnginesAndWiring lends the resolver to OverlayService before
+    // start() marks the daemon running. Detach it above the running gate so a
+    // failed init cannot leave ~OverlayService pumping deferred deletes with a
+    // resolver that reverse member destruction has already freed.
+    if (m_overlayService) {
+        m_overlayService->setContextResolver(nullptr);
+    }
+
+    // The borrow-severing blocks below are ALSO init-origin (initEnginesAndWiring
+    // wires them, and init() can complete without start() ever running), so they
+    // must sit ABOVE the running gate: on an init-without-start teardown (failed
+    // init, ~Daemon after init()) the captured `this` / raw-member closures would
+    // otherwise stay installed while member destruction frees what they deref.
+    // Every one of them is a null-safe idempotent clear, so running them on a
+    // never-inited daemon is a no-op.
+
+    // Clear adaptor engine pointers BEFORE destroying the engines.
+    // Adaptors are Qt children of the daemon (destroyed later); a D-Bus call
+    // arriving between engine destruction and adaptor destruction would otherwise
+    // access freed memory. After clearing, ensureEngine() returns false.
+    if (m_tilingAdaptor) {
+        m_tilingAdaptor->clearEngine();
+    }
+    if (m_autotileAdaptor) {
+        m_autotileAdaptor->clearEngine();
+    }
+    if (m_scrollingAdaptor) {
+        m_scrollingAdaptor->clearEngine();
+    }
+    if (m_snapAdaptor) {
+        m_snapAdaptor->clearEngine();
+    }
+
+    // Null the WindowDragAdaptor's engine pointer for the same reason.
+    // Clear engine references before destruction
+    if (m_windowTrackingAdaptor) {
+        m_windowTrackingAdaptor->setEngines(nullptr, nullptr, nullptr);
+    }
+
+    // Clear the late-bound WTS float / mode callbacks that capture `this` (Daemon,
+    // via screenModeForWindow) — symmetric with the setShouldTrackPredicate /
+    // setShouldRestorePredicate clears, so the "every `this`-capturing predicate is
+    // cleared before teardown" contract stays grep-discoverable and survives a
+    // future ownership/order refactor.
+    if (m_windowTrackingAdaptor && m_windowTrackingAdaptor->service()) {
+        auto* wts = m_windowTrackingAdaptor->service();
+        wts->setEngineFloatResolver({});
+        wts->setEngineFloatWriter({});
+        wts->setEngineFloatLister({});
+        wts->setAutotileModePredicate({});
+        wts->setEngineTiledPredicate({});
+        // Deliberately NOT cleared here: the snap-state resolver (setSnapStateResolver)
+        // and setSnapEngine both capture/store only QPointer(snapEngine), so they
+        // self-null when the engine is destroyed — there is no `this`/raw-pointer
+        // capture to invalidate, unlike the float callbacks above.
+    }
+    // The strip-state provider is cleared for a different reason than the
+    // float callbacks: it captures only a QPointer, so there is no dangling
+    // pointer — but once the scroll engine is destroyed it answers an EMPTY
+    // blob, and saveload turns an empty blob into deleteKey(scrollStrips).
+    // Any save that commits DirtyScrollStrips after this point would then
+    // WIPE the user's persisted strip structure rather than leave it.
+    if (m_windowTrackingAdaptor) {
+        m_windowTrackingAdaptor->setScrollStripStateProvider({});
+    }
+    // The one remaining `this`-capturing closure on the overlay service. It
+    // is safe today (the lambda re-resolves m_scrollEngine and null-checks
+    // it), but leaving it installed breaks the grep-discoverable
+    // clear-before-teardown contract its siblings below rely on.
+    if (m_overlayService) {
+        m_overlayService->setScrollZonesProvider({});
+    }
+
+    // Drop the D-Bus borrowers' non-owning resolver / router / WTA pointers.
+    // Explicit symmetric clear across all three borrowers — SnapAdaptor's
+    // resolver is also nulled defensively by clearEngine() above, but doing
+    // it here too keeps the teardown contract grep-discoverable and survives
+    // a future refactor of clearEngine() that might stop touching the
+    // resolver pointer.
+    if (m_snapAdaptor) {
+        m_snapAdaptor->setContextResolver(nullptr);
+    }
+    if (m_windowDragAdaptor) {
+        m_windowDragAdaptor->setContextResolver(nullptr);
+    }
+    if (m_windowTrackingAdaptor) {
+        m_windowTrackingAdaptor->setContextResolver(nullptr);
+        // m_screenModeRouter is destroyed on the running path below; null its
+        // WTA borrow before that reset so any D-Bus call landing in the gap
+        // between this teardown and the bus unregister can't deref
+        // a freed router pointer. SnapAdaptor's clearEngine() does
+        // the symmetric clear (snapadaptor.cpp).
+        m_windowTrackingAdaptor->setScreenModeRouter(nullptr);
+    }
+    if (m_tilingAdaptor) {
+        // Sever the tiling adaptor's post-construction borrow of the WTA (wired
+        // in init() so the tiling open path can resolve RouteToScreen /
+        // RouteToDesktop rules). The tiling open path no-ops on a null WTA, so
+        // a D-Bus open landing in the teardown gap can't drive routing against
+        // half-torn-down state. Symmetric with the resolver / router clears above
+        // and honours the shutdown-nullptr contract documented in tilingadaptor.h.
+        m_tilingAdaptor->setWindowTrackingAdaptor(nullptr);
+    }
+
+    // Sever SnapEngine's borrow of m_excludeRuleSet (a daemon-owned value
+    // member) BEFORE m_snapEngine.reset(). Declaration order currently
+    // guarantees lifetime, but a future reorder or ownership move could
+    // silently introduce a dangling pointer through isAppIdExcluded if
+    // a late shutdown call landed; the explicit clear here makes the
+    // teardown contract grep-discoverable and survives that refactor.
+    // `m_snapEngine` is base-typed `PlacementEngineBase*`; the setter
+    // lives on the concrete `SnapEngine`. qobject_cast mirrors the
+    // concreteAutotile narrowing a few lines below.
+    if (auto* concreteSnap = qobject_cast<PhosphorSnapEngine::SnapEngine*>(m_snapEngine.get())) {
+        concreteSnap->setExcludeRuleSet(nullptr);
+        // The live-mode resolver captures `this` and consults the router,
+        // which is destroyed BEFORE the engines (declaration order) — the
+        // closure null-checks the router, but clearing it here keeps the
+        // teardown grep-discoverable like every other late-bound borrow.
+        concreteSnap->setLiveModeResolver({});
+    }
+
+    // Likewise sever WindowTrackingAdaptor's borrow of m_ruleStore (used by
+    // its restore-position evaluator) before the store is destroyed. Same
+    // grep-discoverable teardown contract as the SnapEngine exclude borrow above.
+    if (m_windowTrackingAdaptor) {
+        m_windowTrackingAdaptor->setRuleStore(nullptr);
+    }
+
+    // Clear the autotile context-gap provider, which captures `this` (Daemon, via
+    // m_layoutManager / currentDesktopForScreen / currentActivity). No live deref
+    // can occur today — m_autotileEngine is destroyed on the running path below
+    // while `this` is still alive — but clearing it keeps the "every
+    // `this`-capturing closure is cleared before teardown" contract complete and
+    // grep-discoverable, exactly like the SnapEngine exclude-rule borrow above.
+    // `m_autotileEngine` is base-typed `PlacementEngineBase*`;
+    // setContextGapProvider lives on the concrete engine.
+    if (auto* concreteAutotile = qobject_cast<PhosphorTileEngine::AutotileEngine*>(m_autotileEngine.get())) {
+        concreteAutotile->setContextGapProvider({});
+    }
+    // Scroll twin of the clear above: its context-gap provider captures the
+    // same Daemon `this` (init_engines.cpp) and honours the same
+    // clear-before-destroy contract (ScrollEngine.h documents it).
+    if (auto* concreteScroll = qobject_cast<PhosphorScrollEngine::ScrollEngine*>(m_scrollEngine.get())) {
+        concreteScroll->setContextGapProvider({});
+        concreteScroll->setSnappingModeResolver({});
+    }
+
     // Everything ABOVE this gate is init/ctor-origin teardown that must run on
     // an init-without-start path (a failed init, a double-stop): the adaptor
     // detaches, the D-Bus unregister, the loader resets, the QML-static
@@ -669,6 +817,20 @@ void Daemon::stop()
         disconnect(conn);
     }
     m_perStartConnections.clear();
+
+    // Per-session change-gate state: a stale tiled-count entry would make the
+    // first placementChanged of the next init/start cycle read as "unchanged"
+    // and silently skip its save trigger.
+    m_lastTiledCountByScreen.clear();
+    // Per-session restore staging: entries computed against the pre-stop
+    // window set must not feed a post-restart KCM apply with dead geometry.
+    m_pendingSnapFloatRestores.clear();
+    // The derived engine sets are only read while the recompute latch is held,
+    // and the next cycle's first recompute rewrites them before any read — but
+    // they are per-session change-gate state like the two above, and leaving
+    // them out was an asymmetry in a block whose whole purpose is that reset.
+    m_derivedAutotileScreens.clear();
+    m_derivedScrollingScreens.clear();
 
     // Release the shortcut grabs and the Portal session with the connections:
     // registerShortcuts() on the next start() lazily recreates the registry
