@@ -305,44 +305,50 @@ bool WindowTrackingAdaptor::shouldRestoreSizeOnUnsnap(const QString& windowId)
     return globalDefault;
 }
 
-bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, bool useCache, const QString& screenIdHint)
+bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, const QString& screenId)
 {
     // Float is purely rule-driven: there is no global "float on open" setting, so
     // absent a matching rule the answer is "do not float".
     if (!m_ruleStore) {
         return false;
     }
-    const std::optional<PhosphorRules::WindowQuery> query = buildContextualRuleQuery(windowId, screenIdHint);
+    std::optional<PhosphorRules::WindowQuery> query = buildRuleQueryForWindow(m_windowRegistry, windowId);
     if (!query) {
         return false;
     }
+    // Pin the opening screen and the mode it resolves to. buildRuleQueryForWindow
+    // cannot know either, and without them a rule pairing ScreenId or Mode with
+    // Float never matches — a silent inertness, since the rules editor offers
+    // exactly that pairing. The mode token is the MATCH vocabulary
+    // ("snapping" / "tiling" / "scrolling"), not the SetEngineMode action
+    // vocabulary, which spells the middle one "autotile".
+    if (!screenId.isEmpty()) {
+        query->screenId = screenId;
+        if (m_layoutManager) {
+            switch (m_layoutManager->modeForScreen(screenId)) {
+            case PhosphorZones::AssignmentEntry::Snapping:
+                query->mode = QStringLiteral("snapping");
+                break;
+            case PhosphorZones::AssignmentEntry::Autotile:
+                query->mode = QStringLiteral("tiling");
+                break;
+            case PhosphorZones::AssignmentEntry::Scrolling:
+                query->mode = QStringLiteral("scrolling");
+                break;
+            }
+        }
+    }
 
-    ensureRuleEvaluator();
-    // resolveCached is keyed on (windowId, ruleSet revision); on a cache hit the
-    // freshly built `query` is ignored. Window metadata staleness is not the risk:
-    // windowId is lifetime-stable AND unique, so a reopened window gets a fresh
-    // instanceId (new key → miss) and a mid-session appId rename changes the
-    // composite key too. The screen-derived context is: the entry is not
-    // invalidated on a layout, desktop or screen change, so a cached verdict
-    // carries the ScreenId / ActiveLayout the window opened with.
-    //
-    // That is exactly right for the snap engine, which asks once on the open path.
-    // The autotile engine asks again mid-session — insertShouldFloat runs from
-    // insertWindow, which backfillWindows drives on an algorithm switch, a
-    // maxWindows increase and an overflow-behaviour change, and the context seeder
-    // calls it directly. Those callers pass useCache=false so the answer reflects
-    // the layout assigned NOW rather than one that depends on whether some other
-    // resolver happened to seed the entry first.
-    //
-    // They also pass the insert screen as screenIdHint. Skipping the cache means
-    // the query built above is the one that gets resolved, and a hintless
-    // resolveScreenForWindow consults the service and the snap engine BEFORE the
-    // autotile engine — a window carrying stale snap state resolves to the SNAP
-    // screen, not the screen it is landing on, and the consults reached from
-    // context seeding can run before the engine has keyed the window at all. The
-    // hint pins ScreenId / ActiveLayout to the landing screen in both cases.
-    const PhosphorRules::ResolvedActions resolved =
-        useCache ? m_ruleEvaluator->resolveCached(windowId, *query) : m_ruleEvaluator->resolve(*query);
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    // UNCACHED, for the same reason scrollOpenRuleParams is: resolveCached is
+    // keyed on (windowId, ruleSet revision) ALONE, so on a hit the freshly
+    // built query is ignored — including the ScreenId and Mode stamped above.
+    // The first screen a window was asked about would then decide the verdict
+    // for its whole lifetime, and a Mode-paired rule would answer for the
+    // wrong mode. One resolve per open is the cost.
+    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolve(*query);
     // The Float action carries free-form params (no Value key), so the verdict is
     // the PRESENCE of the filled slot, not a bool payload.
     return resolved.slot(QString(PhosphorRules::ActionSlot::Float)).has_value();

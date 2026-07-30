@@ -828,16 +828,10 @@ public:
     /// RestorePosition there is no global default — Float is purely rule-driven,
     /// so the answer is false unless a Float rule matches. The Float action's
     /// params are free-form, so the verdict is the presence of the filled slot.
-    ///
-    /// @p useCache selects the memoised per-window verdict or a fresh resolve,
-    /// as in shouldRestoreFloatedPosition. The autotile wiring passes false: its
-    /// float predicate is consulted again mid-session through insertShouldFloat.
-    ///
-    /// @p screenIdHint carries the same contract as in shouldRestoreFloatedPosition:
-    /// it pins the uncached query's ScreenId / ActiveLayout past
-    /// resolveScreenForWindow's snap-first precedence and past the consults that
-    /// run before the engine keys the window.
-    bool shouldFloatByRule(const QString& windowId, bool useCache = true, const QString& screenIdHint = QString());
+    /// @p screenId is the OPENING screen; it stamps ScreenId and the derived
+    /// Mode onto the query, without which a rule pairing either with Float is
+    /// silently inert. Empty is tolerated (neither is stamped).
+    bool shouldFloatByRule(const QString& windowId, const QString& screenId);
 
     /// Per-window scrolling open-behaviour rule slots (openColumnWidth /
     /// openTabbed / openColumnPlacement), returned as a loose map so the
