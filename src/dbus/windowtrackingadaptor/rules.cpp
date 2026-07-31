@@ -25,192 +25,66 @@
 #include <PhosphorWorkspaces/ActivityManager.h>
 #include <PhosphorZones/AssignmentEntry.h>
 #include <PhosphorZones/LayoutRegistry.h>
+#include <PhosphorRules/MatchExpression.h>
+#include <PhosphorRules/Rule.h>
 #include <PhosphorRules/RuleAction.h>
 #include <PhosphorRules/RuleEvaluator.h>
 #include <PhosphorRules/WindowQuery.h>
 #include <PhosphorRules/RuleStore.h>
 
 #include <QJsonArray>
+#include <QSet>
+
+#include <algorithm>
 
 namespace PlasmaZones {
 
-void WindowTrackingAdaptor::ensureRuleEvaluator()
+namespace {
+
+/// Structural admission tests for the open-path resolvers, one per stamping
+/// shape. Every one of them is the same guard the zones-layer context resolvers
+/// apply (layoutregistry_contextresolve.cpp), for the same reason.
+///
+/// An UNSTAMPED context field is not merely inert. WindowQuery::valueForField
+/// returns an ENGAGED empty string for the string-valued context fields, so a
+/// POSITIVE leaf (`Mode Equals scrolling`) correctly never matches — but a
+/// NEGATED one (`None{Mode Equals scrolling}`) matches precisely BECAUSE the
+/// inner leaf failed, and the rule then fires for EVERY window. Excluding rules
+/// that reference an unstamped field closes both polarities instead of relying
+/// on the empty value to coincide with a non-match.
+///
+/// ActiveLayout, ScreenOrientation and TiledWindowCount are stamped by NO
+/// resolver on this path (they are context-cascade fields), so they are
+/// excluded everywhere here.
+const QSet<PhosphorRules::Field>& neverStampedFields()
 {
-    // Lazily construct against the store's live RuleSet. The evaluator binds a
-    // const reference to RuleStore::m_ruleSet, which is a by-value member, so the
-    // binding survives rule edits (the store mutates in place and bumps its own
-    // revision, which is what the evaluator's cache is keyed on). Every caller
-    // has already established m_ruleStore is non-null.
-    if (!m_ruleEvaluator) {
-        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
-    }
+    static const QSet<PhosphorRules::Field> fields = {
+        PhosphorRules::Field::ActiveLayout,
+        PhosphorRules::Field::ScreenOrientation,
+        PhosphorRules::Field::TiledWindowCount,
+    };
+    return fields;
 }
 
-QString WindowTrackingAdaptor::resolveScreenForWindow(const QString& windowId) const
+/// Admission test for a resolver that stamps ScreenId but NOT Mode — the shape
+/// every resolveCached caller on this path shares. Passed identically by all
+/// six so the memo they share stays coherent (see resolveCachedFiltered's
+/// precondition).
+bool admitScreenStamped(const PhosphorRules::Rule& rule)
 {
-    // Mode-neutral: the service's accessor is snap-only (it reads the owning
-    // SnapState), so on its own it returns empty for every autotile-tracked
-    // window and for any window that has not been placed yet. Fall through to
-    // each engine's own tracker, which is what lastActiveScreenName() already
-    // does for the focused window — the difference is that this resolves the
-    // screen of the window being ASKED about, never the focused one.
-    //
-    // Order is deliberate: the service first, so windows it already resolves
-    // keep the canonicalizing lookup (issue #628 composite-id skew) and nothing
-    // that resolves today changes. The engine fallbacks only fill cases that
-    // previously came back empty.
-    //
-    // Note the asymmetry with lastActiveScreenName (queries.cpp), which skips the
-    // service and starts at the snap engine's tracker, then falls back to a cached
-    // screen id rather than to the service. The two answer different questions —
-    // that one resolves the FOCUSED window and has a cache to fall back on, this
-    // one resolves the window being asked about and has none — so they are not
-    // trivially unifiable, and expressing one in terms of the other would change
-    // behaviour rather than deduplicate it. The service lookup earns its place at
-    // the front here because it is the accessor that canonicalizes the composite id
-    // (WindowTrackingService::screenForWindow → snapForWindow → SnapState).
-    if (m_service) {
-        const QString fromService = m_service->screenForWindow(windowId);
-        if (!fromService.isEmpty()) {
-            return fromService;
-        }
-    }
-    if (m_snapEngine) {
-        const QString tracked = m_snapEngine->screenForTrackedWindow(windowId);
-        if (!tracked.isEmpty()) {
-            return tracked;
-        }
-    }
-    if (m_autotileEngine) {
-        const QString tracked = m_autotileEngine->screenForTrackedWindow(windowId);
-        if (!tracked.isEmpty()) {
-            return tracked;
-        }
-    }
-    return QString();
+    return !rule.match.referencesAnyField(neverStampedFields())
+        && !rule.match.referencesAnyField({PhosphorRules::Field::Mode});
 }
 
-std::optional<PhosphorRules::WindowQuery>
-WindowTrackingAdaptor::buildContextualRuleQuery(const QString& windowId, const QString& screenIdHint) const
+/// Admission test for a resolver that stamps BOTH ScreenId and Mode
+/// (shouldFloatByRule, scrollOpenRuleParams, shouldRestoreSizeOnUnsnap). Mode
+/// stays admitted; only the never-stamped context fields are excluded.
+bool admitScreenAndModeStamped(const PhosphorRules::Rule& rule)
 {
-    std::optional<PhosphorRules::WindowQuery> query = buildRuleQueryForWindow(m_windowRegistry, windowId);
-    if (!query) {
-        return std::nullopt;
-    }
-    // Screen-derived context fields. WindowRegistry metadata carries no screen, so
-    // ScreenId and ActiveLayout can only be stamped here: the open path knows the
-    // screen the window is landing on (screenIdHint, which may be a route target
-    // that differs from where the window currently sits), and every other path
-    // reads the service's live screen-for-window.
-    //
-    // Stamping uniformly is load-bearing, not tidiness: the open-path consumers
-    // share ONE RuleEvaluator::resolveCached entry keyed on (windowId, rule-set
-    // revision), and resolveCached returns the cached actions WITHOUT consulting
-    // the query on a hit — so whichever of them touches a window first seeds the
-    // verdict the rest reuse for that window's lifetime. Three consumers stay off
-    // that shared entry: shouldRestoreSizeOnUnsnap uses the uncached resolve(),
-    // the exclusion provider feeds SnapEngine's own evaluator, and the predicates
-    // wired into the AUTOTILE engine ask uncached (see below).
-    //
-    // Uniformity alone is NOT sufficient, because the hinted and unhinted paths
-    // resolve different screens — the ORDER matters just as much. The
-    // hint-bearing resolver must seed first, and does on both engines today:
-    // SnapAdaptor::resolveWindowRestore calls applyOpenDesktopRouting
-    // (snaprestore.cpp) before it enters the engine at all, seeding the entry with
-    // the same screenId the engine's own placement / restore / float chain passes
-    // afterwards, and AutotileAdaptor::dispatchWindowOpened runs
-    // applyOpenRoutingForAutotile ahead of the tile engine's windowOpened.
-    // Reordering either silently reverts ScreenId / ActiveLayout matching on the
-    // open path with a green test suite.
-    //
-    // A sticky window under StickyWindowHandling::IgnoreAll makes
-    // calculateSnapToPlacementRule early-return before it reaches the resolver,
-    // which used to leave the unhinted restore predicate seeding first. On the
-    // production path it no longer can: applyOpenDesktopRouting has already
-    // seeded the entry with the hint before the engine is called. The gap is
-    // confined to SnapEngine::windowOpened, a test-only entry point that reaches
-    // the engine without the adaptor facade in front of it.
-    const QString screenId = screenIdHint.isEmpty() ? resolveScreenForWindow(windowId) : screenIdHint;
-    if (screenId.isEmpty()) {
-        // No screen resolvable (window not placed yet and no hint) — leave both
-        // fields as buildRuleQueryForWindow left them rather than stamping a
-        // guess.
-        //
-        // Note what that does and does not buy: ScreenId and ActiveLayout are
-        // non-optional context fields, so WindowQuery::valueForField returns them
-        // ALWAYS ENGAGED (unlike the optional window fields, which report absent).
-        // An unresolvable screen therefore compares an empty string, not "no
-        // value" — `Equals <uuid>` correctly fails, but a NEGATED leaf
-        // (`NotEquals` / `DoesNotContain`) matches. Rules cannot pair an empty
-        // literal with Equals in the first place: MatchExpression::isValid rejects
-        // an empty-Equals context-string leaf, which is what closes the
-        // `Equals ""` trap. Genuine inertness would require making these optional
-        // fields, a change spanning the effect, the daemon and the context cascade.
-        return query;
-    }
-    query->screenId = screenId;
-    if (!m_layoutManager) {
-        return query;
-    }
-    // ActiveLayout is the layout active on that SCREEN right now — the id
-    // assignmentIdForScreen resolves for the screen's current desktop and
-    // activity, which is the same id the windowless context cascade stamps and
-    // the same one the daemon publishes to the KWin effect. Keeping all three on
-    // one definition is the point: `ActiveLayout Equals <uuid>` has to mean the
-    // same thing whether it sits on a context rule, a daemon-resolved window
-    // rule, or an effect-resolved appearance rule.
-    //
-    // Deliberately NOT the window's own desktop/activity. The effect resolves
-    // this field from a per-SCREEN cache the daemon publishes for each screen's
-    // current context and cannot do otherwise (it has no layout registry), so
-    // stamping the window's context here would make the identical leaf match on
-    // one side and not the other for any window sitting on a desktop other than
-    // the one its screen is showing. The trade-off is explicit: a window on
-    // desktop 2 whose screen currently shows desktop 1 matches desktop 1's
-    // layout.
-    //
-    // The "screen's current desktop" and the activity come from the daemon's live
-    // managers, not the registry's pushed mirrors. The mirrors are written from
-    // one place each (the desktop-switch and activity-switch handlers), so between
-    // a real switch and that handler running they lag, and this query would then
-    // resolve the previous context's layout while diffActiveAssignments — which
-    // reads the live managers — has already published the new one. `ActiveLayout`
-    // only means one thing if every producer of it reads one source. Both
-    // accessors fall back the same way the registry's did: VirtualDesktopManager
-    // returns the global current desktop for a screen with no per-output value.
-    const int desktop = currentDesktopForScreen(screenId);
-    const QString activity = PhosphorWorkspaces::ActivityManager::currentActivityOrEmpty(m_activityManager);
-    query->activeLayout = m_layoutManager->assignmentIdForScreen(screenId, desktop, activity);
-
-    // ScreenOrientation was dead here for exactly the reason ActiveLayout was:
-    // nothing stamped it on this side, and the effect resolves only APPEARANCE
-    // actions, so it never sees an open-path rule at all. Float, Placement,
-    // RouteToScreen, RouteToDesktop, RestorePosition, RestoreToZoneOnLogin and
-    // RestoreSizeOnUnsnap are resolved here and nowhere else — a rule pairing one
-    // of them with a ScreenOrientation leaf matched nothing, and (the field being
-    // a non-optional context field) a negated leaf matched everything.
-    m_layoutManager->stampScreenOrientation(*query, screenId);
-
-    // Mode is deliberately left unstamped. WindowQuery documents it as the
-    // window's live PLACEMENT state, empty for a window that is floating or not
-    // placed at all (WindowQuery.h). These resolvers run on the open path, before
-    // any engine has placed the window, so the honest answer here is "not known"
-    // and the field stays as buildRuleQueryForWindow left it. The engine mode
-    // assigned to the screen is a different question and is not what a `Mode`
-    // leaf asks. The effect stamps this field from the live window for the
-    // appearance rules it resolves.
-    //
-    // The trap that follows, and it is the same shape ScreenOrientation had before
-    // it was stamped above: a rule pairing a `Mode` leaf with an OPEN-PATH action
-    // (Float, SnapToZone, RouteToScreen, RouteToDesktop, RestorePosition,
-    // RestoreToZoneOnLogin, RestoreSizeOnUnsnap) is resolved here and nowhere else,
-    // so the leaf compares against a field nothing filled. Mode is a context field
-    // and therefore always ENGAGED rather than absent, so it compares an empty
-    // string: `Equals <mode>` never matches and the negated `NotEquals` form
-    // matches every window. Only an APPEARANCE action makes a `Mode` leaf
-    // meaningful, because only the effect stamps the field.
-    return query;
+    return !rule.match.referencesAnyField(neverStampedFields());
 }
+
+} // namespace
 
 bool WindowTrackingAdaptor::shouldRestoreFloatedPosition(const QString& windowId,
                                                          PhosphorZones::AssignmentEntry::Mode mode, bool useCache,
@@ -256,9 +130,23 @@ bool WindowTrackingAdaptor::shouldRestoreFloatedPosition(const QString& windowId
     // every ScreenId-scoped SnapToZone / RouteToScreen rule would silently
     // stop firing for that window. Do not reorder these calls.
     //
+    // CAVEAT on "all four stamp the SAME screenId": they stamp the SPAWN
+    // screen. Under RouteToScreen the window is then dispatched to the routed
+    // TARGET, so the memo keeps the spawn screen and a rule pairing
+    // `ScreenId == target` with RestorePosition (or RestoreToZoneOnLogin) does
+    // not fire for a routed window. The snap side has the same shape; the
+    // scrolling path was verified unaffected. Re-stamping the routed screen
+    // before engine dispatch would close it, at the cost of a second resolve.
+    //
     // shouldFloatByRule and scrollOpenRuleParams opted out of the cache
     // entirely, because they stamp Mode as well.
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
+    //
+    // admitScreenStamped is the SAME predicate all six cached callers pass, as
+    // resolveCachedFiltered's precondition requires — a filtered verdict is
+    // memoized under the window id, so a caller admitting a different rule set
+    // would poison the memo for the others.
+    const PhosphorRules::ResolvedActions resolved =
+        m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped);
     if (const std::optional<PhosphorRules::RuleAction> action =
             resolved.slot(QString(PhosphorRules::ActionSlot::RestorePosition))) {
         // A matched RestorePosition rule overrides the global setting.
@@ -279,8 +167,11 @@ bool WindowTrackingAdaptor::shouldRestoreToZoneOnLogin(const QString& windowId)
     if (!query) {
         return globalDefault;
     }
-    ensureRuleEvaluator();
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    const PhosphorRules::ResolvedActions resolved =
+        m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped);
     if (const std::optional<PhosphorRules::RuleAction> action =
             resolved.slot(QString(PhosphorRules::ActionSlot::RestoreToZoneOnLogin))) {
         return action->params.value(QString(PhosphorRules::ActionParam::Value)).toBool();
@@ -295,11 +186,21 @@ bool WindowTrackingAdaptor::shouldRestoreSizeOnUnsnap(const QString& windowId)
     if (!m_ruleStore) {
         return globalDefault;
     }
-    const std::optional<PhosphorRules::WindowQuery> query = buildContextualRuleQuery(windowId);
+    std::optional<PhosphorRules::WindowQuery> query = buildRuleQueryForWindow(m_windowRegistry, windowId);
     if (!query) {
         return globalDefault;
     }
-    ensureRuleEvaluator();
+    // Stamp the window's CURRENT screen and the mode that screen resolves to.
+    // Being uncached, this resolver can carry them for free (there is no memo
+    // to key them into), and without them a rule pairing ScreenId or Mode with
+    // SetRestoreSizeOnUnsnap is silently inert — a pairing the rules editor
+    // offers. The mode token is the MATCH vocabulary ("snapping" / "tiling" /
+    // "scrolling"), not the SetEngineMode action vocabulary.
+    stampScreenAndMode(*query, windowId,
+                       m_service ? m_service->screenForWindow(windowId, m_lastActiveScreenId) : QString());
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
     // Unlike the open-path resolvers above, this fires MID-SESSION on every unsnap
     // (drag-out / drop / cursor-left-zones), long after the window opened. A fresh
     // uncached resolve is required: resolveCached is keyed on (windowId, ruleSet
@@ -312,12 +213,56 @@ bool WindowTrackingAdaptor::shouldRestoreSizeOnUnsnap(const QString& windowId)
     // the registry's last extended push, so resolve() reads that same value either
     // way: neutral, not stale, for those; a strict improvement for the refreshed
     // ones.)
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolve(*query);
+    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveFiltered(*query, admitScreenAndModeStamped);
     if (const std::optional<PhosphorRules::RuleAction> action =
             resolved.slot(QString(PhosphorRules::ActionSlot::RestoreSizeOnUnsnap))) {
         return action->params.value(QString(PhosphorRules::ActionParam::Value)).toBool();
     }
     return globalDefault;
+}
+
+void WindowTrackingAdaptor::stampScreenAndMode(PhosphorRules::WindowQuery& query, const QString& windowId,
+                                               const QString& screenId)
+{
+    if (screenId.isEmpty()) {
+        return;
+    }
+    query.screenId = screenId;
+    if (!m_layoutManager) {
+        return;
+    }
+    // The WINDOW's context, resolved through WindowContext's OWN accessors
+    // rather than picked apart here. "Which context governs this window" has
+    // exactly one answer and it lives on WindowContext: effectiveDesktop
+    // resolves a window spanning SEVERAL desktops to the screen's current one
+    // when that is among them, and handles sticky. Neither is expressible from
+    // the query, because buildRuleQueryForWindow copies only the scalar
+    // `virtualDesktop` and never the span — so deriving it inline made the
+    // OPEN-time float verdict disagree with the daemon's LIVE float resolver
+    // for the very same window, which is a per-mode float invariant break.
+    // init_engines.cpp's resolver does exactly this.
+    int desktop = currentDesktopForScreen(screenId);
+    QString activity = m_layoutManager->currentActivity();
+    if (m_windowRegistry) {
+        const auto ctx = m_windowRegistry->windowContext(PhosphorIdentity::WindowId::extractInstanceId(windowId));
+        if (ctx) {
+            desktop = ctx->effectiveDesktop(desktop);
+            activity = ctx->effectiveActivity(activity);
+        }
+    }
+    // The MATCH vocabulary ("snapping" / "tiling" / "scrolling"), not the
+    // SetEngineMode action vocabulary, which spells the middle one "autotile".
+    switch (m_layoutManager->modeForScreen(screenId, desktop, activity)) {
+    case PhosphorZones::AssignmentEntry::Snapping:
+        query.mode = QStringLiteral("snapping");
+        break;
+    case PhosphorZones::AssignmentEntry::Autotile:
+        query.mode = QStringLiteral("tiling");
+        break;
+    case PhosphorZones::AssignmentEntry::Scrolling:
+        query.mode = QStringLiteral("scrolling");
+        break;
+    }
 }
 
 bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, const QString& screenId)
@@ -331,49 +276,10 @@ bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, const QSt
     if (!query) {
         return false;
     }
-    // Pin the opening screen and the mode it resolves to. buildRuleQueryForWindow
-    // cannot know either, and without them a rule pairing ScreenId or Mode with
-    // Float never matches — a silent inertness, since the rules editor offers
-    // exactly that pairing. The mode token is the MATCH vocabulary
-    // ("snapping" / "tiling" / "scrolling"), not the SetEngineMode action
-    // vocabulary, which spells the middle one "autotile".
-    if (!screenId.isEmpty()) {
-        query->screenId = screenId;
-        if (m_layoutManager) {
-            // The WINDOW's context, resolved through WindowContext's OWN
-            // accessors rather than picked apart here. "Which context governs
-            // this window" has exactly one answer and it lives on
-            // WindowContext: effectiveDesktop resolves a window spanning
-            // SEVERAL desktops to the screen's current one when that is among
-            // them, and handles sticky. Neither is expressible from the query,
-            // because buildRuleQueryForWindow copies only the scalar
-            // `virtualDesktop` and never the span — so deriving it inline made
-            // the OPEN-time float verdict disagree with the daemon's LIVE float
-            // resolver for the very same window, which is a per-mode float
-            // invariant break. init_engines.cpp's resolver does exactly this.
-            int desktop = currentDesktopForScreen(screenId);
-            QString activity = m_layoutManager->currentActivity();
-            if (m_windowRegistry) {
-                const auto ctx =
-                    m_windowRegistry->windowContext(PhosphorIdentity::WindowId::extractInstanceId(windowId));
-                if (ctx) {
-                    desktop = ctx->effectiveDesktop(desktop);
-                    activity = ctx->effectiveActivity(activity);
-                }
-            }
-            switch (m_layoutManager->modeForScreen(screenId, desktop, activity)) {
-            case PhosphorZones::AssignmentEntry::Snapping:
-                query->mode = QStringLiteral("snapping");
-                break;
-            case PhosphorZones::AssignmentEntry::Autotile:
-                query->mode = QStringLiteral("tiling");
-                break;
-            case PhosphorZones::AssignmentEntry::Scrolling:
-                query->mode = QStringLiteral("scrolling");
-                break;
-            }
-        }
-    }
+    // Pin the opening screen and the mode it resolves to; without them a rule
+    // pairing ScreenId or Mode with Float never matches, a silent inertness
+    // since the rules editor offers exactly that pairing.
+    stampScreenAndMode(*query, windowId, screenId);
 
     if (!m_ruleEvaluator) {
         m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
@@ -384,7 +290,7 @@ bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, const QSt
     // The first screen a window was asked about would then decide the verdict
     // for its whole lifetime, and a Mode-paired rule would answer for the
     // wrong mode. One resolve per open is the cost.
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolve(*query);
+    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveFiltered(*query, admitScreenAndModeStamped);
     // The Float action carries free-form params (no Value key), so the verdict is
     // the PRESENCE of the filled slot, not a bool payload.
     return resolved.slot(QString(PhosphorRules::ActionSlot::Float)).has_value();
@@ -418,7 +324,7 @@ QVariantMap WindowTrackingAdaptor::scrollOpenRuleParams(const QString& windowId,
     // verdict built under a Mode condition it never asked for (and vice
     // versa, on whichever path resolves first). This is one resolve per
     // window open on a scrolling screen.
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolve(*query);
+    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveFiltered(*query, admitScreenAndModeStamped);
     if (const auto action = resolved.slot(QString(PhosphorRules::ActionSlot::OpenColumnWidth))) {
         // Only forward a genuinely numeric fraction inside the SHARED
         // column-width bounds (PhosphorRules::Min/MaxColumnWidthRatio, the
@@ -497,7 +403,8 @@ PhosphorSnapEngine::PlacementDirective WindowTrackingAdaptor::placementZonesByRu
     // resolveCached is keyed on (windowId, ruleSet revision) and returns every matched
     // slot, so reading the Placement slot off the same verdict is free. Same open-path
     // lifetime guarantee (resolved once per window lifetime) as the sibling predicates.
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
+    const PhosphorRules::ResolvedActions resolved =
+        m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped);
 
     PhosphorSnapEngine::PlacementDirective directive;
 
@@ -585,8 +492,14 @@ void WindowTrackingAdaptor::applyOpenDesktopRouting(const QString& windowId, con
     if (!query) {
         return;
     }
-    ensureRuleEvaluator();
-    emitRouteToDesktopIfMatched(m_ruleEvaluator->resolveCached(windowId, *query), windowId);
+    // Pin the screen so a ScreenId-scoped rule resolves, mirroring placementZonesByRule.
+    // resolveCached is keyed on windowId (+ rule-set revision), so on the snap open path
+    // this reuses the verdict placementZonesByRule already seeded — no second evaluation.
+    query->screenId = screenId;
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    emitRouteToDesktopIfMatched(m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped), windowId);
 }
 
 void WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, const QString& screenId)
@@ -600,56 +513,46 @@ void WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, cons
     if (!query) {
         return;
     }
-    ensureRuleEvaluator();
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
+    // Pin the screen so a ScreenId-scoped rule resolves, mirroring placementZonesByRule.
+    query->screenId = screenId;
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    const PhosphorRules::ResolvedActions resolved =
+        m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped);
 
-    // A SnapToZone action in the verdict does NOT disqualify the move, and used to.
-    // The old guard returned whenever the Placement slot was filled, reasoning that
-    // calculateSnapToPlacementRule resolves the zones ON the target screen and snaps
-    // there, so this branch was unreachable for a route+snap rule and moving here
-    // would double-place the window.
+    // Bare RouteToScreen only. A rule that ALSO carries SnapToZone routes AND snaps
+    // via the placement directive (calculateSnapToPlacementRule resolves the zones
+    // ON the target screen and returns shouldSnap, so the facade never reaches the
+    // no-snap branch that calls this); moving here too would double-place the window.
     //
-    // Both halves of that were wrong. This function has exactly ONE caller,
-    // SnapAdaptor::resolveWindowRestore, and it calls it only under
-    // `if (!result.shouldSnap)` — so reaching here already means the snap did not
-    // happen. calculateSnapToPlacementRule is pure calculation whose every decline
-    // returns before any commit, so there is nothing placed to double-place. It
-    // declines when the routed (screen, desktop) target is not in Snapping mode,
-    // and when that target resolves no layout, no surviving ordinal, or a
-    // degenerate union geometry.
-    //
-    // Nothing else picked the route up either. The most common decline is an
-    // autotile-mode target, which the snap engine hands to "the autotile routing
-    // hook" — but that hook runs from AutotileAdaptor::dispatchWindowOpened, and
-    // the effect only calls windowOpened for windows already on an autotile screen
-    // (autotilehandler.cpp: "Only notify autotile daemon for windows on autotile
-    // screens"). So a window opening on a SNAPPING screen with a RouteToScreen onto
-    // an autotile monitor reached neither path: it did not snap and it did not
-    // move, while the same rule minus its SnapToZone action moved it fine.
-    //
-    // One case does then place twice, and is left alone deliberately. A window
-    // spawning on an AUTOTILE screen with a SnapToZone + RouteToScreen rule aimed
-    // at another autotile monitor takes both effect-side paths: window_lifecycle.cpp
-    // runs callResolveWindowRestore first (this free move), then notifyWindowAdded
-    // from its completion, which reaches applyOpenRoutingForAutotile and routes
-    // plus tiles the window on the target. The free move is therefore transient,
-    // and the window ends up correctly tiled either way.
-    //
-    // Suppressing the free move for that shape is NOT safe, because the autotile
-    // leg is not guaranteed to follow. notifyWindowAdded declines for a window
-    // isEligibleForAutotileNotify rejects and for one already in m_notifiedWindows
-    // (a re-add), and applyOpenRoutingForAutotile itself declines when the target
-    // is not in autotile mode on the ROUTED desktop rather than its current one.
-    // Any of those with the move suppressed would strand the window on its spawn
-    // screen — the exact failure the paragraph above describes. A transient extra
-    // move is the cheaper side of that trade.
+    // Gate on the RESOLVED directive carrying at least one valid ordinal, not on
+    // the Placement slot's mere presence. placementZonesByRule drops
+    // out-of-range ordinals, so an all-rejected SnapToZone payload produces an
+    // empty directive: the engine snaps nothing, and returning here on presence
+    // alone would drop the accompanying RouteToScreen too, leaving the window
+    // neither snapped nor routed.
+    if (const auto placement = resolved.slot(QString(PhosphorRules::ActionSlot::Placement))) {
+        const QJsonArray ordinals = placement->params.value(QString(PhosphorRules::ActionParam::Zones)).toArray();
+        const bool anyValid = std::any_of(ordinals.cbegin(), ordinals.cend(), [](const QJsonValue& v) {
+            const int n = v.toInt(0);
+            return n >= 1 && n <= PhosphorRules::MaxZoneOrdinal;
+        });
+        if (anyValid) {
+            return;
+        }
+    }
     const std::optional<PhosphorRules::RuleAction> route =
         resolved.slot(QString(PhosphorRules::ActionSlot::RouteScreen));
     if (!route) {
         return;
     }
     const QString target = route->params.value(QString(PhosphorRules::ActionParam::TargetScreenId)).toString();
-    if (target.isEmpty() || target == screenId) {
+    // screensMatch, not a raw compare: connector-name and EDID-id spellings can
+    // name the SAME monitor, and a raw compare would treat that as a real move —
+    // arming windowOutputMoveExpected and re-placing a window that is already
+    // where the rule wants it.
+    if (target.isEmpty() || PhosphorScreens::ScreenIdentity::screensMatch(target, screenId)) {
         return;
     }
     // m_service is non-null post-construction (class invariant); screenManager()
@@ -691,11 +594,11 @@ void WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, cons
     }
 
     // Map the window's position relative to its current screen's available area onto
-    // the target screen's, then clamp so the whole frame fits. Size is preserved
-    // only where it fits: a route onto a SMALLER monitor shrinks the frame to the
-    // target's available area rather than overflowing it. Preserves "the same spot
-    // on the other monitor" across differing resolutions; an unknown / degenerate
-    // source area falls back to the target's top-left.
+    // the target screen's, then clamp so the whole frame fits. Preserves "the same
+    // spot on the other monitor" across differing resolutions; an unknown /
+    // degenerate source area falls back to the target's top-left. The SIZE is
+    // carried over unchanged unless the target work area is smaller in that axis,
+    // in which case it shrinks to fit rather than overflowing the monitor.
     const QRect srcAvail = screens->screenAvailableGeometry(screenId);
     const int w = qMin(cur.width(), dstAvail.width());
     const int h = qMin(cur.height(), dstAvail.height());
@@ -729,8 +632,12 @@ QString WindowTrackingAdaptor::applyOpenRoutingForTiling(const QString& windowId
     if (!query) {
         return QString();
     }
-    ensureRuleEvaluator();
-    const PhosphorRules::ResolvedActions resolved = m_ruleEvaluator->resolveCached(windowId, *query);
+    query->screenId = screenId;
+    if (!m_ruleEvaluator) {
+        m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
+    }
+    const PhosphorRules::ResolvedActions resolved =
+        m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitScreenStamped);
 
     // RouteToDesktop is engine-neutral — emit it for autotile windows too.
     emitRouteToDesktopIfMatched(resolved, windowId);
@@ -748,7 +655,11 @@ QString WindowTrackingAdaptor::applyOpenRoutingForTiling(const QString& windowId
         return QString();
     }
     const QString target = route->params.value(QString(PhosphorRules::ActionParam::TargetScreenId)).toString();
-    if (target.isEmpty() || target == screenId || !m_layoutManager) {
+    // screensMatch for the same reason the snap twin uses it: a differently
+    // spelled id for the SAME monitor must read as "already there". A raw
+    // compare would return the target as a distinct screen and the caller would
+    // key tiling state under a second name for one output.
+    if (target.isEmpty() || !m_layoutManager || PhosphorScreens::ScreenIdentity::screensMatch(target, screenId)) {
         return QString();
     }
     // When the same rule also pins a target desktop (RouteToDesktop), the window
@@ -774,8 +685,12 @@ QString WindowTrackingAdaptor::applyOpenRoutingForTiling(const QString& windowId
     // the mode answers from the STORED assignment, so a disconnected
     // monitor still passes it — and a routed open no engine can claim gets
     // DROPPED instead of tiling on the spawn screen.
-    if (m_service && m_service->screenManager()
-        && !m_service->screenManager()->screenAvailableGeometry(target).isValid()) {
+    //
+    // m_service is non-null post-construction (class invariant), so it is
+    // dereferenced directly here as it is in the snap twin; screenManager()
+    // itself may still be null (an unconfigured test fixture), so that is the
+    // one thing checked.
+    if (m_service->screenManager() && !m_service->screenManager()->screenAvailableGeometry(target).isValid()) {
         qCInfo(lcDbusWindow) << "applyOpenRoutingForTiling: RouteToScreen target" << target
                              << "is not connected — window opens on its spawn screen";
         return QString();
