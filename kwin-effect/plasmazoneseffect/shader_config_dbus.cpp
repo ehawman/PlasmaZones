@@ -504,13 +504,13 @@ void PlasmaZonesEffect::loadRuleAnimationsFromDbus()
         // and only rule-store sync point, so the snapping-exclusion gate
         // refreshes here too rather than chasing a second D-Bus fetch. The
         // filter keeps only enabled rules with a terminal Exclude action;
-        // setRules always bumps the bound rule set's revision, which is what
-        // both revision-keyed artifacts hang off: m_snappingExclusionEvaluator's
-        // per-revision sort index rebuilds on its next walk, and its per-window
-        // match cache (isExcludedBySnappingRule resolves through resolveCached,
-        // keyed on (windowId, revision)) self-invalidates. No explicit
-        // clearCache is needed here — that call exists for the changes the
-        // revision does NOT move, such as a placement or metadata change.
+        // setRules bumps the bound rule set's revision, which makes every
+        // stale entry in m_snappingExclusionEvaluator's PER-WINDOW MATCH
+        // CACHE (window_filtering.cpp resolves through resolveCached) read
+        // as a miss and rebuilds the per-revision sort index. Rule EDITS
+        // are therefore covered by the revision bump alone; PLACEMENT
+        // changes are not, which is why rule_invalidation.cpp clears that
+        // cache explicitly.
         m_snappingExclusionRuleSet.setRules(PhosphorRules::ExclusionRules::excludeRulesFrom(*setOpt).rules());
 
         // Same refresh for the animation-side exclusion rule set, sliced
