@@ -16,6 +16,7 @@
  */
 
 #include <QTest>
+#include <QCoreApplication>
 #include <QRect>
 #include <QString>
 #include <QStringList>
@@ -31,8 +32,11 @@
 #include <PhosphorSnapEngine/SnapEngine.h>
 #include <PhosphorSnapEngine/SnapState.h>
 #include <PhosphorZones/LayoutRegistry.h>
+#include <PhosphorTileEngine/AutotileEngine.h>
 #include "FakeScreenProvider.h"
+#include "dbus/tilingadaptor/tilingadaptor.h"
 #include "dbus/windowtrackingadaptor/windowtrackingadaptor.h"
+#include "helpers/AutotileTestHelpers.h"
 
 #include "helpers/IsolatedConfigGuard.h"
 #include "helpers/LayoutRegistryTestHelpers.h"
@@ -364,7 +368,309 @@ private Q_SLOTS:
         wta->service()->setSnapState(nullptr);
         wta->service()->setSnapEngine(nullptr);
         wta->setEngines(nullptr, nullptr, nullptr); // symmetric with the siblings; the QPointer self-null is incidental
-        delete snap;
+        snap.reset();
+    }
+
+    // Minimize-float is a live occupancy suspension, not a placement change.
+    // Every capture source must preserve the pre-minimize snap slot while the
+    // compositor reports the window hidden.
+    void testMinimizedCapturePreservesPreMinimizePlacement()
+    {
+        PhosphorScreens::FakeScreenProvider fake;
+        fake.addScreen(QStringLiteral("DP-1"), QRect(0, 0, 3072, 1728), QStringLiteral("DP-1"));
+        PhosphorScreens::ScreenManager screenMgr(
+            PhosphorScreens::ScreenManagerConfig{.screenProvider = &fake, .useGeometrySensors = false});
+        screenMgr.start();
+
+        PhosphorEngine::WindowRegistry registry;
+        // Engine declared BEFORE parent so reverse destruction tears the
+        // parent (and the WTA/service inside it) down first — destroying the
+        // SnapEngine while the service's snap-state resolver still points into
+        // it would deref freed state. (The other tests cross-reference this
+        // rationale.)
+        std::unique_ptr<SnapEngine> snap;
+        QObject parent;
+        auto* wta = new WindowTrackingAdaptor(m_layoutManager, m_zoneDetector, &screenMgr, m_settings, nullptr, nullptr,
+                                              &parent);
+        wta->setWindowRegistry(&registry);
+        snap = std::make_unique<SnapEngine>(m_layoutManager, wta->service(), m_zoneDetector, nullptr, nullptr);
+        wta->service()->setSnapState(snap->snapState());
+        wta->service()->setSnapEngine(snap.get());
+        wta->setEngines(snap.get(), nullptr, nullptr);
+
+        const QString instanceId = QStringLiteral("minimized-instance");
+        const QString windowId = QStringLiteral("app|minimized-instance");
+        const QString screenId = QStringLiteral("DP-1");
+        const QString zoneId = QUuid::createUuid().toString();
+
+        PhosphorEngine::WindowMetadata metadata;
+        metadata.appId = QStringLiteral("app");
+        metadata.isMinimized = true;
+        registry.upsert(instanceId, metadata);
+
+        PhosphorEngine::WindowPlacement placement;
+        placement.windowId = windowId;
+        placement.appId = metadata.appId;
+        placement.screenId = screenId;
+        placement.virtualDesktop = 4;
+        placement.activity = QStringLiteral("activity-a");
+        placement.freeGeometryByScreen.insert(screenId, QRect(140, 100, 1000, 720));
+        PhosphorEngine::EngineSlot slot;
+        slot.state = QString(PhosphorEngine::WindowPlacement::stateSnapped());
+        slot.zoneIds = QStringList{zoneId};
+        placement.engines.insert(snap->engineId(), slot);
+        PhosphorEngine::EngineSlot autotileSlot;
+        autotileSlot.state = QString(PhosphorEngine::WindowPlacement::stateTiled());
+        autotileSlot.order = 2;
+        placement.engines.insert(PhosphorEngine::WindowPlacement::autotileEngineId(), autotileSlot);
+        QVERIFY(wta->service()->placementStore().record(placement));
+        const auto before = wta->service()->placementStore().peekExact(windowId);
+        QVERIFY(before);
+
+        // Runtime post-minimize state is floating and carries a valid frame.
+        // Without the minimized guard, capture overwrites the frozen snapped
+        // slot with this temporary float.
+        snap->snapState()->setFloatingOnScreen(windowId, screenId, 1);
+        wta->setFrameGeometry(windowId, 620, 410, 1100, 760);
+        wta->captureWindowPlacement(windowId);
+
+        auto stored = wta->service()->placementStore().peekExact(windowId);
+        QVERIFY(stored);
+        QVERIFY(stored->sameContentAs(*before));
+        QCOMPARE(stored->sequence, before->sequence);
+
+        // Once visible, the same capture is allowed and proves the test's
+        // floating setup would have changed the record without the guard.
+        metadata.isMinimized = false;
+        registry.upsert(instanceId, metadata);
+        wta->captureWindowPlacement(windowId);
+        stored = wta->service()->placementStore().peekExact(windowId);
+        QVERIFY(stored);
+        QCOMPARE(stored->slotFor(snap->engineId()).state, QString(PhosphorEngine::WindowPlacement::stateFloating()));
+
+        wta->setEngines(snap.get(), nullptr, nullptr);
+        wta->service()->setSnapState(nullptr);
+        wta->service()->setSnapEngine(nullptr);
+        snap.reset();
+        wta->setWindowRegistry(nullptr);
+    }
+
+    void testTilingCloseRelayCapturesEngineSlotBeforeUntrack()
+    {
+        // The close relay's ordering contract: TilingAdaptor::windowClosed
+        // runs the shared capture funnel BEFORE forwarding the close to the
+        // engine, so the persisted slot carries the LIVE order — obtainable
+        // only pre-untrack (the engine's capturePlacement answers nullopt the
+        // moment it drops the window).
+        PhosphorScreens::FakeScreenProvider fake;
+        fake.addScreen(QStringLiteral("DP-1"), QRect(0, 0, 3072, 1728), QStringLiteral("DP-1"));
+        PhosphorScreens::ScreenManager screenMgr(
+            PhosphorScreens::ScreenManagerConfig{.screenProvider = &fake, .useGeometrySensors = false});
+        screenMgr.start();
+
+        QObject parent;
+        auto* wta = new WindowTrackingAdaptor(m_layoutManager, m_zoneDetector, &screenMgr, m_settings, nullptr, nullptr,
+                                              &parent);
+        PhosphorTileEngine::AutotileEngine autotile(nullptr, wta->service(), nullptr,
+                                                    PlasmaZones::TestHelpers::testRegistry());
+        const QString screen = QStringLiteral("DP-1");
+        autotile.setAutotileScreens({screen});
+        wta->setEngines(nullptr, &autotile, nullptr);
+
+        auto* tiling = new TilingAdaptor(&screenMgr, &parent);
+        tiling->setWindowTrackingAdaptor(wta);
+        tiling->setLifecycleEngines(QVector<PhosphorEngine::IPlacementEngine*>{&autotile});
+
+        autotile.windowOpened(QStringLiteral("aa|a1"), screen);
+        autotile.windowOpened(QStringLiteral("bb|b1"), screen);
+        QCoreApplication::processEvents();
+
+        tiling->windowClosed(QStringLiteral("bb|b1"));
+        // The engine no longer tracks it, and the record carries the LIVE
+        // order (1) the pre-untrack capture read.
+        QVERIFY(!autotile.isWindowTracked(QStringLiteral("bb|b1")));
+        const auto rec = wta->service()->placementStore().peekExact(QStringLiteral("bb|b1"));
+        QVERIFY(rec.has_value());
+        QCOMPARE(rec->slotFor(autotile.engineId()).state, QString(PhosphorEngine::WindowPlacement::stateTiled()));
+        QCOMPARE(rec->slotFor(autotile.engineId()).order, 1);
+
+        tiling->clearEngine();
+        wta->setEngines(nullptr, nullptr, nullptr);
+    }
+
+    void testMinimizedClosePreserveSynthesizesOwningEngineSlotForPureFloatRecord()
+    {
+        // The minimize-preserve's synthesized-slot branch, with a WIRED
+        // ModeEngineIdResolver and a PURE-FLOAT record (geometry, no engine
+        // slots): the preserved record must gain the owning engine's floating
+        // slot — under the old snap-hardcoded key (or the engines.isEmpty()
+        // gate with a foreign slot present) the reopening tiling engine saw
+        // no verdict and re-tiled a window that was floating pre-minimize.
+        PhosphorScreens::FakeScreenProvider fake;
+        fake.addScreen(QStringLiteral("DP-1"), QRect(0, 0, 3072, 1728), QStringLiteral("DP-1"));
+        PhosphorScreens::ScreenManager screenMgr(
+            PhosphorScreens::ScreenManagerConfig{.screenProvider = &fake, .useGeometrySensors = false});
+        screenMgr.start();
+
+        PhosphorEngine::WindowRegistry registry;
+        std::unique_ptr<SnapEngine> snap;
+        QObject parent;
+        auto* wta = new WindowTrackingAdaptor(m_layoutManager, m_zoneDetector, &screenMgr, m_settings, nullptr, nullptr,
+                                              &parent);
+        wta->setWindowRegistry(&registry);
+        snap = std::make_unique<SnapEngine>(m_layoutManager, wta->service(), m_zoneDetector, nullptr, nullptr);
+        wta->service()->setSnapState(snap->snapState());
+        wta->service()->setSnapEngine(snap.get());
+        wta->setEngines(snap.get(), nullptr, nullptr);
+        wta->service()->setModeEngineIdResolver([](const QString&, const QString&) {
+            return QString(PhosphorEngine::WindowPlacement::scrollingEngineId());
+        });
+
+        const QString instanceId = QStringLiteral("min-purefloat-instance");
+        const QString windowId = QStringLiteral("app|min-purefloat-instance");
+        const QString screenId = QStringLiteral("DP-1");
+
+        PhosphorEngine::WindowMetadata metadata;
+        metadata.appId = QStringLiteral("app");
+        metadata.isMinimized = true;
+        registry.upsert(instanceId, metadata);
+
+        PhosphorEngine::WindowPlacement placement;
+        placement.windowId = windowId;
+        placement.appId = metadata.appId;
+        placement.screenId = screenId;
+        placement.freeGeometryByScreen.insert(screenId, QRect(140, 100, 1000, 720));
+        QVERIFY(wta->service()->placementStore().record(placement));
+
+        // CLOSE-form capture (authoritative screen supplied) while minimized:
+        // the preserve branch runs and must synthesize the scrolling slot.
+        wta->captureWindowPlacement(windowId, screenId);
+        const auto stored = wta->service()->placementStore().peekExact(windowId);
+        QVERIFY(stored.has_value());
+        QCOMPARE(stored->slotFor(PhosphorEngine::WindowPlacement::scrollingEngineId()).state,
+                 QString(PhosphorEngine::WindowPlacement::stateFloating()));
+        QVERIFY(!stored->engines.contains(QString(PhosphorEngine::WindowPlacement::snapEngineId())));
+        QCOMPARE(stored->freeGeometryFor(screenId), QRect(140, 100, 1000, 720));
+
+        wta->service()->setModeEngineIdResolver({});
+        wta->service()->setSnapState(nullptr);
+        wta->service()->setSnapEngine(nullptr);
+        snap.reset();
+        wta->setWindowRegistry(nullptr);
+    }
+
+    void testMinimizedCloseRebindsChangedAppPrefixWithoutLosingPlacement()
+    {
+        // A minimized window closing under a MUTATED appId prefix must re-key its
+        // durable record to the current windowId instead of stranding it under
+        // the old prefix (where a reopen under the new class could never find it).
+        PhosphorScreens::FakeScreenProvider fake;
+        fake.addScreen(QStringLiteral("DP-1"), QRect(0, 0, 3072, 1728), QStringLiteral("DP-1"));
+        PhosphorScreens::ScreenManager screenMgr(
+            PhosphorScreens::ScreenManagerConfig{.screenProvider = &fake, .useGeometrySensors = false});
+        screenMgr.start();
+
+        PhosphorEngine::WindowRegistry registry;
+        QObject parent;
+        auto* wta = new WindowTrackingAdaptor(m_layoutManager, m_zoneDetector, &screenMgr, m_settings, nullptr, nullptr,
+                                              &parent);
+        wta->setWindowRegistry(&registry);
+
+        const QString instanceId = QStringLiteral("renamed-minimized-instance");
+        const QString oldWindowId = QStringLiteral("oldclass|renamed-minimized-instance");
+        const QString currentWindowId = QStringLiteral("newclass|renamed-minimized-instance");
+        const QString screenId = QStringLiteral("DP-1");
+        PhosphorEngine::WindowMetadata metadata;
+        metadata.appId = QStringLiteral("newclass");
+        metadata.virtualDesktop = 3;
+        metadata.activity = QStringLiteral("activity-a");
+        metadata.isMinimized = true;
+        registry.upsert(instanceId, metadata);
+
+        PhosphorEngine::WindowPlacement placement;
+        placement.windowId = oldWindowId;
+        placement.appId = QStringLiteral("oldclass");
+        placement.screenId = screenId;
+        placement.virtualDesktop = 1;
+        placement.activity = QStringLiteral("old-activity");
+        placement.freeGeometryByScreen.insert(screenId, QRect(100, 120, 900, 700));
+        PhosphorEngine::EngineSlot slot;
+        slot.state = QString(PhosphorEngine::WindowPlacement::stateSnapped());
+        slot.zoneIds = QStringList{QUuid::createUuid().toString()};
+        placement.engines.insert(PhosphorEngine::WindowPlacement::snapEngineId(), slot);
+        QVERIFY(wta->service()->placementStore().record(placement));
+
+        wta->captureWindowPlacement(currentWindowId, screenId);
+
+        QCOMPARE(wta->service()->placementStore().size(), 1);
+        const auto stored = wta->service()->placementStore().peekExact(currentWindowId);
+        QVERIFY(stored.has_value());
+        QCOMPARE(stored->windowId, currentWindowId);
+        QCOMPARE(stored->appId, QStringLiteral("newclass"));
+        QCOMPARE(stored->virtualDesktop, 3);
+        QCOMPARE(stored->activity, QStringLiteral("activity-a"));
+        QCOMPARE(stored->slotFor(PhosphorEngine::WindowPlacement::snapEngineId()), slot);
+        QCOMPARE(stored->freeGeometryFor(screenId), placement.freeGeometryFor(screenId));
+
+        wta->setWindowRegistry(nullptr);
+    }
+
+    // Control for the rebind test above: the SAME capture with the registry
+    // reporting NOT-minimized must not take the minimize preserve branch.
+    // With no engine wired and no reported frame the capture has nothing to
+    // record, so the record stays untouched under its OLD id and context —
+    // proving the rebind + context refresh asserted above came specifically
+    // from the minimize branch, not from some always-on path.
+    void testNotMinimizedCloseLeavesRecordUntouched()
+    {
+        PhosphorScreens::FakeScreenProvider fake;
+        fake.addScreen(QStringLiteral("DP-1"), QRect(0, 0, 3072, 1728), QStringLiteral("DP-1"));
+        PhosphorScreens::ScreenManager screenMgr(
+            PhosphorScreens::ScreenManagerConfig{.screenProvider = &fake, .useGeometrySensors = false});
+        screenMgr.start();
+
+        PhosphorEngine::WindowRegistry registry;
+        QObject parent;
+        auto* wta = new WindowTrackingAdaptor(m_layoutManager, m_zoneDetector, &screenMgr, m_settings, nullptr, nullptr,
+                                              &parent);
+        wta->setWindowRegistry(&registry);
+
+        const QString instanceId = QStringLiteral("renamed-visible-instance");
+        const QString oldWindowId = QStringLiteral("oldclass|renamed-visible-instance");
+        const QString currentWindowId = QStringLiteral("newclass|renamed-visible-instance");
+        const QString screenId = QStringLiteral("DP-1");
+        PhosphorEngine::WindowMetadata metadata;
+        metadata.appId = QStringLiteral("newclass");
+        metadata.virtualDesktop = 3;
+        metadata.activity = QStringLiteral("activity-a");
+        metadata.isMinimized = false;
+        registry.upsert(instanceId, metadata);
+
+        PhosphorEngine::WindowPlacement placement;
+        placement.windowId = oldWindowId;
+        placement.appId = QStringLiteral("oldclass");
+        placement.screenId = screenId;
+        placement.virtualDesktop = 1;
+        placement.activity = QStringLiteral("old-activity");
+        placement.freeGeometryByScreen.insert(screenId, QRect(100, 120, 900, 700));
+        PhosphorEngine::EngineSlot slot;
+        slot.state = QString(PhosphorEngine::WindowPlacement::stateSnapped());
+        slot.zoneIds = QStringList{QUuid::createUuid().toString()};
+        placement.engines.insert(PhosphorEngine::WindowPlacement::snapEngineId(), slot);
+        QVERIFY(wta->service()->placementStore().record(placement));
+
+        wta->captureWindowPlacement(currentWindowId, screenId);
+
+        QCOMPARE(wta->service()->placementStore().size(), 1);
+        // peekExact matches by instance id, so it finds the record either way;
+        // the discriminating assertions are the UNCHANGED id and context.
+        const auto stored = wta->service()->placementStore().peekExact(currentWindowId);
+        QVERIFY(stored.has_value());
+        QCOMPARE(stored->windowId, oldWindowId);
+        QCOMPARE(stored->virtualDesktop, 1);
+        QCOMPARE(stored->activity, QStringLiteral("old-activity"));
+
+        wta->setWindowRegistry(nullptr);
     }
 
     // The engine-miss CLOSE fallback carries the same tile-rect poison guard

@@ -783,8 +783,15 @@ void PlasmaZonesEffect::slotDragPolicyChanged(const QString& windowId, const Pho
         // Do NOT call handleDragToFloat here: the mid-drag schedule would
         // race against the zone snap at drop, making the window jump after
         // the user lets go. onWindowClosed alone clears the tracking state.
-        if (dragW) {
-            m_tilingHandler->onWindowClosed(windowId, m_dragBypassScreenId);
+        // Guarded on the ID, not the dragged-window pointer: the call is
+        // id-keyed bookkeeping that never derefs the window, and a
+        // died-mid-drag pointer must not skip the tracking cleanup for a
+        // still-valid id.
+        if (!windowId.isEmpty()) {
+            // releaseWindowTracking, NOT onWindowClosed: the window is live
+            // and mid-drag, and the close relay's capture would record the
+            // drag frame as its float-back.
+            m_tilingHandler->releaseWindowTracking(windowId, m_dragBypassScreenId);
         }
         m_dragBypassedForEngine = false;
         // Cleared with the flag, as the equivalent transition in
