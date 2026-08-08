@@ -33,15 +33,17 @@
  *  9. scrollingScreensChanged is gated on an actual change: the engine
  *     re-announces an identical set on every desktop switch, and a wire
  *     consumer comparing successive payloads must not see a phantom one.
- * 10. clearEngine leaves every slot answering safely AND stops relaying.
- * 11. The four absolute setters share focusColumn's ownership gate, refuse
- *     out-of-range and non-finite values silently (inclusive at both bounds),
- *     and write the intent kind each form documents — width proportion
- *     exact, width/height px Fixed, height proportion a Preset anchor that
- *     relayout snaps to the height vocabulary.
- * 12. The tab-surface registry publishes, replaces, retracts and replays
- *     per screen, and the scrollingScreens property never reaches
- *     PropertiesChanged (the real-bus probe at the tail).
+ * 10. clearEngine leaves every slot answering safely AND stops relaying,
+ *     and it drops the recorded tab-indicator surfaces.
+ * 11. setScrollTabSurface publishes, retracts and replays per screen, and
+ *     rejects an empty screen id.
+ * 12. The scrollingScreens property never emits PropertiesChanged (change
+ *     traffic rides the dedicated signal only).
+ * 13. clearWindowedFullscreen refuses an empty id, an unknown window and an
+ *     unflagged tile as silent no-ops, and clears a genuinely flagged tile
+ *     exactly once (placementChanged discriminates: every refusal returns
+ *     before emitting). The null-engine arm rides item 10's clearEngine
+ *     sweep like every other slot.
  */
 
 #include <QTest>
@@ -591,12 +593,7 @@ private Q_SLOTS:
         QCOMPARE(m_adaptor->presetVocabularyJson(QStringLiteral("DP-1")), QStringLiteral("{}"));
         QVERIFY(m_adaptor->scrollingScreens().isEmpty());
         m_adaptor->focusColumn(QStringLiteral("DP-1"), -1); // must not crash
-        // The four setters open with the same `!m_engine` guard — this test
-        // is the shutdown path that guard exists for.
-        m_adaptor->setColumnWidthProportion(QStringLiteral("DP-1"), 0.5);
-        m_adaptor->setColumnWidthPixels(QStringLiteral("DP-1"), 640);
-        m_adaptor->setWindowHeightProportion(QStringLiteral("DP-1"), 0.5);
-        m_adaptor->setWindowHeightPixels(QStringLiteral("DP-1"), 300);
+        m_adaptor->clearWindowedFullscreen(QStringLiteral("app|a")); // must not crash
     }
 
     // clearEngine also DISCONNECTS: the engine outlives the adaptor's
@@ -704,6 +701,32 @@ private Q_SLOTS:
 
         QCOMPARE(m_propertiesChangedCount, 0);
         bus.unregisterObject(path);
+    }
+
+    // clearWindowedFullscreen's wire-boundary policy: every refusal (empty
+    // id, unknown window, unflagged tile) is a silent no-op, and a genuine
+    // clear reaches the strip. placementChanged discriminates — the engine
+    // returns before emitting on every refusal path, and emits on success.
+    void testClearWindowedFullscreen_gatesAndClears()
+    {
+        m_engine->windowOpened(QStringLiteral("app|a"), QStringLiteral("DP-1"), 0, 0);
+        m_engine->windowOpened(QStringLiteral("app|b"), QStringLiteral("DP-1"), 0, 0);
+        m_engine->windowFocused(QStringLiteral("app|a"), QStringLiteral("DP-1"));
+        m_engine->toggleWindowedFullscreen(QStringLiteral("DP-1"));
+
+        QSignalSpy placement(m_engine, &PhosphorEngine::PlacementEngineBase::placementChanged);
+
+        m_adaptor->clearWindowedFullscreen(QString()); // empty id
+        m_adaptor->clearWindowedFullscreen(QStringLiteral("nobody|9")); // unknown window
+        m_adaptor->clearWindowedFullscreen(QStringLiteral("app|b")); // tracked but unflagged
+        QCOMPARE(placement.count(), 0);
+
+        // Positive control: the flagged tile clears, once — a second call
+        // finds the flag already down and refuses silently again.
+        m_adaptor->clearWindowedFullscreen(QStringLiteral("app|a"));
+        QCOMPARE(placement.count(), 1);
+        m_adaptor->clearWindowedFullscreen(QStringLiteral("app|a"));
+        QCOMPARE(placement.count(), 1);
     }
 
 public Q_SLOTS:
