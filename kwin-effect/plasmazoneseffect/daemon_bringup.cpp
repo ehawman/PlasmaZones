@@ -271,18 +271,17 @@ void PlasmaZonesEffect::continueDaemonReadySetup()
     }
 
     // Re-notify active window (gives daemon lastActiveScreenName).
-    // Use notifyWindowActivated which bypasses user exclusion lists — the daemon
-    // must always know which window is active for correct shortcut handling.
-    //
-    // This runs BEFORE the virtual-screen fetch below, so on a subdivided setup
-    // the screen id it reports is the physical one (the defs map is empty here:
-    // cleared on daemon loss, and never populated on a fresh start). That is
-    // deliberate — the daemon should not be left with no active window at all for
-    // the duration of a D-Bus round trip — and it is corrected rather than
-    // tolerated: processDaemonReadyWindowState() re-runs notifyWindowActivated for
-    // the same window once the definitions land, from the fetch-completion path.
-    KWin::EffectWindow* activeWindow = getActiveWindow();
-    if (activeWindow) {
+    // Hand KWin's RAW active window to notifyWindowActivated and let ITS
+    // filter decide — that filter carries the fullscreen-on-a-scrolling-
+    // screen exemption. Pre-filtering through getActiveWindow() (plain
+    // shouldHandleWindow) rejected a genuinely fullscreen active window and
+    // fell through to the topmost OTHER window in the stacking walk, so the
+    // re-seed reported the NEIGHBOUR as active — the exact wrong-target
+    // failure the exemption exists for (the toggle pressed over a
+    // fullscreen Proton game landing on the terminal beside it), and no
+    // further windowActivated fires while the game keeps focus.
+    KWin::EffectWindow* activeWindow = KWin::effects ? KWin::effects->activeWindow() : nullptr;
+    if (activeWindow && !activeWindow->isDeleted()) {
         notifyWindowActivated(activeWindow);
     }
 
