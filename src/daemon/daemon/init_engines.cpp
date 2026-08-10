@@ -537,25 +537,32 @@ void Daemon::initEnginesAndWiring()
         });
     });
 
-    // Deleting a layout moves resolved assignments without touching a single
-    // rule: the assignment entry keeps naming the dead uuid, the cascade stops
-    // resolving it, and the level-1 default provider refuses it too (see the
-    // dead-id guard in initLayoutAndSettingsWiring). Nothing on the rulesChanged
-    // path fires for that, so the published active-layout map kept naming a
-    // layout the user removed and the effect's ActiveLayout matcher with it.
-    // Republish only — no reconcile: the resnap/OSD apply belongs to assignment
-    // edits, and diffActiveAssignments reads layouts without mutating them, so
-    // this cannot re-enter layoutsChanged.
-    //
-    // Disconnect-first for the same reason as the rulesChanged sweep above:
-    // m_layoutManager survives a stop() → init() cycle, and it is a mixed sender
-    // that stop() deliberately does not blanket-sever. No other daemon-receiver
-    // handler sits on this signal, so the targeted sweep only drops our own.
-    disconnect(m_layoutManager.get(), &PhosphorZones::LayoutRegistry::layoutsChanged, this, nullptr);
-    connect(m_layoutManager.get(), &PhosphorZones::LayoutRegistry::layoutsChanged, this, [this]() {
-        diffActiveAssignments();
+    // A system colour-scheme flip changes Field::ColorScheme rule verdicts
+    // WITHOUT a rule-set revision bump. The registry's cached context
+    // resolvers self-heal through the |cs: cache-key component; what does not
+    // self-heal is state already applied from an old verdict, so mirror the
+    // rulesChanged re-resolution: reconcile the per-screen assignments (same
+    // deferred pending-flag shape as above) and refresh the live selector /
+    // overlay surfaces. Disconnect-first, same duplicate-stacking rationale
+    // as the rulesChanged block.
+    disconnect(m_settings.get(), &ISettings::systemColorSchemeChanged, this, nullptr);
+    connect(m_settings.get(), &ISettings::systemColorSchemeChanged, this, [this]() {
+        if (m_overlayService) {
+            m_overlayService->refreshContextLockState();
+            m_overlayService->refreshOverlayPropertiesIfShown();
+        }
+        if (m_reconcileAssignmentsPending) {
+            return;
+        }
+        m_reconcileAssignmentsPending = true;
+        QTimer::singleShot(0, this, [this]() {
+            m_reconcileAssignmentsPending = false;
+            if (m_shuttingDown) {
+                return;
+            }
+            reconcileActiveAssignments();
+        });
     });
-
     // Prime the snapshot from the initial rule set so the first real rule edit
     // diffs against the live assignments rather than an empty baseline.
     diffActiveAssignments();
