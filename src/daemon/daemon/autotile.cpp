@@ -1118,10 +1118,9 @@ void Daemon::processPendingGeometryUpdates()
     // engine's current one, and that branch retiles every screen
     // unconditionally (engine_core.cpp, `screens == m_scrollingScreens`) —
     // the same guarantee scrolling.cpp's LOAD-BEARING gate leans on. The
-    // retile loop below now runs on every pass too (it was hoisted above
-    // the compute-barrier early return), but this push stays the documented
-    // mechanism: it is what re-resolves the override map, not just the
-    // geometry.
+    // retile loops below (both the empty-barrier arm's and the tail's) are
+    // extra passes — deferred and coalesced, so they cannot be the
+    // mechanism relied on here either way.
     if (m_scrollEngine && !m_scrollEngine->activeScreens().isEmpty()) {
         updateScrollingScreens(m_scrollEngine->activeScreens());
     }
