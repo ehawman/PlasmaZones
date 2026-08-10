@@ -341,11 +341,12 @@ private Q_SLOTS:
         QCOMPARE(length->validator(0.0).toDouble(), ConfigDefaults::scrollingTabIndicatorLengthProportionMin());
         QCOMPARE(length->validator(5.0).toDouble(), ConfigDefaults::scrollingTabIndicatorLengthProportionMax());
 
-        // The colours carry canonicalThemeFallbackColor: EMPTY is the
-        // meaningful "follow the theme" value, any valid colour name passes
-        // through, and junk maps back to empty rather than reaching QML as
-        // an invalid QColor (painted BLACK, not scheme-fallback). Pinned the
-        // same three ways as the drop indicator's identical validator below.
+        // The colours carry canonicalThemeFallbackColor (not a closed set —
+        // EMPTY is the meaningful "follow the theme" value). Pin the
+        // validator like the drop-indicator loop below does: it is the DISK
+        // path's only guard, and without these compares deleting it from the
+        // schema would leave the suite green while junk reached QML as an
+        // invalid QColor and painted black.
         for (const QString& colorKey :
              {ConfigDefaults::activeColorKey(), ConfigDefaults::inactiveColorKey(), ConfigDefaults::urgentColorKey()}) {
             const auto* color = findKey(schema, tabGroup, colorKey);
