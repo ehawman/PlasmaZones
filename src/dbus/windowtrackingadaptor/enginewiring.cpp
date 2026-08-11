@@ -218,24 +218,9 @@ void WindowTrackingAdaptor::setEngines(PhosphorEngine::PlacementEngineBase* snap
         // autotile engine, which sees the live window in the effect, honoured
         // them). Supplying the same full WindowQuery the float / restore
         // predicates use brings snapping to parity.
-        //
-        // The engine passes a screen hint where it has one. resolveWindowRestore
-        // knows the screen the window is opening on and hands it over, which is
-        // the case the fallbacks cannot serve: the window is in no SnapState yet,
-        // so resolveScreenForWindow comes back empty and an Exclude rule keyed on
-        // ScreenId or ActiveLayout would not resolve. The navigation actions ask
-        // about already-tracked windows and pass an empty hint, where the engine
-        // fallbacks inside resolveScreenForWindow answer.
-        //
-        // Cost: each consult builds a full contextual query (screen resolve plus
-        // the assignment cascade walks) and the engine calls this before it
-        // short-circuits on an empty Exclude rule set, so the build happens even
-        // when no rule can match. Acceptable because every caller is on the open
-        // or navigation path, not a per-frame one.
-        snap->setExclusionQueryProvider(
-            [this](const QString& windowId, const QString& screenHint) -> std::optional<PhosphorRules::WindowQuery> {
-                return buildContextualRuleQuery(windowId, screenHint);
-            });
+        snap->setExclusionQueryProvider([this](const QString& windowId) -> std::optional<PhosphorRules::WindowQuery> {
+            return buildRuleQueryForWindow(m_windowRegistry, windowId, m_settings);
+        });
 
         // Open-floating gate (snap). A matched "Float this app" rule opens the
         // window floating instead of auto-snapping it. Purely rule-driven (no
@@ -458,11 +443,14 @@ void WindowTrackingAdaptor::setEngines(PhosphorEngine::PlacementEngineBase* snap
         Q_EMIT applyGeometryRequested(windowId, geometry.x(), geometry.y(), geometry.width(), geometry.height(),
                                       QString(), screenId, false);
     };
-    if (snapEngine) {
-        connect(snapEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this, floatRestoreRelay);
+    // Gated on the MEMBERS, like every sibling connect in this method: they were
+    // assigned from these same parameters above, and being QPointers they also
+    // read null for an engine destroyed between assignment and here.
+    if (m_snapEngine) {
+        connect(m_snapEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this, floatRestoreRelay);
     }
-    if (autotileEngine) {
-        connect(autotileEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this,
+    if (m_autotileEngine) {
+        connect(m_autotileEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this,
                 floatRestoreRelay);
     }
 
@@ -473,28 +461,29 @@ void WindowTrackingAdaptor::setEngines(PhosphorEngine::PlacementEngineBase* snap
     // Tile-request / floating / screens relays live on TilingAdaptor
     // (the scroll engine shares the org.plasmazones.Tiling surface).
     // ═══════════════════════════════════════════════════════════════════════════
-    if (scrollEngine) {
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::navigationFeedback, this,
+    if (m_scrollEngine) {
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::navigationFeedback, this,
                 &WindowTrackingAdaptor::navigationFeedback);
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::windowDesktopMoveRequested, this,
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::windowDesktopMoveRequested, this,
                 &WindowTrackingAdaptor::windowDesktopMoveRequested);
         // Empty source screen, same reasoning as the autotile relay above.
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::windowOutputMoveExpected, this,
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::windowOutputMoveExpected, this,
                 [this](const QString& windowId, const QString& targetScreenId) {
                     Q_EMIT windowOutputMoveExpected(windowId, targetScreenId, QString());
                 });
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeMoveRequested, this,
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeMoveRequested, this,
                 &WindowTrackingAdaptor::handleCrossModeMove, Qt::DirectConnection);
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeSwapRequested, this,
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeSwapRequested, this,
                 &WindowTrackingAdaptor::handleCrossModeSwap, Qt::DirectConnection);
         // Cross-MODE directional FOCUS: emitted by scroll (here) and autotile
         // (above); each probes its own same-mode neighbour first and defers
         // only for a different-mode one. Snap has no directional window-focus
         // vocabulary. DirectConnection so the activation lands within the
         // navigation call, like the move/swap.
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeFocusRequested, this,
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::crossModeFocusRequested, this,
                 &WindowTrackingAdaptor::handleCrossModeFocus, Qt::DirectConnection);
-        connect(scrollEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this, floatRestoreRelay);
+        connect(m_scrollEngine, &PhosphorEngine::PlacementEngineBase::geometryRestoreRequested, this,
+                floatRestoreRelay);
         if (auto* scroll = m_cachedScrollEngine.data()) {
             // DELIBERATE SCOPE NOTE: of the injections the scroll engine
             // takes, THIS seam owns three — the float predicate, the
@@ -543,7 +532,7 @@ void WindowTrackingAdaptor::setEngines(PhosphorEngine::PlacementEngineBase* snap
                     }
                     return params;
                 });
-            // Plain else: this whole block is already inside `if (scrollEngine)`,
+            // Plain else: this whole block is already inside `if (m_scrollEngine)`,
             // so re-testing it read as a second condition that could fail.
         } else {
             // A non-ScrollEngine in the scroll slot leaves m_cachedScrollEngine
