@@ -60,6 +60,33 @@ SPDX-License-Identifier: GPL-3.0-or-later
             </arg>
         </method>
 
+        <method name="blueprintProgressJson">
+            <annotation name="org.gtk.GDBus.DocString" value="How far the screen has worked through its scrolling template's seed blueprint, as a JSON object {&quot;total&quot;: n, &quot;used&quot;: n}. total is how many starting columns the context's resolved template declares, and used is how many of them the strip has already taken. An entry is spent once a column has taken it, so closing a column does not return its entry to the pool, and used == total means further columns open at the template's ordinary width and display instead. The count restarts when the strip empties or the screen is given a different template. Reports the current desktop and activity context, matching visibleStripJson. Same silent ownership gate as focusColumn: an empty object when the screen is not scrolling."/>
+            <arg name="screenId" type="s" direction="in">
+                <annotation name="org.gtk.GDBus.DocString" value="Screen whose progress to describe. An empty string yields an empty object."/>
+            </arg>
+            <arg name="progressJson" type="s" direction="out">
+                <annotation name="org.gtk.GDBus.DocString" value="JSON object string."/>
+            </arg>
+        </method>
+
+        <method name="scrollTabSurfaces">
+            <annotation name="org.gtk.GDBus.DocString" value="Every live tab-indicator surface, as a map of effective screen id to wl_surface protocol object id. The replay half of scrollTabSurfaceChanged, for a compositor-side consumer that starts (or restarts) after the surfaces already exist and would otherwise wait for an announcement that only fires on change."/>
+            <arg name="surfaces" type="a{sv}" direction="out">
+                <annotation name="org.gtk.GDBus.DocString" value="Map of effective screen id to wl_surface object id."/>
+            </arg>
+        </method>
+
+        <signal name="scrollTabSurfaceChanged">
+            <annotation name="org.gtk.GDBus.DocString" value="The wl_surface drawing a screen's scrolling tab indicators changed. The compositor slides that surface with the scrolling strip so the indicators travel with the columns they label, and the object id is the only handle it can match on: every one of the daemon's overlays reports the same window class, and a layer surface's scope is not exposed per window. A surfaceId of 0 retracts the registration, and one always precedes the surface's destruction, because Wayland reuses object ids and a stale registration would come to name an unrelated surface."/>
+            <arg name="screenId" type="s">
+                <annotation name="org.gtk.GDBus.DocString" value="Effective screen id."/>
+            </arg>
+            <arg name="surfaceId" type="u">
+                <annotation name="org.gtk.GDBus.DocString" value="wl_surface protocol object id, or 0 when the surface is gone."/>
+            </arg>
+        </signal>
+
         <signal name="scrollingScreensChanged">
             <annotation name="org.gtk.GDBus.DocString" value="Emitted when the set of screens using the scrolling engine changes."/>
             <arg name="screenIds" type="as">
