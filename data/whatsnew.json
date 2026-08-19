@@ -4,7 +4,7 @@
             "version": "3.4.0",
             "date": "2026-08-17",
             "highlights": [
-                "New: the Snap to zone rule action can target zones by name as well as by number. A zone name is looked up in whichever layout is active when the window opens, so a rule that sends an editor to the zone called Editor keeps working when you switch to a layout that numbers its zones differently. Type names in the new Zone names field, or pick them from the names your layouts already use, and mix them with numbers if you like (#924)",
+                "New: the Snap to zone rule action can target zones by name as well as by number. A zone name is looked up in whichever layout is active on the screen the window is placed on, so a rule that sends an editor to the zone called Editor keeps working when you switch to a layout that numbers its zones differently. Type names in the new Zone names field, or pick them from the names your layouts already use, and mix them with numbers if you like (#924)",
                 "New: Scrolling mode, a third placement mode modeled on the niri compositor. Windows form columns on an endless strip and the screen scrolls along it, so opening a window never resizes the ones you have. Assign it to a screen from the Monitors page (#852)",
                 "New: scrolling columns cycle through width presets, maximize, or grow into the empty space on screen, and the windows in a column share it between them or show one at a time as tabs. Consume and expel shortcuts move windows between columns, all on the Meta+Alt family (#852)",
                 "New: hold Meta and scroll the mouse wheel on a scrolling screen to move through columns, the same way niri binds Mod+wheel (#852)",
@@ -33,6 +33,64 @@
                 "Changed: the pywal and JSON color import buttons are gone from the Snapping overlay appearance page. The import ran once and kept no link to the file, so a wallpaper change left the zone colors behind. Every color it could set has its own picker on the same page, and those pickers follow your color scheme until you pin one (#904)",
                 "Fixed: window animations no longer force a full repaint of every monitor on every frame, and a decorated window's cached content survives the animation instead of being re-rendered each frame. This matters most on laptops and other machines with integrated graphics, and the zone overlay also frees its graphics memory once a drag ends (#872)",
                 "Fixed: a scrolling column partly scrolled off its screen now resizes at the screen edge instead of overhanging the neighbouring monitor. A new Crop columns at the screen edge switch under Settings → Scrolling keeps the full-size look by cutting the drawing at the edge instead (#885)"
+            ]
+        },
+        {
+            "version": "3.3.8",
+            "date": "2026-08-15",
+            "highlights": [
+                "Added: each monitor's active layout is now published on the session bus, so the compositor and other tools can follow which layout a monitor is on (#921)",
+                "Fixed: window rules matching on \"Active layout\" or \"Screen orientation\" never fired. They now resolve against the monitor the window is on (#921)",
+                "Fixed: border, tint, opacity, and window-layer rules can now match on \"Active layout\" too, and affected windows are re-drawn when it changes (#921)",
+                "Fixed: rules that exclude windows now update when you change focus or move a window to another monitor, instead of keeping their first answer for the life of the window (#921)",
+                "Fixed: turning autotile off and on again reset every monitor to the same tiling algorithm and only came back on the desktop you were looking at (#921)",
+                "Fixed: a rule that moves a window to another monitor was ignored when the rule also snapped it to a zone and the target monitor was using autotile (#921)",
+                "Fixed: windows restored at login were wrongly grouped with other windows while their process ids were still unknown, which suppressed their snap positions (#921)",
+                "Fixed: a settings window that quit or crashed mid-save left the daemon's layout changes muted until it was restarted (#921)"
+            ]
+        },
+        {
+            "version": "3.3.7",
+            "date": "2026-08-14",
+            "highlights": [
+                "Fixed: the panel query PlasmaZones sends to plasmashell could crash the whole Plasma desktop while a monitor was waking from sleep or reconnecting (#917)"
+            ]
+        },
+        {
+            "version": "3.3.6",
+            "date": "2026-08-08",
+            "highlights": [
+                "Fixed: every window PlasmaZones draws a border on stayed blurry on a display scaled to exactly 150%, and 125% was affected at some window positions (#884)",
+                "Fixed: the default geometry animation drew a window's content squeezed into the rectangle it was travelling through, so text and icons were distorted while the window snapped or tiled (#884)",
+                "Fixed: choosing \"None\" for a snap animation distorted the window the same way (#884)",
+                "Fixed: an animation or decoration pack you installed under your home directory was ignored for windows when it shared a name with a bundled pack, while on-screen displays and popups still used yours (#884)"
+            ]
+        },
+        {
+            "version": "3.3.4",
+            "date": "2026-08-03",
+            "highlights": [
+                "Fixed: with monitors running at different scales, windows PlasmaZones draws a border on stayed slightly blurry on the lower-scale monitor whenever they sat against the edge shared with the higher-scale monitor (#881)"
+            ]
+        },
+        {
+            "version": "3.3.3",
+            "date": "2026-07-31",
+            "highlights": [
+                "Fixed: on a display running at a fractional scale such as 1.5x, every window PlasmaZones draws a border on looked persistently blurry, and resizing it flickered with stretched frames (#869)",
+                "Fixed: dragging a window on a monitor that has no zone layout of its own could snap it into zones that monitor does not have, while the zone highlight lit up on the other monitor (#867)",
+                "Fixed: minimizing and unminimizing a window that had been snapped on one monitor and then moved to another teleported it back to its old zone on the first monitor (#867)",
+                "Fixed: zone shortcuts and snap assist acted on the global default layout's zones for a monitor that has no layout. Both now do nothing on such a monitor (#867)"
+            ]
+        },
+        {
+            "version": "3.3.2",
+            "date": "2026-07-29",
+            "highlights": [
+                "Fixed: switching the layout editor to a screen that had no layout of its own opened the default layout for editing, so renaming it and saving overwrote that layout and both screens ended up on the same one. An unassigned screen now starts you on a fresh layout (#862)",
+                "Fixed: eleven dropdowns in the settings app always displayed their first option however your configuration was set, so Drag behavior, Sticky windows and others looked like they were set to something you had never chosen (#863)",
+                "Fixed: switching a screen between snapping and tiling counted minimized windows in the tiled layout and moved them. Unminimizing now restores each window to the place it had before it was minimized, on either engine and across restarts (#859)",
+                "Fixed: the plasmazones-report support script needed a Perl module that some distros package separately, so it failed and wrongly reported that the daemon was not running. It now uses python3 (#861)"
             ]
         },
         {
