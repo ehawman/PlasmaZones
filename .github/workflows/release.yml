@@ -622,8 +622,8 @@ jobs:
           # CI Build - uses local source
           pkgname=plasmazones
           pkgver=${{ needs.version.outputs.version }}
-          pkgrel=${{ needs.version.outputs.pkgrel }}
-          pkgdesc="Window tiling and autotiling for KDE Plasma"
+          pkgrel=1
+          pkgdesc="Window snapping, tiling and scrolling for KDE Plasma"
           arch=('x86_64')
           url="https://github.com/fuddlesworth/PlasmaZones"
           license=('GPL-3.0-or-later' 'LGPL-2.1-or-later')
