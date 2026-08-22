@@ -182,6 +182,87 @@ void ScrollingAdaptor::focusColumn(const QString& screenId, int delta)
     m_engine->focusColumnByDelta(delta, screenId);
 }
 
+void ScrollingAdaptor::setViewScrollStepProvider(std::function<int()> provider)
+{
+    m_viewScrollStep = std::move(provider);
+}
+
+void ScrollingAdaptor::scrollView(const QString& screenId, int delta)
+{
+    // focusColumn's wire-boundary gate, plus the provider: without a step
+    // there is no distance to move, and a silent no-op beats inventing one.
+    if (!m_engine || !m_viewScrollStep || screenId.isEmpty() || (delta != -1 && delta != 1)) {
+        return;
+    }
+    if (!m_engine->isActiveOnScreen(screenId)) {
+        return;
+    }
+    // Signed percent: the engine resolves the direction against the screen's
+    // own axis, the same reason focusColumn hands down a bare delta.
+    m_engine->scrollViewByPercent(delta * m_viewScrollStep(), screenId);
+}
+
+void ScrollingAdaptor::setColumnWidthProportion(const QString& screenId, double proportion)
+{
+    // Wire-boundary validation in focusColumn's terms: the screen gate keeps
+    // a stray call from being redirected by the engine's screen fallback, and
+    // the range refusal is silent per the interface's documented convention.
+    // The bounds are the same accessors the settings UI and the hand-written
+    // width setter enforce.
+    if (!m_engine || screenId.isEmpty() || !m_engine->isActiveOnScreen(screenId)) {
+        return;
+    }
+    // Negated inclusive form rather than "< min || > max": both of those
+    // comparisons are false for NaN, which D-Bus type 'd' can carry, so the
+    // exclusion form would wave a NaN through into the stored intent. The
+    // conjunction is false for NaN by construction.
+    if (!(proportion >= ConfigDefaults::scrollingDefaultColumnWidthProportionMin()
+          && proportion <= ConfigDefaults::scrollingDefaultColumnWidthProportionMax())) {
+        return;
+    }
+    m_engine->setColumnWidth(PhosphorScrollEngine::ColumnWidth::makeProportion(proportion), screenId);
+}
+
+void ScrollingAdaptor::setColumnWidthPixels(const QString& screenId, int px)
+{
+    if (!m_engine || screenId.isEmpty() || !m_engine->isActiveOnScreen(screenId)) {
+        return;
+    }
+    if (px < ConfigDefaults::scrollingDefaultColumnWidthFixedMin()
+        || px > ConfigDefaults::scrollingDefaultColumnWidthFixedMax()) {
+        return;
+    }
+    m_engine->setColumnWidth(PhosphorScrollEngine::ColumnWidth::makeFixed(px), screenId);
+}
+
+void ScrollingAdaptor::setWindowHeightProportion(const QString& screenId, double proportion)
+{
+    if (!m_engine || screenId.isEmpty() || !m_engine->isActiveOnScreen(screenId)) {
+        return;
+    }
+    // Height-proportion accessors (they delegate to the width range today;
+    // the separate names keep the two wire contracts independently tunable).
+    // Same negated inclusive form as setColumnWidthProportion: NaN must not
+    // reach the stored intent, and "< min || > max" is false for NaN.
+    if (!(proportion >= ConfigDefaults::scrollingWindowHeightProportionMin()
+          && proportion <= ConfigDefaults::scrollingWindowHeightProportionMax())) {
+        return;
+    }
+    m_engine->setWindowHeight(PhosphorScrollEngine::WindowHeight::makePreset(proportion), screenId);
+}
+
+void ScrollingAdaptor::setWindowHeightPixels(const QString& screenId, int px)
+{
+    if (!m_engine || screenId.isEmpty() || !m_engine->isActiveOnScreen(screenId)) {
+        return;
+    }
+    if (px < ConfigDefaults::scrollingDefaultWindowHeightMin()
+        || px > ConfigDefaults::scrollingDefaultWindowHeightMax()) {
+        return;
+    }
+    m_engine->setWindowHeight(PhosphorScrollEngine::WindowHeight::makeFixed(px), screenId);
+}
+
 void ScrollingAdaptor::clearWindowedFullscreen(const QString& windowId)
 {
     // Same wire-boundary policy as focusColumn: malformed input is a silent
