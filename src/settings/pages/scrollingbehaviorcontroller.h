@@ -39,24 +39,8 @@ class ScrollingBehaviorController : public PhosphorControl::PageController
     Q_PROPERTY(QVariantList scrollingDragInsertTriggers READ scrollingDragInsertTriggers WRITE
                    setScrollingDragInsertTriggers NOTIFY scrollingDragInsertTriggersChanged)
     Q_PROPERTY(QVariantList defaultScrollingDragInsertTriggers READ defaultScrollingDragInsertTriggers CONSTANT)
-    // The two wheel chords. No AlwaysActive sentinel lives in either list —
-    // "always" is meaningless for a chord whose whole job is to distinguish
-    // one wheel gesture from a plain one — so these need none of the strip /
-    // merge dance above and are a straight bitmask conversion each way.
-    Q_PROPERTY(QVariantList scrollingWheelFocusTriggers READ scrollingWheelFocusTriggers WRITE
-                   setScrollingWheelFocusTriggers NOTIFY scrollingWheelFocusTriggersChanged)
-    Q_PROPERTY(QVariantList defaultScrollingWheelFocusTriggers READ defaultScrollingWheelFocusTriggers CONSTANT)
-    Q_PROPERTY(QVariantList scrollingWheelViewTriggers READ scrollingWheelViewTriggers WRITE
-                   setScrollingWheelViewTriggers NOTIFY scrollingWheelViewTriggersChanged)
-    Q_PROPERTY(QVariantList defaultScrollingWheelViewTriggers READ defaultScrollingWheelViewTriggers CONSTANT)
-    /// True when the two wheel chord lists share an entry.
-    ///
-    /// Binding the same chord to both is legal and the effect breaks the tie
-    /// deterministically (focus is tested before view), but the view binding
-    /// is then unreachable, which is the same dead-binding shape the exact
-    /// matcher exists to prevent between two DIFFERENT chords. Derived here
-    /// rather than in QML so the comparison lives beside the lists it reads.
-    Q_PROPERTY(bool wheelTriggersCollide READ wheelTriggersCollide NOTIFY wheelTriggersCollideChanged)
+    Q_PROPERTY(int triggerGraceMsMin READ triggerGraceMsMin CONSTANT)
+    Q_PROPERTY(int triggerGraceMsMax READ triggerGraceMsMax CONSTANT)
 
 public:
     explicit ScrollingBehaviorController(ISettings& settings, QObject* parent = nullptr);
@@ -75,6 +59,8 @@ public:
     bool alwaysReinsertIntoStrip() const;
     QVariantList scrollingDragInsertTriggers() const;
     QVariantList defaultScrollingDragInsertTriggers() const;
+    int triggerGraceMsMin() const;
+    int triggerGraceMsMax() const;
 
     QVariantList scrollingWheelFocusTriggers() const;
     QVariantList defaultScrollingWheelFocusTriggers() const;
