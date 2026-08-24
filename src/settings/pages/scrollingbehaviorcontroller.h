@@ -18,12 +18,11 @@ class ISettings;
 ///
 /// Exposed as a child Q_PROPERTY on SettingsController; QML reads
 /// `settingsController.scrollingBehaviorPage.scrollingDragInsertTriggers`
-/// etc. The drag re-insert list also carries a derived
-/// `alwaysReinsertIntoStrip` boolean (the AlwaysActive sentinel stored
-/// inside the list); the two wheel lists cannot carry that sentinel at all,
-/// because canonicalWheelTriggerList drops it. Trigger-list conversion lives
-/// in `PlasmaZones::TriggerUtils`, shared with the snapping and tiling
-/// controllers.
+/// etc. Covers the trigger list plus its derived `alwaysReinsertIntoStrip`
+/// boolean (the AlwaysActive sentinel stored inside the list) and the shared
+/// trigger release-grace bounds. Trigger-list
+/// conversion lives in `PlasmaZones::TriggerUtils`, shared with the snapping
+/// and tiling controllers.
 ///
 /// Dirty tracking: all three underlying properties ARE Q_PROPERTY on
 /// Settings, so SettingsController's meta-object loop already wires their
