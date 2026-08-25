@@ -662,7 +662,6 @@ void PlasmaZonesEffect::connectWindowAndScreenSignals()
             m_windowedFullscreenWindows.remove(cachedId);
             m_windowedFsLayerSnapshots.remove(cachedId);
             m_lastReportedMinSize.remove(cachedId);
-            m_lastOfferedColumnSize.remove(cachedId);
             m_scrollCommandedRects.remove(cachedId);
         }
         m_trackedScreenPerWindow.remove(w);
