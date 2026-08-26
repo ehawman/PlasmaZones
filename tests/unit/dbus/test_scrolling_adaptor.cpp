@@ -528,6 +528,12 @@ private Q_SLOTS:
         QCOMPARE(m_adaptor->blueprintProgressJson(QStringLiteral("DP-1")), QStringLiteral("{}"));
         QVERIFY(m_adaptor->scrollingScreens().isEmpty());
         m_adaptor->focusColumn(QStringLiteral("DP-1"), -1); // must not crash
+        // The four setters open with the same `!m_engine` guard — this test
+        // is the shutdown path that guard exists for.
+        m_adaptor->setColumnWidthProportion(QStringLiteral("DP-1"), 0.5);
+        m_adaptor->setColumnWidthPixels(QStringLiteral("DP-1"), 640);
+        m_adaptor->setWindowHeightProportion(QStringLiteral("DP-1"), 0.5);
+        m_adaptor->setWindowHeightPixels(QStringLiteral("DP-1"), 300);
         m_adaptor->clearWindowedFullscreen(QStringLiteral("app|a")); // must not crash
         m_adaptor->reapplyWindowGeometry(QStringLiteral("app|a")); // must not crash
     }

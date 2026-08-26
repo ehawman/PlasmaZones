@@ -66,8 +66,6 @@
 #include "core/interfaces/shaderregistry.h"
 #include "dbus/layoutadaptor/layoutadaptor.h"
 #include "dbus/windowtrackingadaptor/windowtrackingadaptor.h"
-#include "dbus/windowdragadaptor/windowdragadaptor.h"
-#include "dbus/tilingadaptor/tilingadaptor.h"
 #include "dbus/snapadaptor/snapadaptor.h"
 
 namespace PlasmaZones {
@@ -170,13 +168,13 @@ void Daemon::initLayoutAndSettingsWiring()
     // not needed to disambiguate.
     m_layoutManager->setTiledWindowCountProvider(
         [this](const QString& screenId, int, const QString&) -> std::optional<int> {
-            // const overloads throughout: a non-creating lookup that returns
-            // nullptr when the screen has no tiling state. The non-const
-            // overload would lazily CREATE an empty state, both polluting
-            // m_screenStates during a pure resolution query and reporting 0
-            // (not nullopt) for a non-tiling screen, which would make a
-            // TiledWindowCount predicate match there instead of staying
-            // inert. Both tiling-family engines are consulted so a
+            // const overloads throughout, as intent: a non-creating lookup
+            // that returns nullptr when the screen has no tiling state, so a
+            // TiledWindowCount predicate stays inert there instead of matching
+            // on a reported 0. (Both overloads are non-creating today — see
+            // AutotileEngine::stateForScreen in autotileengine/facade.cpp — so
+            // the as_const is a statement of intent, not the thing preventing
+            // a create-on-read.) Both tiling-family engines are consulted so a
             // TiledWindowCount rule works on scrolling screens too.
             // Pick by LIVE claim, not fixed order: a lingering state on an
             // engine the screen has since left would shadow the owning

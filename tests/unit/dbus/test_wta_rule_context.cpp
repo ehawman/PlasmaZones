@@ -74,7 +74,7 @@ private Q_SLOTS:
         m_wta->service()->setSnapEngine(m_snapEngine);
         // setEngines is what installs the exclusion query provider, the float
         // predicate and the placement resolver onto the snap engine.
-        m_wta->setEngines(m_snapEngine, nullptr);
+        m_wta->setEngines(m_snapEngine, nullptr, nullptr);
 
         m_testLayout = createTestLayout(3, m_layoutManager);
         m_layoutManager->addLayout(m_testLayout);
@@ -154,7 +154,13 @@ private:
     {
         const int desktop = m_desktopManager->currentDesktop() + 2;
         m_desktopManager->updateScreenDesktop(m_screenId, desktop);
-        m_layoutManager->setCurrentVirtualDesktopForScreen(m_screenId, desktop);
+        // The registry resolves per-screen desktops through an injected
+        // provider (one authority, no push-updated mirror to lag) — wire it to
+        // the same manager the WTA reads, mirroring the daemon's own wiring.
+        m_layoutManager->setCurrentVirtualDesktopProvider([this](const QString& screenId) -> std::optional<int> {
+            const int d = m_desktopManager->currentDesktopForScreen(screenId);
+            return d >= 1 ? std::optional<int>(d) : std::nullopt;
+        });
         return desktop;
     }
 
@@ -318,7 +324,7 @@ private Q_SLOTS:
     // inversion: a rule referencing an unstamped screen-derived field is held
     // out of the resolve in BOTH polarities. Pin the negated half so a future
     // change to the stamp's empty-screen branch is a deliberate one.
-    void testShouldFloatByRule_unresolvableScreen_negatedLeafMatches()
+    void testShouldFloatByRule_unresolvableScreen_negatedLeafHeldOut()
     {
         using namespace PhosphorRules;
         RuleAction floatAction;
@@ -330,12 +336,13 @@ private Q_SLOTS:
                                                                                  m_testLayout->id().toString())}),
                             floatAction));
 
-        // No assignWindowToZone, no engine tracking, no hint — the query carries an
-        // empty ActiveLayout.
+        // No assignWindowToZone, no engine tracking, no hint — nothing stamps a
+        // screen, so the admission filter refuses the ActiveLayout-referencing
+        // rule outright instead of letting the engaged-empty field invert it.
         const QString windowId = QStringLiteral("nowhereapp|inst13");
-        QVERIFY2(m_wta->shouldFloatByRule(windowId),
-                 "an unresolvable screen leaves ActiveLayout engaged-but-empty, so a negated leaf matches. That is "
-                 "deliberate, and it is why a rule cannot pair an empty literal with Equals");
+        QVERIFY2(!m_wta->shouldFloatByRule(windowId),
+                 "an unresolvable screen must hold an ActiveLayout-negating rule out of the resolve entirely — "
+                 "letting the engaged-empty field through would float every window");
     }
 
     // =====================================================================

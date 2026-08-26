@@ -1,6 +1,6 @@
 #!/bin/bash
 # Update AUR PKGBUILD with new version and hash
-# Usage: ./update-aur.sh <version> <sha256>
+# Usage: ./update-aur.sh <version> <sha256> [PKGBUILD] [pkgrel]
 # SPDX-FileCopyrightText: 2026 fuddlesworth
 # SPDX-License-Identifier: GPL-3.0-or-later
 

@@ -144,11 +144,11 @@ void TestScrollEngineSmoke::screensSetLifecycle()
     QVERIFY(!engine->isEnabled());
     // Capability contract the daemon's layout-selection gates rest on: the
     // strip consumes layouts as sizing TEMPLATES, never as placement (snap
-    // and autotile answer Placement). Asserted through the base pointer too
-    // — the daemon dispatches via IPlacementEngine*.
+    // and autotile answer Placement). One call, not two: layoutSupport is
+    // virtual, so an added base-pointer cast would dispatch through the
+    // identical vtable slot and prove nothing.
     using LayoutSupport = PhosphorEngine::IPlacementEngine::LayoutSupport;
     QCOMPARE(engine->layoutSupport(), LayoutSupport::Templates);
-    QCOMPARE(static_cast<PhosphorEngine::IPlacementEngine*>(engine)->layoutSupport(), LayoutSupport::Templates);
     QSignalSpy screensSpy(engine, &ScrollEngine::scrollingScreensChanged);
 
     QSignalSpy enabledSpy(engine, &ScrollEngine::enabledChanged);

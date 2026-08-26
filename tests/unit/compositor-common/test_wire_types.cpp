@@ -224,7 +224,7 @@ private Q_SLOTS:
         // Verify D-Bus signature: (siiiissbbbssiiibsb) = string + 4 ints + 2
         // strings + 3 bools (monocle, floating, windowedFullscreen) +
         // stacking + scrollEdge + viewDelta + the visual position pair and
-        // its validity flag + tabFrom
+        // its validity flag + tabFrom + viewImmediate
         const QString sig = dbusSignature(entry);
         QCOMPARE(sig, QStringLiteral("(siiiissbbbssiiibsb)"));
 

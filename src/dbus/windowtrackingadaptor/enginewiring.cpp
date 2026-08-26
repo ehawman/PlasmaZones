@@ -221,9 +221,18 @@ void WindowTrackingAdaptor::setEngines(PhosphorEngine::PlacementEngineBase* snap
         // autotile engine, which sees the live window in the effect, honoured
         // them). Supplying the same full WindowQuery the float / restore
         // predicates use brings snapping to parity.
-        snap->setExclusionQueryProvider([this](const QString& windowId) -> std::optional<PhosphorRules::WindowQuery> {
-            return buildRuleQueryForWindow(m_windowRegistry, windowId, m_settings);
-        });
+        //
+        // The engine passes a screen hint where it has one. resolveWindowRestore
+        // knows the screen the window is opening on and hands it over, which is
+        // the case the fallbacks cannot serve: the window is in no SnapState yet,
+        // so resolveScreenForWindow comes back empty and an Exclude rule keyed on
+        // ScreenId or ActiveLayout would not resolve. The navigation actions ask
+        // about already-tracked windows and pass an empty hint, where the engine
+        // fallbacks inside resolveScreenForWindow answer.
+        snap->setExclusionQueryProvider(
+            [this](const QString& windowId, const QString& screenHint) -> std::optional<PhosphorRules::WindowQuery> {
+                return buildContextualRuleQuery(windowId, screenHint);
+            });
 
         // Open-floating gate (snap). A matched "Float this app" rule opens the
         // window floating instead of auto-snapping it. Purely rule-driven (no

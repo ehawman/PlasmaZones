@@ -844,14 +844,13 @@ void Daemon::stop()
     // Everything ABOVE this gate is init/ctor-origin teardown that must run on
     // an init-without-start path (a failed init, a double-stop): the adaptor
     // detaches, the D-Bus unregister, the loader resets, the QML-static
-    // null-outs, and the shader-registry teardown — all of which either sever a
-    // BORROWED pointer a member destructor would otherwise deref, or are
-    // idempotent no-ops. Everything BELOW is start()-origin (the persistent
-    // sender reconnects and the engine/resolver/rule-store borrows established
-    // during a running session); those members' destructors deref no borrowed
-    // pointer, so skipping their explicit clears on the init-failure path is
-    // safe (verified per-adaptor), and running them without a prior start()
-    // could touch half-wired state. Hence the gate sits here.
+    // null-outs, the shader-registry teardown, and the borrow-severing clears
+    // just above — all of which either sever a BORROWED pointer a member
+    // destructor would otherwise deref, or are idempotent no-ops. Everything
+    // BELOW is start()-origin (the persistent sender reconnects, the state
+    // save, and the engine/resolver member RESETS established during a running
+    // session); running those without a prior start() could touch half-wired
+    // state. Hence the gate sits here.
     if (!m_running) {
         return;
     }
@@ -1076,86 +1075,11 @@ void Daemon::stop()
     // overwriting the correct WTS state saved above. The engine is destroyed
     // immediately after, so cleanup is unnecessary.
 
-    // Clear adaptor engine pointers BEFORE destroying the engines.
-    // Adaptors are Qt children of the daemon (destroyed later); a D-Bus call
-    // arriving between engine destruction and adaptor destruction would otherwise
-    // access freed memory. After clearing, ensureEngine() returns false.
-    if (m_tilingAdaptor) {
-        m_tilingAdaptor->clearEngine();
-    }
-    if (m_autotileAdaptor) {
-        m_autotileAdaptor->clearEngine();
-    }
-    if (m_scrollingAdaptor) {
-        m_scrollingAdaptor->clearEngine();
-    }
-    if (m_snapAdaptor) {
-        m_snapAdaptor->clearEngine();
-    }
-
-    // Null the WindowDragAdaptor's engine pointer for the same reason.
-    // Clear engine references before destruction
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setEngines(nullptr, nullptr, nullptr);
-    }
-
-    // Clear the late-bound WTS float / mode callbacks that capture `this` (Daemon,
-    // via screenModeForWindow) — symmetric with the setShouldTrackPredicate /
-    // setShouldRestorePredicate clears, so the "every `this`-capturing predicate is
-    // cleared before teardown" contract stays grep-discoverable and survives a
-    // future ownership/order refactor.
-    if (m_windowTrackingAdaptor && m_windowTrackingAdaptor->service()) {
-        auto* wts = m_windowTrackingAdaptor->service();
-        wts->setEngineFloatResolver({});
-        wts->setEngineFloatWriter({});
-        wts->setEngineFloatLister({});
-        wts->setAutotileModePredicate({});
-        wts->setEngineTiledPredicate({});
-        // Deliberately NOT cleared here: the snap-state resolver (setSnapStateResolver)
-        // and setSnapEngine both capture/store only QPointer(snapEngine), so they
-        // self-null when the engine is destroyed — there is no `this`/raw-pointer
-        // capture to invalidate, unlike the float callbacks above.
-    }
-
-    // Tear down the context-resolver triple before destroying the
-    // services the adapters borrow from. Order: borrowers (D-Bus
-    // adaptors) drop their non-owning resolver pointer first, then the
-    // resolver and its three adapters die, then the underlying router
-    // / VirtualDesktopManager / ActivityManager / Settings can safely
-    // reset(). Without this, a queued D-Bus method that lands between
-    // here and ~Daemon (or a shortcut-manager signal still alive on the
-    // main thread) would deref an adapter whose backing service had
-    // already been freed by the existing engine-pointer teardown below.
-    //
-    // Explicit symmetric clear across all three borrowers — SnapAdaptor's
-    // resolver is also nulled defensively by clearEngine() above, but doing
-    // it here too keeps the teardown contract grep-discoverable and survives
-    // a future refactor of clearEngine() that might stop touching the
-    // resolver pointer.
-    if (m_snapAdaptor) {
-        m_snapAdaptor->setContextResolver(nullptr);
-    }
-    if (m_windowDragAdaptor) {
-        m_windowDragAdaptor->setContextResolver(nullptr);
-    }
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setContextResolver(nullptr);
-        // m_screenModeRouter is destroyed below; null its WTA borrow
-        // before that reset so any D-Bus call landing in the gap
-        // between this teardown and the bus unregister can't deref
-        // a freed router pointer. SnapAdaptor's clearEngine() does
-        // the symmetric clear (snapadaptor.cpp).
-        m_windowTrackingAdaptor->setScreenModeRouter(nullptr);
-    }
-    if (m_tilingAdaptor) {
-        // Sever the autotile adaptor's post-construction borrow of the WTA (wired
-        // in init() so the autotile open path can resolve RouteToScreen /
-        // RouteToDesktop rules). The autotile open path no-ops on a null WTA, so
-        // a D-Bus open landing in the teardown gap can't drive routing against
-        // half-torn-down state. Symmetric with the resolver / router clears above
-        // and honours the shutdown-nullptr contract documented in tilingadaptor.h.
-        m_tilingAdaptor->setWindowTrackingAdaptor(nullptr);
-    }
+    // The engine borrows, WTS callbacks, and resolver/router/WTA borrower
+    // pointers were all severed ABOVE the running gate (they are init-origin);
+    // from here on only the member RESETS remain. Order: the resolver and its
+    // three adapters die first, then the underlying router /
+    // VirtualDesktopManager / ActivityManager / Settings can safely reset().
     m_contextResolver.reset();
     m_settingsGateAdapter.reset();
     m_screenModeAdapter.reset();
@@ -1166,50 +1090,9 @@ void Daemon::stop()
     // already captured before the router went away.
     m_screenModeRouter.reset();
 
-    // Sever SnapEngine's borrow of m_excludeRuleSet (a daemon-owned value
-    // member) BEFORE m_snapEngine.reset(). Declaration order currently
-    // guarantees lifetime, but a future reorder or ownership move could
-    // silently introduce a dangling pointer through isAppIdExcluded if
-    // a late shutdown call landed; the explicit clear here makes the
-    // teardown contract grep-discoverable and survives that refactor.
-    // `m_snapEngine` is base-typed `PlacementEngineBase*`; the setter
-    // lives on the concrete `SnapEngine`. qobject_cast mirrors the
-    // concreteAutotile narrowing a few lines below.
-    if (auto* concreteSnap = qobject_cast<PhosphorSnapEngine::SnapEngine*>(m_snapEngine.get())) {
-        concreteSnap->setExcludeRuleSet(nullptr);
-        // The live-mode resolver captures `this` and consults the router,
-        // which is destroyed BEFORE the engines (declaration order) — the
-        // closure null-checks the router, but clearing it here keeps the
-        // teardown grep-discoverable like every other late-bound borrow.
-        concreteSnap->setLiveModeResolver({});
-    }
-
-    // Likewise sever WindowTrackingAdaptor's borrow of m_ruleStore (used by
-    // its restore-position evaluator) before the store is destroyed. Same
-    // grep-discoverable teardown contract as the SnapEngine exclude borrow above.
-    if (m_windowTrackingAdaptor) {
-        m_windowTrackingAdaptor->setRuleStore(nullptr);
-    }
-
-    // Clear the autotile context-gap provider, which captures `this` (Daemon, via
-    // m_layoutManager / currentDesktopForScreen / currentActivity). No live deref
-    // can occur today — m_autotileEngine is destroyed below while `this` is still
-    // alive — but clearing it keeps the "every `this`-capturing closure is cleared
-    // before teardown" contract complete and grep-discoverable, exactly like the
-    // SnapEngine exclude-rule borrow above. `m_autotileEngine` is base-typed
-    // `PlacementEngineBase*`; setContextGapProvider lives on the concrete engine.
-    if (auto* concreteAutotile = qobject_cast<PhosphorTileEngine::AutotileEngine*>(m_autotileEngine.get())) {
-        concreteAutotile->setContextGapProvider({});
-    }
-    // Scroll twin of the clear above: its context-gap provider captures the
-    // same Daemon `this` (init_engines.cpp) and honours the same
-    // clear-before-destroy contract (ScrollEngine.h documents it).
-    if (auto* concreteScroll = qobject_cast<PhosphorScrollEngine::ScrollEngine*>(m_scrollEngine.get())) {
-        concreteScroll->setContextGapProvider({});
-        concreteScroll->setSnappingModeResolver({});
-    }
-
     // Destroy engines now (during stop(), before Qt child destruction order).
+    // Their exclude-rule / rule-store / context-gap borrows were severed
+    // above the running gate.
     m_snapEngine.reset();
     m_autotileEngine.reset();
     // Drop the strip-state provider FIRST, and only now: once the engine is

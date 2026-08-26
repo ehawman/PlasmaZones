@@ -28,6 +28,12 @@
 #include <PhosphorIdentity/VirtualScreenId.h>
 #include <QScopeGuard>
 
+#include "seedorderfilter.h"
+#include <QGuiApplication>
+#include <QScopedValueRollback>
+#include <QScreen>
+#include <memory>
+
 namespace PlasmaZones {
 
 namespace {
@@ -93,7 +99,10 @@ void Daemon::updateEngineScreens()
     // Pre-init calls bail here; after initEnginesAndWiring the factory
     // contract guarantees BOTH engines exist (asserted there), so this
     // early return can never freeze the scrolling half on its own.
-    if (!m_autotileEngine || !m_layoutManager || !m_screenManager) {
+    // m_algorithmRegistry joins the preamble: the per-screen override loop
+    // below derefs it for the algorithm-default MaxWindows injection, and a
+    // guard only on its siblings left that deref as the odd one out.
+    if (!m_autotileEngine || !m_layoutManager || !m_screenManager || !m_algorithmRegistry) {
         return;
     }
     // Re-entrancy latch: the autotile engine's setActiveScreens emits
@@ -699,7 +708,7 @@ QSet<QString> Daemon::diffActiveAssignments()
     // the resnap and OSD paths — see the tolerance note on
     // diffActiveAssignments in daemon.h.
     for (auto it = m_activeAssignmentByScreen.constBegin(); it != m_activeAssignmentByScreen.constEnd(); ++it) {
-        if (!next.contains(it.key()) && !it.value().isEmpty()) {
+        if (!next.contains(it.key()) && !it.value().assignmentId.isEmpty()) {
             changed.insert(it.key());
         }
     }
@@ -712,7 +721,12 @@ QSet<QString> Daemon::diffActiveAssignments()
     // remote ActiveLayout matcher (the KWin effect's window-rule queries) from
     // needing to re-derive the cascade itself.
     if (m_layoutAdaptor) {
-        m_layoutAdaptor->publishActiveAssignments(m_activeAssignmentByScreen, changed);
+        QHash<QString, QString> activeIds;
+        activeIds.reserve(m_activeAssignmentByScreen.size());
+        for (auto it = m_activeAssignmentByScreen.constBegin(); it != m_activeAssignmentByScreen.constEnd(); ++it) {
+            activeIds.insert(it.key(), it.value().assignmentId);
+        }
+        m_layoutAdaptor->publishActiveAssignments(activeIds, changed);
     }
     return changed;
 }
@@ -722,7 +736,7 @@ void Daemon::reconcileActiveAssignments()
     // Bulk-write suppression (m_suppressAssignmentReconcile, daemon.h). The
     // assignment writers in this file flip N rules in a row and each write emits
     // RuleStore::rulesChanged synchronously; reconciling per rule would run a
-    // full updateAutotileScreens + resnap + OSD pass over a half-written set.
+    // full updateEngineScreens + resnap + OSD pass over a half-written set.
     // They used to blanket-block the whole rule store for that, which also cut
     // off rulesChanged's four OTHER consumers (exclude refilter, overlay
     // refresh, Settings::onRuleStoreChanged, the RuleAdaptor D-Bus relay the
@@ -799,7 +813,7 @@ void Daemon::handleAutotileDisabled()
         // Every assignment write goes through upsertAssignmentRule and emits
         // RuleStore::rulesChanged synchronously, which drives
         // reconcileActiveAssignments — so blocking the registry alone still ran a
-        // full reconcile (updateAutotileScreens, resnap apply, OSD) per iteration
+        // full reconcile (updateEngineScreens, resnap apply, OSD) per iteration
         // over a half-written assignment set. The store itself stays live so the
         // exclude refilter, overlay refresh, Settings and the RuleAdaptor D-Bus
         // relay still see the edit. The caller's own diffActiveAssignments()
@@ -887,7 +901,7 @@ void Daemon::handleAutotileDisabled()
     // settings handler in init_services.cpp) ends with its own
     // diffActiveAssignments(), which republishes the snapshot the blocked
     // rulesChanged would otherwise have driven. Calling reconcileActiveAssignments
-    // here instead ran updateAutotileScreens BEFORE that caller does, which moved
+    // here instead ran updateEngineScreens BEFORE that caller does, which moved
     // the synchronous windowsReleased that populates m_pendingSnapFloatRestores
     // ahead of the caller's own release, and the resnap apply it triggers then
     // cleared that buffer — losing the snap-float restore the caller depends on,
@@ -903,8 +917,9 @@ void Daemon::handleAutotileDisabled()
  *        context, then convert the screens still on snapping.
  *
  * Assigns autotile layout to every screen and sets mode to Autotile.
- * @note Callers MUST call updateEngineScreens() + updateLayoutFilter()
- *       afterward to derive per-screen state and update the layout model.
+ * @note Callers MUST call updateEngineScreens() + updateLayoutFilter() and
+ *       diffActiveAssignments() afterward — this function derives no per-screen
+ *       state and publishes nothing itself. See the daemon.h docblock.
  */
 void Daemon::handleSnappingToAutotile()
 {
@@ -1070,7 +1085,7 @@ void Daemon::handleSnappingToAutotile()
     // No reconcile here either, for the same reason as handleAutotileDisabled:
     // the sole caller's own diffActiveAssignments() republishes the snapshot, and
     // reconciling here would fire a full resnap and a per-screen OSD burst
-    // mid-enable, ahead of the caller's own updateAutotileScreens.
+    // mid-enable, ahead of the caller's own updateEngineScreens.
 }
 
 QHash<TilingStateKey, QStringList> Daemon::captureAutotileOrders() const
@@ -1102,9 +1117,6 @@ QVector<ZoneAssignmentEntry> Daemon::buildAutotileRestoreEntries(const QSet<QStr
     // (never null once the adaptor exists) — the sibling callers in this file
     // rely on the same invariant.
     PhosphorPlacement::WindowTrackingService* wts = m_windowTrackingAdaptor->service();
-    if (!wts) {
-        return entries;
-    }
     for (auto it = m_lastEngineOrders.constBegin(); it != m_lastEngineOrders.constEnd(); ++it) {
         // Independent scopes: the activity compare must not hide behind the
         // desktop sentinel, or a desktop-unscoped caller (the master-switch
@@ -1118,7 +1130,7 @@ QVector<ZoneAssignmentEntry> Daemon::buildAutotileRestoreEntries(const QSet<QStr
         }
         // Scope to the toggled screen when the caller says so. The per-screen
         // mode toggle merges captured orders for EVERY active autotile screen
-        // into m_lastAutotileOrders, and two screens routinely share a
+        // into m_lastEngineOrders, and two screens routinely share a
         // (desktop, activity) pair — without this filter the toggle emits
         // pre-tile restores for windows still happily tiled on OTHER screens
         // and teleports them to their old float positions.
@@ -1236,6 +1248,17 @@ void Daemon::seedAutotileOrderForScreen(const QString& screenId)
     // activation, or windows changed between toggles).
     TilingStateKey orderKey{screenId, currentDesktopForScreen(screenId), currentActivity()};
     QStringList order = m_lastEngineOrders.value(orderKey);
+    PhosphorPlacement::WindowTrackingService* wts = m_windowTrackingAdaptor->service();
+    if (!wts) {
+        // Fail CLOSED: without the WTS the seed filter cannot drop live user
+        // floats or durable snap-slot floats, and seeding a saved order
+        // UNFILTERED would violate the contract in seedorderfilter.h.
+        // Unreachable under the "service() is never null once the adaptor
+        // exists" invariant, but the contract must not depend on it silently.
+        qCWarning(lcDaemon) << "seedAutotileOrderForScreen: no WindowTrackingService — refusing unfiltered seed for"
+                            << screenId;
+        return;
+    }
     if (order.isEmpty()) {
         order = wts->buildZoneOrderedWindowList(screenId);
     }
@@ -1333,9 +1356,10 @@ void Daemon::processPendingGeometryUpdates()
     // engine's current one, and that branch retiles every screen
     // unconditionally (engine_core.cpp, `screens == m_scrollingScreens`) —
     // the same guarantee scrolling.cpp's LOAD-BEARING gate leans on. The
-    // retile loops below (both the empty-barrier arm's and the tail's) are
-    // extra passes — deferred and coalesced, so they cannot be the
-    // mechanism relied on here either way.
+    // retile loop below runs on every pass (hoisted above the
+    // compute-barrier early return), but it is a deferred, coalesced extra
+    // pass — this push stays the documented mechanism: it is what
+    // re-resolves the override map, not just the geometry.
     if (m_scrollEngine && !m_scrollEngine->activeScreens().isEmpty()) {
         updateScrollingScreens(m_scrollEngine->activeScreens());
     }
@@ -1372,20 +1396,9 @@ void Daemon::processPendingGeometryUpdates()
         // pending is empty only when EVERY effective screen yielded a null
         // layout (registry holds zero layouts — reachable, the template
         // store works with zero manual layouts loaded) or an invalid
-        // geometry. The retiles and the settled-panel requery below the
-        // barrier must still run on that configuration — the scrolling half
-        // was hoisted to updateScrollingScreens above for the same reason,
-        // and skipping the autotile retile here left autotile columns
-        // un-adapted to a panel/resolution change in the zero-layouts case.
-        if (m_autotileEngine && m_autotileEngine->isEnabled()) {
-            m_autotileEngine->retile();
-        }
-        if (m_scrollEngine && m_scrollEngine->isEnabled()) {
-            for (const QString& screenId : m_scrollEngine->activeScreens()) {
-                m_scrollEngine->scheduleRetileForScreen(screenId);
-            }
-        }
-        m_screenManager->scheduleDelayedPanelRequery(DELAYED_PANEL_REQUERY_MS);
+        // geometry. The retiles and the settled-panel requery already ran
+        // above the barrier (hoisted so this arm and the barrier path share
+        // one copy), so this arm only finishes the overlay refresh.
         m_overlayService->updateGeometries();
         m_reapplyGeometriesTimer.setInterval(REAPPLY_DELAY_MS);
         m_reapplyGeometriesTimer.start();

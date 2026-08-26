@@ -339,6 +339,7 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
         // for both consumers makes the animator's own clamp idempotent.
         entry.viewDelta =
             qBound(-StripViewAnimator::kMaxViewDeltaPx, req.viewDelta, StripViewAnimator::kMaxViewDeltaPx);
+        entry.viewImmediate = req.viewImmediate;
         entry.visualPos = req.hasVisualPos ? QPoint(req.visualX, req.visualY) : QPoint();
         entry.hasVisualPos = req.hasVisualPos;
         entry.tabFrom = req.tabFrom;
@@ -457,6 +458,7 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
         QString stacking;
         QString scrollEdge;
         int viewDelta = 0;
+        bool viewImmediate = false;
         /// Carried verbatim from Entry::visualPos — see its doc for how the
         /// paint path consumes it (stored as a placement, resolved per read).
         QPoint visualPos;
@@ -508,8 +510,8 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
         // and TileRequestEntry::validationError() rejects an empty screenId
         // before it ever reaches `entries`, so it is always present here.
         toApply.append({QPointer<KWin::EffectWindow>(e.window), e.geometry, e.windowId, e.screenId, e.isMonocle,
-                        e.isWindowedFullscreen, e.stacking, e.scrollEdge, e.viewDelta, e.visualPos, e.hasVisualPos,
-                        e.tabFrom});
+                        e.isWindowedFullscreen, e.stacking, e.scrollEdge, e.viewDelta, e.viewImmediate, e.visualPos,
+                        e.hasVisualPos, e.tabFrom});
     }
 
     // Start this batch's view legs, ONCE per output. The delta is a property
@@ -613,8 +615,9 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
                     // pass (there is no leg for it to decorate) and fold the
                     // delta straight into the accumulator. No profile resolve
                     // — nothing animates.
-                    m_effect->m_stripTransition.notifyLeg(out, QString(), QVariantMap(), 0);
-                    m_effect->m_stripViewAnimator->applyImmediateDelta(out, s.viewDeltaX);
+                    const PhosphorProtocol::ScrollAxis immediateAxis = scrollAxisForScreen(s.screenId);
+                    m_effect->m_stripTransition.notifyLeg(out, QString(), QVariantMap(), 0, immediateAxis);
+                    m_effect->m_stripViewAnimator->applyImmediateDelta(out, s.viewDelta, immediateAxis);
                     immediateViewScreens.insert(s.screenId);
                     immediateOutputs.insert(out);
                     continue;
@@ -1879,6 +1882,15 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
                         // no per-window motion left to describe, so the leg is
                         // deliberately degenerate — the edge-anchored slide-out
                         // below would fight the view offset for the same pixels.
+                        originOverride = QRectF(committedGeo);
+                    } else if (snap.viewDelta != 0 && immediateViewScreens.contains(snap.screenId)) {
+                        // Heartbeat-driven view motion (drag edge
+                        // auto-scroll): no view leg ran, the paint offset is
+                        // zero, and the ~60 Hz commits are the motion — so
+                        // every carried window is placed outright. This
+                        // covers arriving-from-park entries too: they simply
+                        // appear at the edge and the next ticks carry them
+                        // in, which is the niri behaviour.
                         originOverride = QRectF(committedGeo);
                     } else if (snap.viewDelta != 0 && startedViewScreens.contains(snap.screenId)) {
                         // Carried by the view: the strip's own spring moves

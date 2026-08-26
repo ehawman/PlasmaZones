@@ -230,17 +230,25 @@ bool WindowTrackingAdaptor::relayWindowFloatingChanged(const QString& windowId, 
     // doc: every emission channel must keep m_broadcastFloating equal to what
     // subscribers last heard, or the gate turns from a dedup into a
     // suppressor of genuine changes. setWindowFloating delegates here too.
-    //
-    // The gate is keyed on the CANONICAL id: callers reach here with both raw
-    // effect ids and canonical engine-relay ids for the same window, and a
-    // raw-keyed gate would keep two independent last-broadcast states that
-    // each fail to dedup the other's emissions. The signal still carries the
-    // caller's id form, which is what subscribers match their own state on.
-    const QString gateKey = m_service->canonicalizeForLookup(windowId);
-    if (m_broadcastFloating.value(gateKey, false) == floating) {
+    // DELIBERATE divergence: the dedup keys on the CANONICAL (shadow) id so a
+    // class-mutated window dedups as one window, while the signal carries the
+    // CALLER'S raw id — subscribers resolve raw ids through their own
+    // canonicalization, and rewriting the id here would desync them from the
+    // other per-window signals on the same edge.
+    const QString shadowId = shadowWindowId(windowId);
+    // Absent entry NEVER counts as a match. The map is populated only by this
+    // relay, so after a daemon restart it is empty while WTS has restored
+    // floating windows and subscribers still believe "floating" — treating
+    // absent as false would swallow the first genuine unfloat entirely (no
+    // signal, and via setWindowFloating's early return no state-change
+    // emission or capture refresh either). The cost is one redundant
+    // broadcast per window on its first relay, which subscribers absorb
+    // idempotently.
+    const auto it = m_broadcastFloating.constFind(shadowId);
+    if (it != m_broadcastFloating.constEnd() && it.value() == floating) {
         return false;
     }
-    m_broadcastFloating[gateKey] = floating;
+    m_broadcastFloating[shadowId] = floating;
     Q_EMIT windowFloatingChanged(windowId, floating, screenId);
     return true;
 }
@@ -263,12 +271,6 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
         return;
     }
 
-    if (screenId.isEmpty()) {
-        // Same bail as windowScreenChanged: an empty screen matches no
-        // engine's claim and would silently fall through to the snap arm.
-        qCWarning(lcDbusWindow) << "setWindowFloatingForScreen: empty screenId for" << windowId << "- ignored";
-        return;
-    }
     qCInfo(lcDbusWindow) << "setWindowFloatingForScreen: windowId=" << windowId << "floating=" << floating
                          << "screen=" << effectiveScreenId;
 
@@ -295,12 +297,18 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
     // engine-managed screen, and routing a scrolling screen to snap would
     // apply the float bit to an engine that does not own the window.
     PhosphorEngine::PlacementEngineBase* dest = nullptr;
-    if (m_autotileEngine && m_autotileEngine->isActiveOnScreen(screenId)) {
+    if (m_autotileEngine && m_autotileEngine->isActiveOnScreen(effectiveScreenId)) {
         dest = m_autotileEngine.data();
-    } else if (m_scrollEngine && m_scrollEngine->isActiveOnScreen(screenId)) {
+    } else if (m_scrollEngine && m_scrollEngine->isActiveOnScreen(effectiveScreenId)) {
         dest = m_scrollEngine.data();
     } else if (m_snapEngine) {
         dest = m_snapEngine.data();
+    } else {
+        // Every engine QPointer null (late-shutdown D-Bus traffic): a silent
+        // no-op on a public entry point is undiagnosable — log like every
+        // other bail in this file.
+        qCWarning(lcDbusWindow) << "setWindowFloatingForScreen: no engine wired for" << effectiveScreenId;
+        return;
     }
     // Source: whichever OTHER engine currently tracks the window (the
     // window may be crossing engines when its float bit flips mid-move).
@@ -369,7 +377,7 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
             const bool adopted =
                 WindowTrackingInternal::guardedHandoff(sourceTracked ? source : nullptr, dest, ctx, recoverScreen);
             if (!floating && adopted) {
-                relayWindowFloatingChanged(windowId, false, screenId);
+                relayWindowFloatingChanged(windowId, false, effectiveScreenId);
             }
         } else if (sourceTracked) {
             source->handoffRelease(windowId);
@@ -387,18 +395,48 @@ void WindowTrackingAdaptor::setWindowFloatingForScreen(const QString& windowId, 
         }
     }
 
-    if (!dest) {
-        // Post-clearEngine / unwired fixture: the write cannot be applied
-        // anywhere, and silence here would contradict the qCInfo above.
-        qCWarning(lcDbusWindow) << "setWindowFloatingForScreen: no engine available for" << windowId;
-    }
-    if (dest) {
-        // Thread the effect's authoritative live screen so the engine resolves
-        // this float/unfloat against the window's REAL current monitor, not its
-        // (possibly stale) tracked association. Without this, unfloating a window
-        // that drifted to another monitor while floating non-deterministically
-        // teleports it back to its source-monitor zone (Discussion #724).
-        dest->setWindowFloat(windowId, floating, screenId);
+    // dest is provably non-null here: the routing chain above returns when
+    // neither engine is wired.
+    // Thread the effect's authoritative live screen so the engine resolves
+    // this float/unfloat against the window's REAL current monitor, not its
+    // (possibly stale) tracked association. Without this, unfloating a window
+    // that drifted to another monitor while floating non-deterministically
+    // teleports it back to its source-monitor zone (Discussion #724).
+    dest->setWindowFloat(windowId, floating, effectiveScreenId);
+
+    // Declassify only after the routed engine call above has consumed the
+    // suspension bit, and — on the SNAP destination — only when the unfloat
+    // actually landed. A REFUSED suspension unfloat (the engine's
+    // cross-monitor confinement kept the window floating in place) must stay
+    // classified: the effect retries the unminimize unfloat on a timer, and an
+    // unconditional clear here made every retry run as an unconfined USER
+    // unfloat — reinstating the Discussion #724 teleport 250 ms late.
+    //
+    // The question is asked of the SNAP ENGINE directly, not through
+    // WTS::isWindowFloating: that facade answers through the mode lens of the
+    // window's TRACKED screen, while this function routed by the caller's
+    // live screen, so mid-mode-flip it can report the OTHER engine's bit (see
+    // the KNOWN ASYMMETRY note on isWindowFloating). Only the snap engine
+    // implements the suspension contract; an autotile destination never reads
+    // the bit, so it declassifies unconditionally as before.
+    // The clear lands before the recapture below so that capture reads the
+    // window's real post-unfloat state instead of taking the minimize-preserve
+    // path. (The commitSnap-wired capture that fires INSIDE the routed call,
+    // while the bit is still set, stays correct for a different reason: it
+    // passes fromStateChange=true, which bypasses that guard entirely.)
+    if (!floating) {
+        const bool snapSlotDest = m_snapEngine && dest == m_snapEngine.data();
+        if (snapSlotDest && !m_cachedSnapEngine) {
+            // Reduced wiring (a non-SnapEngine in the snap slot): the
+            // suspension contract cannot be evaluated, so the clear degrades
+            // to unconditional. Say so rather than degrading silently.
+            qCDebug(lcDbusWindow) << "setWindowFloatingForScreen: snap slot holds a non-SnapEngine for" << windowId
+                                  << "— declassifying unconditionally";
+        }
+        const bool stillFloating = snapSlotDest && m_cachedSnapEngine && m_cachedSnapEngine->isFloating(windowId);
+        if (!stillFloating) {
+            m_service->clearSuspensionFloat(windowId);
+        }
     }
     if (recaptureAfterFloatWrite) {
         // Snap-dest unfloat: re-anchor the live placement record after the

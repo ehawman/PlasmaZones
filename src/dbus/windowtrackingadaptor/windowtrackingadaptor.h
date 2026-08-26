@@ -813,18 +813,14 @@ public:
     /// The hint-bearing resolver has to seed first, and does on both engines
     /// today — SnapEngine::resolveWindowRestore calls calculateSnapToPlacementRule
     /// (libs/phosphor-snap-engine/src/lifecycle.cpp) ahead of the restore, managed-restore
-    /// and float predicates, and AutotileAdaptor::dispatchWindowOpened calls
-    /// applyOpenRoutingForAutotile ahead of the tile engine's windowOpened.
+    /// and float predicates, and TilingAdaptor::dispatchWindowOpened calls
+    /// applyOpenRoutingForTiling ahead of the tile engine's windowOpened.
     /// Reordering either would silently revert ActiveLayout / ScreenId matching
     /// on the open path without failing a test.
     ///
     /// nullopt when no metadata is tracked for @p windowId.
     std::optional<PhosphorRules::WindowQuery> buildContextualRuleQuery(const QString& windowId,
                                                                        const QString& screenIdHint = QString()) const;
-
-    /// Construct @ref m_ruleEvaluator on first use. Callers must have already
-    /// established that @ref m_ruleStore is non-null.
-    void ensureRuleEvaluator();
 
     /// Mode-neutral screen lookup for @p windowId: the snap service first (it
     /// canonicalizes the composite id), then each engine's own tracker. Returns
@@ -891,7 +887,7 @@ public:
     /// @p screenId is the OPENING screen; it stamps ScreenId and the derived
     /// Mode onto the query, without which a rule pairing either with Float is
     /// silently inert. Empty is tolerated (neither is stamped).
-    bool shouldFloatByRule(const QString& windowId, const QString& screenId);
+    bool shouldFloatByRule(const QString& windowId, const QString& screenId = QString());
 
     /// Per-window scrolling open-behaviour rule slots (openColumnWidth /
     /// openWindowHeight / openTabbed / openColumnPlacement / openMaximized /
@@ -1033,6 +1029,15 @@ public:
     /// alone, so a stamped query is discarded on a hit.
     void stampScreenAndMode(PhosphorRules::WindowQuery& query, const QString& windowId, const QString& screenId);
 
+    /// Stamp the screen-derived context trio onto @p query: ScreenId, the
+    /// ActiveLayout resolved for that screen's CURRENT desktop and activity
+    /// (the same id the windowless context cascade stamps and the daemon
+    /// publishes to the KWin effect, so the leaf means one thing everywhere),
+    /// and ScreenOrientation. An empty @p screenId stamps nothing. Called by
+    /// every resolver that pins a screen, cached and uncached alike, so the
+    /// shared evaluator memo is always seeded with the full trio.
+    void stampScreenContext(PhosphorRules::WindowQuery& query, const QString& screenId) const;
+
     /// Resolve the open-placement directive for a window from its matched window
     /// rules: the 1-based `SnapToZone` ordinals and/or zone names to snap into
     /// (both lists empty when no SnapToZone rule matches; multiple targets across
@@ -1077,19 +1082,22 @@ public:
     QString applyOpenRoutingForTiling(const QString& windowId, const QString& screenId,
                                       bool* directiveMatched = nullptr);
 
-    /// The canonical form of @p windowId as the window registry sees it, for
-    /// sibling adaptors that key per-window state and must agree with this
-    /// adaptor on identity. Window ids reach the daemon in both a raw
-    /// compositor form and the registry's canonical form for the same window
-    /// (a class-mutating app renames mid-life), so any map keyed on the
-    /// caller-supplied id splits into two independent entries. Returns
-    /// @p windowId unchanged when no registry is wired.
-    QString canonicalWindowId(const QString& windowId) const;
+    /// Canonical key for daemon-local per-window shadow maps, and the canonical
+    /// form sibling adaptors must agree on for per-window state. Window ids
+    /// reach the daemon in both a raw compositor form and the registry's
+    /// canonical form for the same window (a class-mutating app renames
+    /// mid-life), so any map keyed on the caller-supplied id splits into two
+    /// independent entries. Returns @p windowId unchanged when no registry is
+    /// wired.
+    QString shadowWindowId(const QString& windowId) const;
 
-    /// Engine-neutral RouteToScreen for a BARE route (no SnapToZone): if a matched
-    /// rule pins @p windowId to a different monitor and the rule carries no
-    /// SnapToZone (a route + snap is placed by the snap placement directive, which
-    /// resolves the zones ON the target screen), move the window there free.
+    /// Engine-neutral RouteToScreen: if a matched rule pins @p windowId to a
+    /// different monitor, move the window there free. The route is honoured
+    /// whether or not the same rule also carries SnapToZone — a route + snap
+    /// normally places on the target through the snap placement directive and
+    /// never reaches here, but calculateSnapToPlacementRule declines whenever the
+    /// routed target is not in Snapping mode or resolves no layout, ordinal or
+    /// geometry, and those declines land here with nothing placed.
     /// Translates the window's current frame geometry onto the target screen's
     /// available area (preserving its relative position, clamped to fit) and emits
     /// applyGeometryRequested with an empty zone id (a free placement, no snap
@@ -1320,9 +1328,17 @@ Q_SIGNALS:
 public Q_SLOTS:
     /**
      * @brief Set a window's floating state explicitly (directional, not toggle).
-     * Routes to the engine that owns the screen's mode (autotile or
-     * scrolling adopt via the cross-engine handoff; snap is handled locally).
-     * Used by minimize/unminimize, drag-to-float, and monocle unmaximize handlers.
+     *
+     * Routes by the (validated/recovered) screen's mode to a DEST engine, with
+     * the other engine as SOURCE (autotile or scrolling adopt via the
+     * cross-engine handoff; snap is handled locally). A window the destination
+     * does not yet track goes through the cross-engine handoff contract first:
+     * floats adopt unconditionally (releasing a tracked source); an unfloat
+     * whose float bit lives in the source is adopted by a tiling destination
+     * (tiling the arrival) or, for a snap destination, released from the source
+     * with a not-floating broadcast. The suspension-float classification is
+     * stamped before routing. Used by minimize/unminimize, drag-to-float, and
+     * monocle unmaximize handlers.
      */
     void setWindowFloatingForScreen(const QString& windowId, const QString& screenId, bool floating);
 
@@ -1566,9 +1582,6 @@ private:
     /// tiled close on the autotile screen itself. In each, the live frame
     /// has not yet moved off the tile rect.
     bool isFrameStillOnTileRect(const QString& windowId, const QRect& frame) const;
-    /// Canonical key for daemon-local per-window shadow maps. The compositor
-    /// may resend a changed appId prefix for the same stable instance.
-    QString shadowWindowId(const QString& windowId) const;
 
     // ═══════════════════════════════════════════════════════════════════════════════
     // Screen tracking (from KWin effect's D-Bus calls)
@@ -1585,7 +1598,7 @@ private:
     // Keyed on CANONICAL window ids. The effect pushes the window's current
     // composite, but captureWindowPlacement reads this map with canonical ids
     // on the engine-relay path, so both writes and reads translate through
-    // canonicalWindowId() and the stale sweep uses the canonical alive set.
+    // shadowWindowId() and the stale sweep uses the canonical alive set.
     QHash<QString, QRect> m_frameGeometry;
 
     // Last floating value broadcast via windowFloatingChanged, per window. The

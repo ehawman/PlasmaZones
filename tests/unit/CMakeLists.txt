@@ -1146,6 +1146,20 @@ target_link_libraries(test_wta_routing PRIVATE Qt6::Test Qt6::Core Qt6::DBus pla
                                                PhosphorScrollEngine::PhosphorScrollEngine)
 add_test(NAME test_wta_routing COMMAND test_wta_routing)
 
+# WindowTrackingAdaptor rule-context tests — the screen-derived context fields
+# buildContextualRuleQuery stamps and the consumers that read them. Split out of
+# test_wta_convenience, which had outgrown the file-size ceiling. Same
+# FakeScreenProvider compile-in: the open-path routing cases need real output
+# geometry.
+add_executable(test_wta_rule_context dbus/test_wta_rule_context.cpp
+               ${CMAKE_SOURCE_DIR}/libs/phosphor-screens/tests/FakeScreenProvider.cpp)
+target_include_directories(test_wta_rule_context PRIVATE ${CMAKE_SOURCE_DIR}/libs/phosphor-screens/tests)
+target_link_libraries(test_wta_rule_context PRIVATE Qt6::Test Qt6::Core Qt6::DBus plasmazones_core
+                      PhosphorSnapEngine::PhosphorSnapEngine PhosphorRules::PhosphorRules
+                      PhosphorEngine::PhosphorEngine PhosphorZones::PhosphorZones
+                      PhosphorWorkspaces::PhosphorWorkspaces)
+add_test(NAME test_wta_rule_context COMMAND test_wta_rule_context)
+
 add_executable(test_wta_capture_guards dbus/test_wta_capture_guards.cpp
                ${CMAKE_SOURCE_DIR}/libs/phosphor-screens/tests/FakeScreenProvider.cpp)
 target_include_directories(test_wta_capture_guards PRIVATE ${CMAKE_SOURCE_DIR}/libs/phosphor-screens/tests)
@@ -1821,7 +1835,7 @@ add_test(NAME test_dbus_validation COMMAND test_dbus_validation)
 
 # LayoutAdaptor signal contract test. Pins the rule: property mutations emit
 # the compact layoutPropertyChanged only, never layoutChanged(json) and never
-# layoutListChanged.
+# layoutListChanged. Also covers the active-layout-per-screen wire.
 add_executable(test_layout_adaptor_signals dbus/test_layout_adaptor_signals.cpp)
 # PhosphorZones for the LayoutRegistry / Layout / Zone the fixture builds, and
 # PhosphorLayoutApi for LayoutId::makeAutotileId — both constructed directly

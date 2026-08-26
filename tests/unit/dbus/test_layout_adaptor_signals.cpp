@@ -16,6 +16,9 @@
  * Subscribers reload from the property payload, so narrowing the emission is
  * behavior-preserving on the client side and saves a full layout marshal per
  * property mutation.
+ *
+ * Also covers the active-layout-per-screen wire (discussion #919): the
+ * snapshot readback, the changed-screens broadcast, and the empty-id contract.
  */
 
 #include <QTest>

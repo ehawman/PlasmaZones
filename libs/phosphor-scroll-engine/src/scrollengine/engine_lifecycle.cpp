@@ -883,6 +883,10 @@ void ScrollEngine::endArrivalBurst()
 void ScrollEngine::windowClosed(const QString& rawWindowId)
 {
     const QString windowId = canonicalizeForLookup(rawWindowId);
+    // Before any state mutation: a preview whose dragged window just closed
+    // must not survive to restore a dead id (autotile's
+    // dropClosedWindowFromDragPreview twin).
+    dropClosedWindowFromDragPreview(windowId);
     // A pending self-activation for a window that closes before its echo
     // lands can never be answered; without this a later genuine focus of a
     // reused id would be eaten as that echo.

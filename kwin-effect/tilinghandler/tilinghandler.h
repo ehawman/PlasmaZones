@@ -410,10 +410,6 @@ public:
 
     // Screen accessors (for gating drag/snap/overlay behavior per-screen)
     bool isManagedScreen(const QString& screenId) const;
-    const QSet<QString>& managedScreens() const
-    {
-        return m_managedScreens;
-    }
 
     /// The engine-authoritative screen for a window the scrolling engine is
     /// ACTIVELY TILING, or empty. Parked scroll frames sit inside a

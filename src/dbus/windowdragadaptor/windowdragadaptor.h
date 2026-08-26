@@ -439,7 +439,8 @@ public:
      *
      * Precedence: context_disabled → autotile_screen (either tiling-family
      * engine claiming the screen — autotile or scrolling) →
-     * snapping_disabled → snap path (canonical). First match wins so the
+     * snapping_disabled → layout_suppressed → snap path (canonical). First
+     * match wins so the
      * bypassReason string is stable across coincidental disables.
      *
      * @param settings Settings interface (snappingEnabled, zone-span triggers, etc.)
@@ -468,10 +469,12 @@ public:
      *        would otherwise fall back to the global default layout and snap
      *        windows into zones the screen was never assigned (#724).
      */
-    static PhosphorProtocol::DragPolicy
-    computeDragPolicy(const ISettings* settings, const PhosphorEngine::IPlacementEngine* autotileEngine,
-                      const PhosphorEngine::IPlacementEngine* scrollEngine, const QString& windowId,
-                      const QString& screenId, const PhosphorContext::IContextResolver* resolver, bool reorderMode);
+    static PhosphorProtocol::DragPolicy computeDragPolicy(const ISettings* settings,
+                                                          const PhosphorEngine::IPlacementEngine* autotileEngine,
+                                                          const PhosphorEngine::IPlacementEngine* scrollEngine,
+                                                          const QString& windowId, const QString& screenId,
+                                                          const PhosphorContext::IContextResolver* resolver,
+                                                          bool reorderMode, bool activeLayoutSuppressed);
 
     /**
      * @brief Whether reorder (drag-to-swap) mode is effective for @p screenId

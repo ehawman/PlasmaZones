@@ -90,6 +90,13 @@ void ControlAdaptor::toggleAutotileForScreen(const QString& screenId)
                          << "to" << (newMode == 1 ? "autotile" : "snapping");
 
     if (m_layoutAdaptor) {
+        // Canonicalize the connector name to the id form setAssignmentEntry
+        // resolves to, so the explicit apply below names the same screen the
+        // assignment was written for. This is not a validity check: idForName
+        // passes an unrecognized name straight back, and the empty case already
+        // returned at the top of this method, so an unknown screen reaches the
+        // apply unchanged and is refused (or ignored) downstream.
+        const QString resolvedScreenId = PhosphorScreens::ScreenIdentity::idForName(screenId);
         // setAssignmentEntry(screenId, desktop=0 (screen level), activity="" (all activities), mode, layout, algorithm)
         //
         // The two empty strings WIPE the context's stored snapping layout and

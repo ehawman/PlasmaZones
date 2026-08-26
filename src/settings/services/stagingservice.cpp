@@ -16,6 +16,7 @@
 #include <PhosphorZones/ZoneJsonKeys.h>
 
 #include <QChar>
+#include <QDBusMessage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -194,13 +195,8 @@ bool StagingService::flushAssignmentsToDaemon(const std::function<bool(const QSt
             return PhosphorLayout::LayoutId::isAutotile(val) ? PhosphorLayout::LayoutId::extractAlgorithmId(val) : val;
         };
 
-        // Explicit mode staging — setAssignmentEntry targets a full context
-        // triple, matching the KCM batch-save path. This is the only other
-        // shape a staged entry can take: stageAssignmentEntry (the Overview /
-        // Monitor-state composite write) always records a mode, and
-        // stageFullClear is the only other producer, handled above. There is
-        // therefore no per-field flush path — an entry always carries either
-        // fullCleared or a mode.
+        // Explicit mode staging (Overview page) — setAssignmentEntry targets
+        // a full context triple, matching the KCM batch-save path.
         if (s.stagedMode.has_value()) {
             const int mode = *s.stagedMode;
             const QString snapping = s.snappingLayoutId.value_or(QString());

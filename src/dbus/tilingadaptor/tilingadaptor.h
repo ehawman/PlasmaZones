@@ -381,7 +381,8 @@ Q_SIGNALS:
      * @param tileRequests Typed list of TileRequestEntry structs, wire shape
      *        a(siiiissbbbssiiibsb): (windowId, x, y, width, height, zoneId,
      *        screenId, monocle, floating, windowedFullscreen, stacking,
-     *        scrollEdge, viewDelta, visualX, visualY, hasVisualPos, tabFrom)
+     *        scrollEdge, viewDelta, visualX, visualY, hasVisualPos, tabFrom,
+     *        viewImmediate)
      */
     void windowsTileRequested(const PhosphorProtocol::TileRequestList& tileRequests);
 

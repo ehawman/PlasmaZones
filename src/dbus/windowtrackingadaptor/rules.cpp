@@ -26,7 +26,6 @@
 #include <PhosphorSnapEngine/SnapEngine.h>
 #include <PhosphorSnapEngine/SnapState.h>
 #include <PhosphorTileEngine/AutotileEngine.h>
-#include <PhosphorWorkspaces/ActivityManager.h>
 #include <PhosphorZones/AssignmentEntry.h>
 #include <PhosphorZones/LayoutRegistry.h>
 #include <PhosphorRules/Rule.h>
@@ -121,6 +120,65 @@ void WindowTrackingAdaptor::ensureRuleEvaluator()
     m_ruleEvaluator = std::make_unique<PhosphorRules::RuleEvaluator>(m_ruleStore->ruleSet());
     m_ruleEvaluator->setTerminalActionScope(
         {QString(PhosphorRules::ActionType::Exclude), QString(PhosphorRules::ActionType::ExcludePlacement)});
+}
+
+QString WindowTrackingAdaptor::resolveScreenForWindow(const QString& windowId) const
+{
+    // Mode-neutral: the service's accessor is snap-only (it reads the owning
+    // SnapState), so on its own it returns empty for every tiling-tracked
+    // window and for any window that has not been placed yet. Fall through to
+    // each engine's own tracker, which is what lastActiveScreenName() already
+    // does for the focused window — the difference is that this resolves the
+    // screen of the window being ASKED about, never the focused one.
+    //
+    // Order is deliberate: the service first, so windows it already resolves
+    // keep the canonicalizing lookup (issue #628 composite-id skew) and nothing
+    // that resolves today changes. The engine fallbacks only fill cases that
+    // previously came back empty.
+    if (m_service) {
+        const QString fromService = m_service->screenForWindow(windowId);
+        if (!fromService.isEmpty()) {
+            return fromService;
+        }
+    }
+    if (m_snapEngine) {
+        const QString tracked = m_snapEngine->screenForTrackedWindow(windowId);
+        if (!tracked.isEmpty()) {
+            return tracked;
+        }
+    }
+    if (m_autotileEngine) {
+        const QString tracked = m_autotileEngine->screenForTrackedWindow(windowId);
+        if (!tracked.isEmpty()) {
+            return tracked;
+        }
+    }
+    if (m_scrollEngine) {
+        const QString tracked = m_scrollEngine->screenForTrackedWindow(windowId);
+        if (!tracked.isEmpty()) {
+            return tracked;
+        }
+    }
+    return QString();
+}
+
+std::optional<PhosphorRules::WindowQuery>
+WindowTrackingAdaptor::buildContextualRuleQuery(const QString& windowId, const QString& screenIdHint) const
+{
+    std::optional<PhosphorRules::WindowQuery> query = buildRuleQueryForWindow(m_windowRegistry, windowId, m_settings);
+    if (!query) {
+        return std::nullopt;
+    }
+    // Screen-derived context fields. WindowRegistry metadata carries no screen,
+    // so the trio can only be stamped here: the open path knows the screen the
+    // window is landing on (screenIdHint, which may be a route target that
+    // differs from where the window currently sits), and every other path reads
+    // the live screen-for-window resolution. An unresolvable screen stamps
+    // nothing, leaving the fields as buildRuleQueryForWindow left them rather
+    // than stamping a guess.
+    const QString screenId = screenIdHint.isEmpty() ? resolveScreenForWindow(windowId) : screenIdHint;
+    stampScreenContext(*query, screenId);
+    return query;
 }
 
 bool WindowTrackingAdaptor::shouldRestoreFloatedPosition(const QString& windowId,
@@ -307,14 +365,50 @@ bool WindowTrackingAdaptor::shouldUnfloatFallbackToZone(const QString& windowId,
     return globalDefault;
 }
 
-void WindowTrackingAdaptor::stampScreenAndMode(PhosphorRules::WindowQuery& query, const QString& windowId,
-                                               const QString& screenId)
+void WindowTrackingAdaptor::stampScreenContext(PhosphorRules::WindowQuery& query, const QString& screenId) const
 {
     if (screenId.isEmpty()) {
         return;
     }
     query.screenId = screenId;
     if (!m_layoutManager) {
+        return;
+    }
+    // ActiveLayout is the layout active on that SCREEN right now — the id
+    // assignmentIdForScreen resolves for the screen's current desktop and
+    // activity, which is the same id the windowless context cascade stamps and
+    // the same one the daemon publishes to the KWin effect. Keeping all three on
+    // one definition is the point: `ActiveLayout Equals <uuid>` has to mean the
+    // same thing whether it sits on a context rule, a daemon-resolved window
+    // rule, or an effect-resolved appearance rule.
+    //
+    // Deliberately NOT the window's own desktop/activity (contrast Mode below,
+    // which stampScreenAndMode resolves through the window's context). The
+    // effect resolves this field from a per-SCREEN cache the daemon publishes
+    // for each screen's current context and cannot do otherwise (it has no
+    // layout registry), so stamping the window's context here would make the
+    // identical leaf match on one side and not the other for any window sitting
+    // on a desktop other than the one its screen is showing. The trade-off is
+    // explicit: a window on desktop 2 whose screen currently shows desktop 1
+    // matches desktop 1's layout.
+    const int screenDesktop = currentDesktopForScreen(screenId);
+    query.activeLayout =
+        m_layoutManager->assignmentIdForScreen(screenId, screenDesktop, m_layoutManager->currentActivity());
+
+    // ScreenOrientation was dead here for exactly the reason ActiveLayout was:
+    // nothing stamped it on this side, and the effect resolves only APPEARANCE
+    // actions, so it never sees an open-path rule at all. The open-path actions
+    // are resolved here and nowhere else — a rule pairing one of them with a
+    // ScreenOrientation leaf matched nothing, and (the field being a
+    // non-optional context field) a negated leaf matched everything.
+    m_layoutManager->stampScreenOrientation(query, screenId);
+}
+
+void WindowTrackingAdaptor::stampScreenAndMode(PhosphorRules::WindowQuery& query, const QString& windowId,
+                                               const QString& screenId)
+{
+    stampScreenContext(query, screenId);
+    if (screenId.isEmpty() || !m_layoutManager) {
         return;
     }
     // The WINDOW's context, resolved through WindowContext's OWN accessors
@@ -352,8 +446,11 @@ bool WindowTrackingAdaptor::shouldFloatByRule(const QString& windowId, const QSt
     }
     // Pin the opening screen and the mode it resolves to; without them a rule
     // pairing ScreenId or Mode with Float never matches, a silent inertness
-    // since the rules editor offers exactly that pairing.
-    stampScreenAndMode(*query, windowId, screenId);
+    // since the rules editor offers exactly that pairing. An empty screenId is
+    // legal (the autotile float predicate is consulted mid-session through
+    // insertShouldFloat for already-tracked windows): resolve the window's
+    // screen from the service and the engine trackers before giving up.
+    stampScreenAndMode(*query, windowId, screenId.isEmpty() ? resolveScreenForWindow(windowId) : screenId);
 
     ensureRuleEvaluator();
     // UNCACHED, for the same reason scrollOpenRuleParams is: resolveCached is
@@ -537,7 +634,7 @@ QVariantMap WindowTrackingAdaptor::scrollOpenRuleParams(const QString& windowId,
     // them a user-authored open rule carrying a ScreenId or Mode condition
     // never matches, and those are the two conditions the settings editor
     // offers alongside the scrolling open actions.
-    query->screenId = screenId;
+    stampScreenContext(*query, screenId);
     query->mode = modeMatchToken(PhosphorZones::AssignmentEntry::Scrolling);
 
     ensureRuleEvaluator();

@@ -142,11 +142,11 @@ bool PlasmaZonesEffect::scrollParkedOffscreen(KWin::EffectWindow* w, const QStri
     // Ordered cheapest-first: the empty-map probe is the common-case exit on a
     // desktop with nothing parked, and the delta probe answers before the
     // predicate walk for every never-parked column.
-    if (!w || m_scrollVisualPos.isEmpty()) {
+    if (!w || m_scrollVisualDelta.isEmpty()) {
         return false;
     }
-    const auto vit = m_scrollVisualPos.constFind(windowId);
-    if (vit == m_scrollVisualPos.constEnd()) {
+    const auto vit = m_scrollVisualDelta.constFind(windowId);
+    if (vit == m_scrollVisualDelta.constEnd()) {
         return false;
     }
     KWin::LogicalOutput* const managed = scrollManagedOutputFor(w);

@@ -581,18 +581,48 @@ void PlasmaZonesEffect::slotWindowFloatingChanged(const QString& windowId, bool 
     // Without this, a subsequent float toggle's geometry restore would be skipped
     // because m_dragActivation.floatedWindowIds still has the entry from the original drag.
     if (!isFloating) {
-        m_dragActivation.floatedWindowIds.remove(windowId);
-        // An authoritative external unfloat moots any deferred
-        // unminimize→unfloat commit in either engine: the daemon has already
-        // unfloated (and re-snapped/retiled) the window — a user float toggle
-        // or rule action landing inside the animation grace — so the pending
-        // commit's unfloat would be redundant and snap's restore net would
-        // misread the post-unfloat daemon state as an orphaned window. Both
-        // engines' own commits consume their pending entry and minimize-float
-        // tracking BEFORE dispatching the unfloat, so this can never cancel
-        // the commit whose echo delivered this signal.
-        m_tilingHandler->removeMinimizeFloated(windowId);
-        m_snapHandler->removeMinimizeFloated(windowId);
+        m_dragActivation.floatedWindowIds.remove(liveWindowId);
+        // A visible external unfloat normally moots any deferred recovery in
+        // either engine. The daemon signal has no request generation, though,
+        // so an older hidden-unfloat echo can arrive after the window becomes
+        // visible. Preserve ownership while a recovery timer or confirmation
+        // query is active; that query provides the terminal daemon state.
+        // Mode teardown and a hidden snap-zone commit can legitimately clear
+        // the daemon's live float while the window is still minimized. The
+        // float is only the daemon-side occupancy mechanism; the effect-side
+        // marker still owns the later unminimize transition. Dropping it here
+        // loses that edge and leaves KWin restoring whichever geometry was last
+        // applied by the old mode. Genuine visible unfloats still clear both
+        // handlers below.
+        // liveWindowId / stillMinimized were resolved at the top of the
+        // function (the handler maps are keyed by the effect-side ids they
+        // claimed with).
+        const bool recoveryPending = m_tilingHandler->hasPendingUnminimizeUnfloat(liveWindowId)
+            || m_snapHandler->hasPendingUnminimizeUnfloat(liveWindowId)
+            || m_tilingHandler->hasUnfloatInFlight(liveWindowId) || m_snapHandler->hasUnfloatInFlight(liveWindowId);
+        if (stillMinimized || recoveryPending) {
+            qCDebug(lcEffect) << "Preserving minimize-float ownership across non-terminal unfloat:" << liveWindowId;
+            // Single-owner repair: preservation must never leave the marker in
+            // BOTH engines (a missed cross-mode adoption hop can). Resolve a
+            // dual hold to the window's current screen mode — the same rule
+            // every adoption site applies.
+            if (m_tilingHandler->isMinimizeFloated(liveWindowId) && m_snapHandler->isMinimizeFloated(liveWindowId)) {
+                QString ownerScreen = screenId;
+                if (ownerScreen.isEmpty() && liveForOwner) {
+                    ownerScreen = getWindowScreenId(liveForOwner);
+                }
+                qCWarning(lcEffect) << "Minimize-float marker held by BOTH engines for" << liveWindowId
+                                    << "— resolving to owner of screen" << ownerScreen;
+                if (m_tilingHandler->isManagedScreen(ownerScreen)) {
+                    m_snapHandler->removeMinimizeFloated(liveWindowId);
+                } else {
+                    m_tilingHandler->removeMinimizeFloated(liveWindowId);
+                }
+            }
+        } else {
+            m_tilingHandler->removeMinimizeFloated(liveWindowId);
+            m_snapHandler->removeMinimizeFloated(liveWindowId);
+        }
     } else {
         // clearWindowSnapped for this branch ran above, before the shed.
 

@@ -2242,9 +2242,10 @@ private:
 
     // Palette-following colours: resolve one of the theme-fallback roles from
     // the live application palette (with the ZoneDefaults alphas), falling back
-    // to the ConfigDefaults constants when no GUI application exists (headless
-    // config tools). The first four are the zone overlay's; DropIndicator is
-    // the scrolling drop target's, which takes the same palette Highlight but
+    // to the ConfigDefaults constants when the process cannot observe a palette
+    // — no GUI application (headless config tools), or a caller off the GUI
+    // thread. The first four are the zone overlay's; DropIndicator is the
+    // scrolling drop target's, which takes the same palette Highlight but
     // OPAQUE — its fill alpha comes from the opacity slider and its border has
     // no slider at all.
     enum class SystemColorRole {
@@ -2367,6 +2368,12 @@ private:
     // colour; they are separate slots because their stored sentinels are
     // independent, and the gate is per key, not per role.
     std::array<QColor, 6> m_paletteBaseline{};
+
+    // Last-announced "light" / "dark" token for the systemColorSchemeChanged
+    // signal, seeded from the live palette in trackSystemPaletteChanges so
+    // the first ApplicationPaletteChange only announces a real flip. Not a
+    // config value — it never touches the store or dirty tracking.
+    QString m_lastColorSchemeToken;
 
     static QString normalizeUuidString(const QString& uuidStr);
 

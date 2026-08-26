@@ -433,15 +433,11 @@ bool TilingHandler::notifyWindowAdded(KWin::EffectWindow* w, bool knownFreeFloat
 
     const QString windowId = m_effect->getWindowId(w);
 
-    // Window was already closed before we could notify open — skip (D-Bus
-    // ordering race). Consumed BEFORE the eligibility check so an entry
-    // whose racing add arrives ineligible doesn't strand in the set until
-    // the next daemon restart.
-    if (m_pendingCloses.remove(windowId)) {
-        return false;
-    }
-
-    if (!isEligibleForTilingNotify(w)) {
+    bool minimizedOnly = false;
+    if (!isEligibleForTilingNotify(w, &minimizedOnly)) {
+        if (knownFreeFloating && minimizedOnly && m_initialScreenQueryPending) {
+            m_pendingFreshWindows.insert(windowId);
+        }
         return false;
     }
 
@@ -450,7 +446,7 @@ bool TilingHandler::notifyWindowAdded(KWin::EffectWindow* w, bool knownFreeFloat
     }
 
     const QString screenId = m_effect->getWindowScreenId(w);
-    if (knownFreeFloating && m_initialScreenQueryPending && !m_autotileScreens.contains(screenId)) {
+    if (knownFreeFloating && m_initialScreenQueryPending && !m_managedScreens.contains(screenId)) {
         // Retain spawn provenance until the initial screen query reveals
         // whether this window belongs in its follow-up batch.
         m_pendingFreshWindows.insert(windowId);
@@ -458,6 +454,14 @@ bool TilingHandler::notifyWindowAdded(KWin::EffectWindow* w, bool knownFreeFloat
 
     // Only notify autotile daemon for windows on autotile screens
     if (m_managedScreens.contains(screenId)) {
+        // Consume the spawn-provenance marker UNCONDITIONALLY — a short-circuit
+        // (|| with remove second) would leave the entry behind whenever the
+        // caller already passed true, and a later RE-ADD that deliberately
+        // passes false would then flip to true off the stale entry.
+        const bool wasFresh = m_pendingFreshWindows.remove(windowId) > 0;
+        knownFreeFloating = knownFreeFloating || wasFresh;
+        m_notifiedWindows.insert(windowId);
+        m_notifiedWindowScreens[windowId] = screenId;
         // Save pre-autotile geometry BEFORE the daemon tiles the window.
         // Without this, a window launched directly into autotile has no saved
         // geometry — floating it would leave it at its tiled position instead
@@ -817,7 +821,7 @@ void TilingHandler::cleanupAutotileTracking(const QString& windowId)
     }
 }
 
-void TilingHandler::onWindowClosed(const QString& windowId, const QString& screenId, bool windowDestroyed)
+void TilingHandler::onWindowClosed(const QString& windowId, const QString& screenId)
 {
     // The spawn-provenance and deferred-route entries are cleared by
     // cleanupAutotileTracking, which owns them for every caller.

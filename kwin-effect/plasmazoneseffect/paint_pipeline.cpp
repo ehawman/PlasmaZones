@@ -871,8 +871,9 @@ void PlasmaZonesEffect::postPaintScreen()
             // column forever (backdropDue takes the focus exemption, so
             // m_animateFocusedOnly never saved it), and each repaint forced a
             // full invisible fold. The next tile batch that scrolls the
-            // column back damages via the visual-pos change (tiling.cpp pairs
-            // every change with addRepaintFull), so waking needs no driver.
+            // column back damages via the strip-relocation change (tiling.cpp
+            // pairs every change with addRepaintFull), so waking needs no
+            // driver.
             if (scrollParkedOffscreen(sw, it.key())) {
                 // Long-parked columns also surrender their GL targets — the
                 // composite pair, capture and backdrop are full-canvas RGBA8

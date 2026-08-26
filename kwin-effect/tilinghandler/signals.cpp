@@ -397,7 +397,7 @@ void TilingHandler::slotWindowFullScreenChanged(KWin::EffectWindow* w)
             // including the current desktop/activity).
             const QString currentScreen = m_effect->getWindowScreenId(w);
             if (m_managedScreens.contains(currentScreen)) {
-                notifyWindowAdded(w);
+                notifyWindowAdded(w, /*knownFreeFloating=*/true);
             }
             m_effect->updateAllDecorations();
             return;

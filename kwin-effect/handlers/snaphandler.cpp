@@ -71,6 +71,7 @@ void SnapHandler::markWindowSnapped(const QString& windowId, const QString& scre
     // (mirrors the autotile cross-screen-transfer cleanup in tiling.cpp).
     TilingStateHelpers::removeFromOtherScreens(m_border, windowId, screenId);
     TilingStateHelpers::addTiledOnScreen(m_border, screenId, windowId);
+    m_restartSnapCandidates.remove(windowId);
 
     // Title-bar (borderless) state is driven entirely by rules through
     // the effect's reconcileRuleHiddenTitleBar → DecorationManager path; this
@@ -91,6 +92,7 @@ void SnapHandler::clearWindowSnapped(const QString& windowId)
         return;
     }
     TilingStateHelpers::removeFromAllScreens(m_border, windowId);
+    m_restartSnapCandidates.remove(windowId);
     // A window that is no longer snap-managed occupies no zone. The zone cache
     // is the source of the IsSnapped / Zone rule-match fields, and several
     // unsnap paths (drag-out unsnap in particular) get their answer in the
@@ -132,7 +134,7 @@ void SnapHandler::clearSnapTracking()
         m_restartSnapCandidates.unite(it.value());
     }
     m_pendingUnminimizeUnfloat.cancelAll();
-    // BOTH deferred queues, matching AutotileHandler's clearAllPendingMinimizeFloats:
+    // BOTH deferred queues, matching TilingHandler's clearAllPendingMinimizeFloats:
     // this also runs on daemon LOSS (not just teardown), and a minimize→float
     // debounce armed just before the loss would otherwise still fire — its
     // isDaemonReady gate suppresses the D-Bus call but the callback would
@@ -154,6 +156,7 @@ void SnapHandler::onWindowClosed(const QString& windowId)
     // removeWindowDecoration is needed (the effect's close path drops the border
     // entry / shader redirect and the title bar dies with the window).
     TilingStateHelpers::removeFromAllScreens(m_border, windowId);
+    m_restartSnapCandidates.remove(windowId);
 }
 
 void SnapHandler::setFocusFollowsMouse(bool enabled)
@@ -416,7 +419,7 @@ bool SnapHandler::offerMinimizeEdge(KWin::EffectWindow* window, const QString& w
     // Mirror of handleMinimizeChanged's unminimize entry gate. See the
     // header doc: a transfer the gate would refuse must be reported to the
     // sender, not silently dropped.
-    if (m_effect->autotileHandler()->isAutotileScreen(screenId)) {
+    if (m_effect->tilingHandler()->isManagedScreen(screenId)) {
         return false;
     }
     handleMinimizeChanged(window, windowId, screenId, /*minimized=*/false);
@@ -428,7 +431,8 @@ void SnapHandler::handleMinimizeChanged(KWin::EffectWindow* window, const QStrin
 {
     // Snap-mode-only: the autotile handler runs its own snap-state / float-state
     // machine for autotile screens.
-    if (m_effect->tilingHandler()->isManagedScreen(screenId)) {
+    const bool autotileScreen = m_effect->tilingHandler()->isManagedScreen(screenId);
+    if (!minimized && autotileScreen) {
         return;
     }
 
@@ -451,10 +455,10 @@ void SnapHandler::handleMinimizeChanged(KWin::EffectWindow* window, const QStrin
                 // record snap has no release path for on this screen. The
                 // untiled marker routes the eventual unminimize through the
                 // immediate-commit path — the rect belongs to the other mode.
-                // Unguarded like this function's other autotileHandler()
-                // derefs: m_autotileHandler is declared before m_snapHandler
+                // Unguarded like this function's other tilingHandler()
+                // derefs: m_tilingHandler is declared before m_snapHandler
                 // on the effect, so it outlives every SnapHandler call.
-                m_effect->autotileHandler()->adoptMinimizeFloated(windowId, /*untiled=*/true);
+                m_effect->tilingHandler()->adoptMinimizeFloated(windowId, /*untiled=*/true);
             } else {
                 m_minimizeFloatedWindows.insert(windowId);
                 // Refund the retry budget on the countermand's snap-side
@@ -499,7 +503,7 @@ void SnapHandler::handleMinimizeChanged(KWin::EffectWindow* window, const QStrin
                 return;
             }
             const QString currentScreenId = m_effect->getWindowScreenId(live);
-            if (currentScreenId != screenId || m_effect->autotileHandler()->isAutotileScreen(currentScreenId)
+            if (currentScreenId != screenId || m_effect->tilingHandler()->isManagedScreen(currentScreenId)
                 || m_effect->isWindowFloating(windowId)) {
                 return;
             }
@@ -524,7 +528,7 @@ void SnapHandler::handleMinimizeChanged(KWin::EffectWindow* window, const QStrin
         if (!m_minimizeFloatedWindows.contains(windowId)) {
             // Adopt a minimize-float created by the AUTOTILE handler before
             // this screen swapped away from autotile — the mirror of the
-            // adoption in AutotileHandler::slotWindowMinimizedChanged, and
+            // adoption in TilingHandler::slotWindowMinimizedChanged, and
             // for the same reason: ownership must follow the screen's
             // current mode or the unminimize leaves the window floating
             // until the next mode toggle. removeMinimizeFloated also cancels
@@ -603,13 +607,19 @@ void SnapHandler::handleMinimizeChanged(KWin::EffectWindow* window, const QStrin
             }
             const QString currentScreenId = m_effect->getWindowScreenId(fw);
             if (m_effect->tilingHandler()->isManagedScreen(currentScreenId)) {
-                // The screen flipped to autotile during the grace; that
-                // engine's own minimize-float machine owns the window now.
-                // The m_minimizeFloatedWindows entry is deliberately LEFT in
-                // place (mirroring the autotile twin's symmetric bail): the
-                // window is still floating daemon-side, and the entry drains
-                // on close via removeMinimizeFloated.
-                qCDebug(lcEffect) << "Snap: deferred unfloat screen became autotile, skipping:" << windowId;
+                // The unminimize edge already happened, so waiting for another
+                // edge would strand the suspension permanently. Transfer the
+                // commit to the handler that owns the screen now; its adoption
+                // path removes our marker and tiles immediately.
+                qCInfo(lcEffect) << "Snap: deferred unfloat screen became autotile, transferring:" << windowId;
+                if (!m_effect->tilingHandler()->offerMinimizeEdge(fw)) {
+                    // Receiver's entry gates refused (window became
+                    // unhandleable or the screen set moved again). The edge
+                    // is spent, so re-arm from our side — ownership stayed
+                    // here.
+                    qCInfo(lcEffect) << "Snap: autotile refused transferred edge, re-arming retry:" << windowId;
+                    scheduleUnminimizeUnfloatRetry(windowId);
+                }
                 return;
             }
             if (!m_minimizeFloatedWindows.contains(windowId)) {
@@ -793,8 +803,8 @@ void SnapHandler::scheduleUnminimizeUnfloatRetry(const QString& windowId)
         if (!m_minimizeFloatedWindows.contains(windowId)) {
             return;
         }
-        if (m_effect->autotileHandler()->isAutotileScreen(screenId)) {
-            if (!m_effect->autotileHandler()->offerMinimizeEdge(safeWindow.data())) {
+        if (m_effect->tilingHandler()->isManagedScreen(screenId)) {
+            if (!m_effect->tilingHandler()->offerMinimizeEdge(safeWindow.data())) {
                 // Same re-arm contract as the deferred-commit transfer above.
                 qCInfo(lcEffect) << "Snap: autotile refused retry transfer, re-arming:" << windowId;
                 scheduleUnminimizeUnfloatRetry(windowId);

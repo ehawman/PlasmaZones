@@ -322,7 +322,7 @@ void PlasmaZonesEffect::updateWindowDecoration(const QString& windowId, KWin::Ef
     // on the Decoration → Shell page is the whole opt-in.
     const bool isShellSurface = PhosphorSurfaceShaders::decorationPathIsBaselineIsolated(surfacePath);
     const std::optional<ResolvedDecorationChain> ruleChain =
-        isShellSurface ? std::nullopt : resolveDecorationChain(resolveRuleActions(w, windowId));
+        isShellSurface ? std::nullopt : resolveDecorationChain(resolveRuleActions(w, windowId, &sharedQuery));
     if (ruleChain) {
         userPacks = ruleChain->chain;
     }

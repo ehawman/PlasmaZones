@@ -127,7 +127,7 @@ public:
     /// nothing else repaints it away), so the strip lands exactly on the
     /// committed geometry. The accumulator still moves so a later discrete
     /// scroll's leg starts from the true committed view.
-    void applyImmediateDelta(KWin::LogicalOutput* output, int deltaX);
+    void applyImmediateDelta(KWin::LogicalOutput* output, int deltaIn, PhosphorProtocol::ScrollAxis axis);
 
     /// Paint translation for a window carried by @p output's view, in logical
     /// pixels, already resolved onto that output's own strip axis so a caller

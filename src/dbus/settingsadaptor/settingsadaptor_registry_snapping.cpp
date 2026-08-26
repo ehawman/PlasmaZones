@@ -190,7 +190,7 @@ void SettingsAdaptor::initializeRegistrySnapping()
         m_settings->setSnapAssistTriggers(v.toList());
         return true;
     };
-    m_schemas[QStringLiteral("snapAssistTriggers")] = QStringLiteral("stringlist");
+    m_schemas[QStringLiteral("snapAssistTriggers")] = QStringLiteral("maplist");
     REGISTER_INT_SETTING("snapAssistGraceMs", snapAssistGraceMs, setSnapAssistGraceMs)
 
     // Default layout

@@ -576,7 +576,8 @@ bool PlasmaZonesEffect::isExcludedBySnappingRule(KWin::EffectWindow* w,
     return m_snappingExclusionEvaluator.resolveCached(windowId, query()).isExcluded();
 }
 
-bool PlasmaZonesEffect::isExcludedByDecorationRule(KWin::EffectWindow* w) const
+bool PlasmaZonesEffect::isExcludedByDecorationRule(KWin::EffectWindow* w,
+                                                   std::optional<PhosphorRules::WindowQuery>* sharedQuery) const
 {
     // Mirrors isExcludedBySnappingRule over the decoration slice (Exclude ∪
     // ExcludeDecorations): empty-slice fast path, then the per-window verdict
@@ -587,15 +588,30 @@ bool PlasmaZonesEffect::isExcludedByDecorationRule(KWin::EffectWindow* w) const
     if (m_decorationExclusionRuleSet.isEmpty()) {
         return false;
     }
+    // Caller-owned memoisation slot, identical to the snapping twin above: a
+    // miss builds the query INTO the slot so shouldDecorateWindow's caller
+    // (updateWindowDecoration) reuses that build for its own resolveRuleActions
+    // pass instead of walking the ~30 accessors a second time for the same
+    // window. Safe to share because both sides build through the very same
+    // `ruleQuery(w)`, so the memoised value is the query the other would have
+    // constructed for itself.
+    std::optional<PhosphorRules::WindowQuery> localQuery;
+    std::optional<PhosphorRules::WindowQuery>& slot = sharedQuery ? *sharedQuery : localQuery;
+    const auto query = [&]() -> const PhosphorRules::WindowQuery& {
+        if (!slot) {
+            slot = ruleQuery(w);
+        }
+        return *slot;
+    };
     const QString windowId = getWindowId(w);
     if (windowId.isEmpty()) {
-        return m_decorationExclusionEvaluator.resolve(ruleQuery(w)).isExcluded();
+        return m_decorationExclusionEvaluator.resolve(query()).isExcluded();
     }
     if (std::optional<PhosphorRules::ResolvedActions> cached =
             m_decorationExclusionEvaluator.resolveCachedIfPresent(windowId)) {
         return cached->isExcluded();
     }
-    return m_decorationExclusionEvaluator.resolveCached(windowId, ruleQuery(w)).isExcluded();
+    return m_decorationExclusionEvaluator.resolveCached(windowId, query()).isExcluded();
 }
 
 bool PlasmaZonesEffect::shouldAnimateWindow(KWin::EffectWindow* w,
@@ -871,7 +887,12 @@ bool PlasmaZonesEffect::shouldDecorateWindow(KWin::EffectWindow* w,
     // ExcludeDecorations strips only decorations, and the scoped
     // ExcludePlacement (which lives in the SNAPPING slice, not this one)
     // deliberately leaves decorations alone.
-    if (isExcludedByDecorationRule(w)) {
+    // Forward the caller's memoisation slot: this gate is the ONLY consumer of
+    // a WindowQuery inside this function, so forwarding here is what makes the
+    // slot live. Without it the parameter is inert and updateWindowDecoration's
+    // resolveRuleActions rebuilds the same ~30-accessor query it was meant to
+    // reuse.
+    if (isExcludedByDecorationRule(w, sharedQuery)) {
         return false;
     }
 
@@ -1040,6 +1061,9 @@ bool PlasmaZonesEffect::hasOtherWindowOfClassWithDifferentPid(KWin::EffectWindow
         // window-open over the whole stacking order (the O(N²) query-build
         // case the cache comment names). Both are pure rejects, so the
         // order is behaviour-neutral.
+        if (other->pid() <= 0) {
+            continue; // Unknown-pid sentinel — cannot discriminate against it either.
+        }
         if (other->windowClass() != windowClass || other->pid() == windowPid) {
             continue;
         }

@@ -275,24 +275,23 @@ private:
      *        so QML `PhosphorMotionAnimation { profile: "<path>" }` resolves
      *        to the user's active animation settings and live-updates on edit.
      *
-     * Scans the XDG `plasmazones/curves` and `plasmazones/profiles`
-     * directories for user-authored definitions and installs live-reload
-     * watchers (via constructAnimationLoaders); seeds the shell animation
-     * family defaults (`seedShellAnimationFamilies`) and installs their
-     * owner tag as the registry's low-precedence tag so seed entries never
-     * ship in the published motion tree; publishes the three QML statics
+     * Scans the XDG `plasmazones/curves` and `plasmazones/profiles` directories
+     * for user-authored definitions and installs live-reload watchers (via
+     * constructAnimationLoaders); seeds the shell animation family defaults
+     * (`seedShellAnimationFamilies`) and installs their owner tag as the
+     * registry's low-precedence tag so seed entries never ship in the published
+     * motion tree; publishes the three QML statics
      * (`PhosphorCurve::setDefaultRegistry`,
      * `PhosphorProfileRegistry::setDefaultRegistry`,
      * `QtQuickClockManager::setDefaultManager`) that `stop()` clears; and
-     * registers the daemon's active animation Profile under the
-     * settings-driven path set — `ProfilePaths::Global` today
-     * (kSettingsDrivenProfilePaths) — with every other path resolving
-     * through inheritance.
+     * registers the daemon's active animation Profile under the settings-driven
+     * path set — `ProfilePaths::Global` today (kSettingsDrivenProfilePaths) —
+     * with every other path resolving through inheritance.
      *
      * Live updates route through the coalescing 0 ms trampoline
      * `requestAnimationProfilePublish`: `Settings::animationProfileChanged`,
-     * `ProfileLoader::profilesChanged`, and `CurveLoader::curvesChanged` all
-     * arm it, and the publish re-registers only when the registry observes a
+     * `ProfileLoader::profilesChanged`, and `CurveLoader::curvesChanged` all arm
+     * it, and the publish re-registers only when the registry observes a
      * value-or-owner change.
      */
     void setupAnimationProfiles();
@@ -582,10 +581,13 @@ private:
     void seedAutotileOrderForScreen(const QString& screenId);
 
     /**
-     * @brief Flip every autotile assignment to Snapping; restore each screen's
-     *        saved snap layout; reset autotile-floating state. Caller is
-     *        responsible for the post-conditioning calls
-     *        (updateEngineScreens, updateLayoutFilter, snap resnap).
+     * @brief Flip every autotile assignment to Snapping and restore each
+     *        screen's saved snap layout. Caller is responsible for the
+     *        post-conditioning calls (updateEngineScreens, updateLayoutFilter,
+     *        snap resnap). Clears no autotile-floating state of its own: each
+     *        window's cross-mode float lives only in its unified WindowPlacement
+     *        record, which the resnap at the call site consumes (see the tail
+     *        comment in autotile.cpp).
      */
     void handleAutotileDisabled();
 
@@ -613,11 +615,13 @@ private:
      * @brief Pre-save snap-mode floating state before entering a tiling mode
      *
      * Captures each floating window's placement into its unified
-     * WindowPlacement record (captureWindowPlacement — there is no parallel
-     * saved-float set), so the snap slot survives the autotile or scrolling
-     * session and the release handler can restore it. When screenId is
-     * provided, only windows on that screen are captured; empty captures
-     * all floating windows (global enable). Idempotent.
+     * WindowPlacement record (captureWindowPlacement — the record's snap slot
+     * plus shared free geometry are the single source of truth; there is no
+     * parallel saved-float set), so the snap slot survives the autotile or
+     * scrolling session and the release handler can restore it. When screenId
+     * is provided, only windows on that screen are captured; empty captures
+     * all floating windows (global enable). Idempotent — content-identical
+     * captures no-op.
      */
     void presaveSnapFloats(const QString& screenId = QString());
     /// Shared windowsReleased handler for both tiling-family engines:
@@ -724,13 +728,18 @@ private:
     /**
      * @brief React to a rule change that may have altered active assignments.
      *
-     * The unified rule store emits rulesChanged on any rule edit, but only a
-     * change to the ACTIVE context's resolved assignment needs windows moved.
-     * Diffs each screen's resolved assignment id against the snapshot; for the
-     * screens that changed, retiles autotile screens (updateEngineScreens
-     * self-diffs) and drives the legacy resnap/OSD path via the LayoutAdaptor
-     * (markScreensChanged + applyAssignmentChanges). A no-op when nothing
-     * assignment-affecting changed (appearance / exclude / lock edits, etc.).
+     * The rule store emits rulesChanged on any edit, but only a change to the
+     * ACTIVE context's resolved assignment needs windows moved, so the screens
+     * the diff reports drive the legacy resnap/OSD path via
+     * LayoutAdaptor::applyAssignmentChangesFor, which carries that set
+     * explicitly rather than staging into the bus client's save-batch buffer.
+     * updateEngineScreens() runs on EVERY call regardless: gap and
+     * tiling-parameter rules move tiled geometry without moving any assignment
+     * id, and it force-retiles the already-active autotile screens for exactly
+     * that case. Only the resnap / OSD apply is gated on the diff result.
+     * Suppressed while @ref m_suppressAssignmentReconcile is set, so this
+     * file's own bulk assignment writers can flip N rules without a full
+     * reconcile per rule.
      */
     void reconcileActiveAssignments();
 
@@ -1481,6 +1490,11 @@ private:
     // screens a rule edit actually moved; refreshed on context switches and
     // after any apply so a later edit doesn't falsely re-resnap. See
     // reconcileActiveAssignments / diffActiveAssignments.
+    //
+    // This map is also the SOURCE of the LayoutAdaptor's published mirror: every
+    // diffActiveAssignments hands it to publishActiveAssignments, which is what
+    // getActiveLayoutsForScreens returns and what activeLayoutForScreenChanged
+    // reports. Writing it outside that function would desync the bus view.
     QHash<QString, ActiveAssignmentSnapshot> m_activeAssignmentByScreen;
 
     /// Per effective screen, the scrolling template id the LAST OSD card shown
@@ -1517,6 +1531,14 @@ private:
     // it can recreate QQuickWindows while the palette-change event that
     // triggered it is still being delivered.
     bool m_colorSchemeRefreshPending = false;
+
+    // Raised (RAII, via QScopedValueRollback) around the bulk assignment writes
+    // in autotile.cpp so reconcileActiveAssignments early-returns instead of
+    // running a full reconcile per flipped rule over a half-written set. Scoped
+    // to that ONE consumer deliberately: the rule store stays unblocked so the
+    // exclude refilter, overlay refresh, Settings::onRuleStoreChanged and the
+    // RuleAdaptor D-Bus relay still observe the edit.
+    bool m_suppressAssignmentReconcile = false;
 
     // Last observed tiled-window count per screen, tracked so the engine's
     // placementChanged stream only re-resolves the per-screen tiling algorithm

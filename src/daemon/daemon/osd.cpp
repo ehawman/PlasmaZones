@@ -214,7 +214,9 @@ void Daemon::showOverlay()
     }
     // Per-screen autotile exclusion is handled by OverlayService::initializeOverlay()
     // via m_excludedScreens (set in updateEngineScreens)
-    m_overlayService->show();
+    if (m_overlayService) {
+        m_overlayService->show();
+    }
 }
 
 void Daemon::hideOverlay()

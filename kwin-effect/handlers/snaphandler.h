@@ -167,7 +167,12 @@ public:
     // ── Snap minimize-float (mirrors TilingHandler's minimize→float machine) ──
     /// Drive the snap-mode minimize→float state machine: on a snapping-mode
     /// screen, float a window when it minimizes and unfloat it when it
-    /// unminimizes (autotile screens run TilingHandler's own machine). When
+    /// unminimizes. The autotile-screen gate is DIRECTION-ASYMMETRIC by
+    /// design: a MINIMIZE on an autotile screen bails outright (that screen's
+    /// machine owns the float), but an UNMINIMIZE on an autotile screen is
+    /// NOT gated at entry — the adoption/transfer paths below must still run
+    /// for a float this handler owns from before the screen's mode flipped.
+    /// When
     /// unminimizing a window this session minimize-floated, it also retries
     /// snap restore if the daemon tracks the window as neither snapped nor
     /// floating — every restore pass (daemon-ready, pendingRestoresAvailable)
@@ -189,20 +194,44 @@ public:
     void handleMinimizeChanged(KWin::EffectWindow* window, const QString& windowId, const QString& screenId,
                                bool minimized);
     /// Cross-mode transfer entry point over handleMinimizeChanged's
-    /// unminimize path (mirror of AutotileHandler::offerMinimizeEdge).
+    /// unminimize path (mirror of TilingHandler::offerMinimizeEdge).
     /// Returns false when the entry gate would refuse the window (the screen
     /// moved back under autotile) WITHOUT forwarding; true after forwarding.
-    /// AutotileHandler's became-snap hand-offs must use this so a refused
+    /// TilingHandler's became-snap hand-offs must use this so a refused
     /// transfer re-arms on the sender instead of stranding the suspension.
     bool offerMinimizeEdge(KWin::EffectWindow* window, const QString& windowId, const QString& screenId);
     void retryVisibleMinimizeFloats();
 
-    /// Drop @p windowId from the minimize-float set and cancel any deferred
-    /// unfloat commit. Returns true if it was present. Two callers, two
-    /// reasons (mirrors TilingHandler::removeMinimizeFloated): the close
-    /// path (a grace timer must never fire against a destroyed window) and
-    /// the daemon's windowFloatingChanged(false) echo (an authoritative
-    /// external unfloat moots the deferred commit).
+    /// Whether snap owns a temporary minimize-float for @p windowId.
+    bool isMinimizeFloated(const QString& windowId) const
+    {
+        return m_minimizeFloatedWindows.contains(windowId) || m_unfloatInFlight.contains(windowId);
+    }
+
+    /// Take ownership of a minimize-float relinquished by the autotile
+    /// handler (cross-screen move of a still-minimized window onto a
+    /// snap-mode screen): the unminimize edge on that screen must find an
+    /// owner or the window stays floating until the next mode toggle.
+    void adoptMinimizeFloated(const QString& windowId)
+    {
+        m_minimizeFloatedWindows.insert(windowId);
+    }
+
+    /// Retry-budget hand-off — see TilingHandler's twin for rationale.
+    int unfloatRetryBudgetUsed(const QString& windowId) const
+    {
+        return m_unfloatRetryAttempts.value(windowId);
+    }
+    void seedUnfloatRetryBudget(const QString& windowId, int attemptsUsed)
+    {
+        if (attemptsUsed > m_unfloatRetryAttempts.value(windowId)) {
+            m_unfloatRetryAttempts.insert(windowId, attemptsUsed);
+        }
+    }
+
+    /// Drop @p windowId from the minimize-float set and cancel either deferred
+    /// edge. Returns true if it was present. Used by close cleanup,
+    /// authoritative visible unfloat, and cross-mode adoption.
     bool removeMinimizeFloated(const QString& windowId)
     {
         cancelPendingMinimizeFloat(windowId);

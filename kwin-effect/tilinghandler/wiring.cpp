@@ -171,7 +171,7 @@ void TilingHandler::loadSettings()
                 // transition handling — the raw assignment below would clobber it
                 // with the older snapshot.
                 if (m_screensSignalGeneration != generationAtDispatch) {
-                    qCDebug(lcEffect) << "Autotile screens: property reply superseded by a live signal, discarding";
+                    qCDebug(lcEffect) << "Managed screens: property reply superseded by a live signal, discarding";
                     completeDeferredWindowRoutes();
                     return;
                 }
@@ -218,15 +218,35 @@ void TilingHandler::loadSettings()
                         }
                     }
                     qCInfo(lcEffect) << "Loaded managed screens:" << m_managedScreens;
+                    const QSet<QString> completedDeferredRoutes = completeDeferredWindowRoutes();
 
                     if (!published.isEmpty()) {
                         const auto windows = KWin::effects->stackingOrder();
+                        QList<KWin::EffectWindow*> batchWindows;
+                        batchWindows.reserve(windows.size());
+                        for (KWin::EffectWindow* window : windows) {
+                            // isDeleted: close-grabbed dying windows linger in
+                            // the stacking order — getWindowId on them would
+                            // re-pollute the scrubbed id caches before the
+                            // batch's own guards run.
+                            if (window && !window->isDeleted()
+                                && !completedDeferredRoutes.contains(m_effect->getWindowId(window))) {
+                                batchWindows.append(window);
+                            }
+                        }
                         // Batch-notify all windows on managed screens in one D-Bus call
                         // instead of per-window windowOpened round-trips.
-                        notifyWindowsAddedBatch(windows, published, /*resetNotified=*/true);
+                        notifyWindowsAddedBatch(batchWindows, published, /*resetNotified=*/true,
+                                                /*enteringAutotile=*/false);
                     }
                 } else {
                     qCDebug(lcEffect) << "Managed screens: query failed, daemon may not be running";
+                    completeDeferredWindowRoutes();
+                }
+                // Guarded: m_snapHandler is declared after m_tilingHandler
+                // and destroyed first during effect teardown.
+                if (SnapHandler* snap = m_effect->snapHandler()) {
+                    snap->retryVisibleMinimizeFloats();
                 }
             });
 

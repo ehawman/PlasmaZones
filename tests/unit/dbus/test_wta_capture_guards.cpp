@@ -265,8 +265,8 @@ private Q_SLOTS:
                                               &parent);
         snap = std::make_unique<SnapEngine>(m_layoutManager, wta->service(), m_zoneDetector, nullptr, nullptr);
         wta->service()->setSnapState(snap->snapState());
-        wta->service()->setSnapEngine(snap);
-        wta->setEngines(snap, &tileEngine, nullptr);
+        wta->service()->setSnapEngine(snap.get());
+        wta->setEngines(snap.get(), &tileEngine, nullptr);
 
         const QString windowId = QStringLiteral("ghostty|inst-tile");
         const QString screenId = QStringLiteral("DP-1");
@@ -300,7 +300,7 @@ private Q_SLOTS:
         QVERIFY(rec);
         QCOMPARE(rec->freeGeometryFor(screenId), movedFrame);
 
-        wta->setEngines(snap, nullptr, nullptr);
+        wta->setEngines(snap.get(), nullptr, nullptr);
         wta->service()->setSnapState(nullptr);
         wta->service()->setSnapEngine(nullptr);
         snap.reset();
@@ -332,8 +332,8 @@ private Q_SLOTS:
                                               &parent);
         snap = std::make_unique<SnapEngine>(m_layoutManager, wta->service(), m_zoneDetector, nullptr, nullptr);
         wta->service()->setSnapState(snap->snapState());
-        wta->service()->setSnapEngine(snap);
-        wta->setEngines(snap, nullptr, nullptr);
+        wta->service()->setSnapEngine(snap.get());
+        wta->setEngines(snap.get(), nullptr, nullptr);
 
         const QString windowId = QStringLiteral("app|handoff");
         const QString appId = wta->service()->currentAppIdFor(windowId);
@@ -697,8 +697,8 @@ private Q_SLOTS:
                                               &parent);
         snap = std::make_unique<SnapEngine>(m_layoutManager, wta->service(), m_zoneDetector, nullptr, nullptr);
         wta->service()->setSnapState(snap->snapState());
-        wta->service()->setSnapEngine(snap);
-        wta->setEngines(snap, &tileEngine, nullptr);
+        wta->service()->setSnapEngine(snap.get());
+        wta->setEngines(snap.get(), &tileEngine, nullptr);
 
         const QString windowId = QStringLiteral("app|closed-on-tile");
         const QString screenId = QStringLiteral("DP-1");
@@ -731,7 +731,7 @@ private Q_SLOTS:
         QVERIFY(rec);
         QCOMPARE(rec->freeGeometryFor(screenId), freeFrame);
 
-        wta->setEngines(snap, nullptr, nullptr);
+        wta->setEngines(snap.get(), nullptr, nullptr);
         wta->service()->setSnapState(nullptr);
         wta->service()->setSnapEngine(nullptr);
         snap.reset();

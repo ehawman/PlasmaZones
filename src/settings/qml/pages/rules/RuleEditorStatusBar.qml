@@ -105,7 +105,7 @@ ColumnLayout {
                 // token.
                 var name = issue.actionLabel && issue.actionLabel.length > 0 ? issue.actionLabel : issue.actionType;
                 if (issue.code === 1) {
-                    lines.push("• " + i18n("Action “%1” may not take effect because this rule also excludes the window. Put the exclusion on a separate rule.", issue.actionType));
+                    lines.push("• " + i18n("Action “%1” may not take effect because this rule also has an exclusion that stops the rest of the rule from applying. Put the exclusion on a separate rule.", name));
                 } else if (issue.code === 2) {
                     lines.push("• " + i18n("Action “%1” is a duplicate. An earlier action of the same type on this rule already sets it, so only one of them takes effect.", name));
                 } else if (issue.code === 3) {

@@ -238,7 +238,7 @@ void WindowTrackingAdaptor::captureWindowPlacement(const QString& windowId, cons
             const bool unmanagedState = (slot.state == PhosphorEngine::WindowPlacement::stateFloating())
                 && !m_service->isWindowEngineTiled(windowId);
             if (unmanagedState) {
-                const QRect frame = frameGeometry(windowId);
+                const QRect frame = m_frameGeometry.value(shadowWindowId(windowId));
                 if (frame.isValid()) {
                     // Screen key for the shared free/float geometry. The owning engine
                     // normally reports the window's screen, but a FLOATING window whose
@@ -347,8 +347,10 @@ void WindowTrackingAdaptor::captureWindowPlacement(const QString& windowId, cons
     // record the float-back there so the next open restores to the right monitor.
     // Scoped to the engine-miss path so a normally-tracked close (an engine captured
     // above and returned) is never second-guessed.
-    if (!authoritativeScreen.isEmpty() && m_service && !m_service->isWindowEngineTiled(windowId)) {
-        const QRect frame = frameGeometry(windowId);
+    // No m_service re-check: the entry guard at the top of this function
+    // already established it.
+    if (!authoritativeScreen.isEmpty() && !m_service->isWindowEngineTiled(windowId)) {
+        const QRect frame = m_frameGeometry.value(shadowWindowId(windowId));
         // Same tile-rect poison guard as the primary capture path (see the
         // helper doc): a window tiled by autotile, handed off, and closed
         // before ever being repositioned still sits on its tile rect —
@@ -500,6 +502,11 @@ void WindowTrackingAdaptor::windowScreenChanged(const QString& windowId, const Q
         ctx.minSize = source ? source->windowMinimumSize(windowId) : QSize();
         const bool adopted = WindowTrackingInternal::guardedHandoff(source, dest, ctx, trackedScreen);
         if (adopted) {
+            // No windowStateChanged "screen_changed" entry here, unlike the
+            // snapped branch below: the receive path's windowFloatingChanged
+            // relay already carries the DESTINATION screen to subscribers, so a
+            // second push would be redundant; anything else about a floating
+            // window's screen is pull-resolved (screenForWindow) on demand.
             qCInfo(lcDbusWindow) << "windowScreenChanged: floating window" << windowId << "moved from" << trackedScreen
                                  << "to" << newScreenId << "- handoff complete";
         }
@@ -623,16 +630,8 @@ void WindowTrackingAdaptor::windowClosed(const QString& windowId, int windowKind
     }
     captureWindowPlacement(windowId, closeScreen);
 
-    // Drop frame-geometry shadow entry for this window, in the map's
-    // canonical key space. Must run before the registry's canonical release
-    // below, which drops the translation.
-    m_frameGeometry.remove(canonicalWindowId(windowId));
-    // Drop the last-broadcast floating state for this window — BOTH key
-    // forms: the engine relays feed this map canonical ids, and for a
-    // class-mutating app the raw close id differs. Must run before the
-    // registry's canonical release below drops the translation.
-    m_broadcastFloating.remove(windowId);
-    m_broadcastFloating.remove(m_service->canonicalizeForLookup(windowId));
+    // Session-transient suspension-float classification dies with the window.
+    m_service->clearSuspensionFloat(windowId);
 
     m_service->windowClosed(windowId, kind);
 
@@ -928,7 +927,7 @@ void WindowTrackingAdaptor::setFrameGeometry(const QString& windowId, int x, int
     // ids on the engine-relay path — a raw key would make that capture miss
     // the frame for a class-mutating app (Electron/CEF) and silently drop its
     // float-back geometry. Every read canonicalizes to match.
-    m_frameGeometry[canonicalWindowId(windowId)] = QRect(x, y, width, height);
+    m_frameGeometry[shadowWindowId(windowId)] = QRect(x, y, width, height);
 }
 
 void WindowTrackingAdaptor::notifyWindowResized(const QString& windowId, int oldX, int oldY, int oldWidth,
@@ -948,7 +947,7 @@ void WindowTrackingAdaptor::notifyWindowResized(const QString& windowId, int old
     const QRect newFrame(newX, newY, newWidth, newHeight);
     // Keep the frame shadow in sync with the committed geometry, in the
     // map's canonical key space (see setFrameGeometry).
-    m_frameGeometry[canonicalWindowId(windowId)] = newFrame;
+    m_frameGeometry[shadowWindowId(windowId)] = newFrame;
 
     const QRect oldFrame(oldX, oldY, oldWidth, oldHeight);
     // Scroll strips reconcile the interactive resize into the column's
@@ -1051,14 +1050,20 @@ void WindowTrackingAdaptor::pruneStaleWindows(const QStringList& aliveWindowIds)
         return;
     }
     const QSet<QString> alive(aliveWindowIds.begin(), aliveWindowIds.end());
-    // Canonical view of the same set, for maps keyed on CANONICAL ids (the
-    // engine relays feed relayWindowFloatingChanged canonical ids, so
-    // m_broadcastFloating must be swept in that key space — a raw sweep
-    // would erase a class-mutating app's dedup entry every pass and the
-    // next relay would re-broadcast an unchanged float state).
+    // Instance-keyed view of the same set, for the shadow maps keyed on
+    // CANONICAL ids (the engine relays feed relayWindowFloatingChanged
+    // canonical ids, so m_broadcastFloating must be swept in a key space that
+    // survives a class rename — a raw sweep would erase a class-mutating
+    // app's dedup entry every pass and the next relay would re-broadcast an
+    // unchanged float state).
+    QSet<QString> aliveInstances;
+    aliveInstances.reserve(aliveWindowIds.size());
+    // Canonical view of the same set, for the ENGINE prunes: the engines key
+    // their internal maps on canonical ids (see the loop below).
     QSet<QString> canonicalAlive;
     canonicalAlive.reserve(aliveWindowIds.size());
     for (const QString& id : aliveWindowIds) {
+        aliveInstances.insert(PhosphorIdentity::WindowId::extractInstanceId(id));
         canonicalAlive.insert(m_service->canonicalizeForLookup(id));
     }
     if (!m_lastActiveWindowId.isEmpty()
@@ -1109,8 +1114,8 @@ void WindowTrackingAdaptor::pruneStaleWindows(const QStringList& aliveWindowIds)
     // crash, lost D-Bus call), the entry would otherwise leak forever.
     // The effect calls pruneStaleWindows precisely for this defensive
     // case — extend the same alive-set filter to m_frameGeometry. The map is
-    // keyed on canonical ids, so it is swept against canonicalAlive: a raw
-    // sweep would erase a class-mutating app's live entry every pass.
+    // keyed on canonical ids, so it is swept in the instance-id key space: a
+    // raw sweep would erase a class-mutating app's live entry every pass.
     int frameGeoPruned = 0;
     for (auto it = m_frameGeometry.begin(); it != m_frameGeometry.end();) {
         if (!aliveInstances.contains(PhosphorIdentity::WindowId::extractInstanceId(it.key()))) {
@@ -1137,7 +1142,7 @@ void WindowTrackingAdaptor::pruneStaleWindows(const QStringList& aliveWindowIds)
     // would otherwise leak if the window died without a windowClosed signal.
     // Not persisted, so it does not feed the save-scheduling decision below.
     for (auto it = m_broadcastFloating.begin(); it != m_broadcastFloating.end();) {
-        if (!alive.contains(it.key()) && !canonicalAlive.contains(it.key())) {
+        if (!aliveInstances.contains(PhosphorIdentity::WindowId::extractInstanceId(it.key()))) {
             it = m_broadcastFloating.erase(it);
         } else {
             ++it;

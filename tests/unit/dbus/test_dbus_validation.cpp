@@ -475,9 +475,18 @@ private Q_SLOTS:
     void dragBypassReason_wireRoundTrip_all()
     {
         // Every enum value must round-trip through the wire format.
-        for (auto r : {PhosphorProtocol::DragBypassReason::None, PhosphorProtocol::DragBypassReason::EngineOwnedScreen,
-                       PhosphorProtocol::DragBypassReason::SnappingDisabled,
-                       PhosphorProtocol::DragBypassReason::ContextDisabled}) {
+        const QVector<PhosphorProtocol::DragBypassReason> all{
+            PhosphorProtocol::DragBypassReason::None,
+            PhosphorProtocol::DragBypassReason::EngineOwnedScreen,
+            PhosphorProtocol::DragBypassReason::SnappingDisabled,
+            PhosphorProtocol::DragBypassReason::ContextDisabled,
+            PhosphorProtocol::DragBypassReason::LayoutSuppressed,
+        };
+        // Coverage guard: this list is hand-maintained, so pin it against the
+        // declared value count — a new enumerator then fails here instead of
+        // silently shipping without round-trip coverage.
+        QCOMPARE(all.size(), PhosphorProtocol::DragBypassReasonCount);
+        for (auto r : all) {
             QCOMPARE(bypassReasonFromWireString(toWireString(r)), r);
         }
     }
@@ -488,7 +497,8 @@ private Q_SLOTS:
         // still passes if a value's string is typo'd (both directions use the
         // same constant), so pin the literals themselves.
         QCOMPARE(toWireString(PhosphorProtocol::DragBypassReason::None), QString());
-        QCOMPARE(toWireString(PhosphorProtocol::DragBypassReason::AutotileScreen), QStringLiteral("autotile_screen"));
+        QCOMPARE(toWireString(PhosphorProtocol::DragBypassReason::EngineOwnedScreen),
+                 QStringLiteral("autotile_screen"));
         QCOMPARE(toWireString(PhosphorProtocol::DragBypassReason::SnappingDisabled),
                  QStringLiteral("snapping_disabled"));
         QCOMPARE(toWireString(PhosphorProtocol::DragBypassReason::ContextDisabled), QStringLiteral("context_disabled"));

@@ -338,13 +338,6 @@ void PlasmaZonesEffect::initTimers()
     m_animationRulesRefreshDebounce.setSingleShot(true);
     m_animationRulesRefreshDebounce.setInterval(50);
     connect(&m_animationRulesRefreshDebounce, &QTimer::timeout, this, &PlasmaZonesEffect::loadRuleAnimationsFromDbus);
-
-    // Single retry of a failed getActiveLayoutsForScreens. Held as a member so
-    // the daemon-loss handler can stop it (see m_activeLayoutFetchRetryTimer);
-    // the retry itself re-gates on isDaemonReady inside fetchActiveLayoutsForScreens.
-    m_activeLayoutFetchRetryTimer.setSingleShot(true);
-    m_activeLayoutFetchRetryTimer.setInterval(ActiveLayoutFetchRetryDelayMs);
-    connect(&m_activeLayoutFetchRetryTimer, &QTimer::timeout, this, &PlasmaZonesEffect::fetchActiveLayoutsForScreens);
 }
 
 void PlasmaZonesEffect::connectWindowAndScreenSignals()
@@ -393,11 +386,11 @@ void PlasmaZonesEffect::connectWindowAndScreenSignals()
     //
     // Known one-frame cost: a desktop switch usually moves each screen's resolved
     // active layout too, and this sweep re-folds appearance against the
-    // m_activeLayoutByScreen entries the PREVIOUS desktop resolved — the daemon's
-    // activeLayoutForScreenChanged broadcasts land after, and each one re-folds
-    // the affected windows. So an ActiveLayout-scoped border / tint / opacity can
+    // active-layout entries the PREVIOUS desktop resolved — the daemon's
+    // setActiveLayouts push lands after, and its change edge re-folds the
+    // affected windows. So an ActiveLayout-scoped border / tint / opacity can
     // show the outgoing desktop's value for the frames between the switch and the
-    // broadcast. Not corrected here: the effect cannot resolve the daemon's
+    // push. Not corrected here: the effect cannot resolve the daemon's
     // assignment cascade, so there is no local value to fold instead.
     connect(KWin::effects, &KWin::EffectsHandler::desktopChanged, this, [this]() {
         updateAllDecorations();

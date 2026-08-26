@@ -28,7 +28,7 @@ PhosphorProtocol::DragPolicy
 WindowDragAdaptor::computeDragPolicy(const ISettings* settings, const PhosphorEngine::IPlacementEngine* autotileEngine,
                                      const PhosphorEngine::IPlacementEngine* scrollEngine, const QString& windowId,
                                      const QString& screenId, const PhosphorContext::IContextResolver* resolver,
-                                     bool reorderMode)
+                                     bool reorderMode, bool activeLayoutSuppressed)
 {
     PhosphorProtocol::DragPolicy policy;
     policy.screenId = screenId;

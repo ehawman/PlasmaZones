@@ -90,6 +90,16 @@ QString Settings::systemColorSchemeToken()
 bool Settings::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == qGuiApp && event->type() == QEvent::ApplicationPaletteChange) {
+        // ColorScheme match-field feed: derive the light/dark token and
+        // announce a flip. Runs ahead of the colour fan-out below and outside
+        // its value gates — this is not a config value, so it must not touch
+        // dirty tracking, and the field must fire even when every zone colour
+        // is pinned to a concrete value.
+        const QString schemeToken = Settings::systemColorSchemeToken();
+        if (schemeToken != m_lastColorSchemeToken) {
+            m_lastColorSchemeToken = schemeToken;
+            Q_EMIT systemColorSchemeChanged();
+        }
         // Re-announce whichever colours FOLLOW the palette (stored sentinel
         // empty) AND actually moved. Qt delivers ApplicationPaletteChange
         // after the palette is already updated, so the "before" values come

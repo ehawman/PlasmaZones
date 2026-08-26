@@ -601,6 +601,11 @@ void LayoutAdaptor::applyQuickLayout(int mode, int number, const QString& screen
         qCWarning(lcDbusLayout) << "applyQuickLayout: mode" << mode << "carries no quick slots — ignored";
         return;
     }
+    // No screenId guard: an empty screen is legal here, and LayoutRegistry
+    // documents it as such. applyLayoutToScreen skips the per-screen assignment
+    // and just updates the global active layout, which is what the caller with no
+    // focused screen wants (LayoutRegistry::cycleLayoutImpl relies on the same
+    // behaviour).
     m_layoutManager->applyQuickLayout(*slotMode, number, PhosphorScreens::ScreenIdentity::idForName(screenId));
 }
 

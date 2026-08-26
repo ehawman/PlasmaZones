@@ -323,6 +323,9 @@ void LayoutAdaptor::assignLayoutToScreenDesktop(const QString& screenId, int vir
 
 void LayoutAdaptor::clearAssignmentForScreenDesktop(const QString& screenId, int virtualDesktop)
 {
+    if (!validateNonEmpty(screenId, QStringLiteral("screen name"), QStringLiteral("clear assignment"))) {
+        return;
+    }
     if (!validDesktopArg(virtualDesktop, "clearAssignmentForScreenDesktop")) {
         return;
     }
@@ -807,7 +810,15 @@ void LayoutAdaptor::assignLayoutToScreenDesktopActivity(const QString& screenId,
 void LayoutAdaptor::clearAssignmentForScreenDesktopActivity(const QString& screenId, int virtualDesktop,
                                                             const QString& activityId)
 {
+    if (!validateNonEmpty(screenId, QStringLiteral("screen name"), QStringLiteral("clear assignment"))) {
+        return;
+    }
     if (!validDesktopArg(virtualDesktop, "clearAssignmentForScreenDesktopActivity")) {
+        return;
+    }
+    // Same Combined-family key requirement as the assign sibling: an empty
+    // activity names the Desktop family, whose rule this slot must not clear.
+    if (!validateNonEmpty(activityId, QStringLiteral("activity ID"), QStringLiteral("clear assignment"))) {
         return;
     }
     QString resolvedId = PhosphorScreens::ScreenIdentity::idForName(screenId);
@@ -1046,12 +1057,21 @@ void LayoutAdaptor::setAssignmentEntry(const QString& screenId, int virtualDeskt
         }
     }
 
-    // Reject rather than clamp: clamping an unknown future mode int to the
-    // nearest enumerator would silently apply the WRONG engine (this bug
-    // shipped once — Scrolling(2) was clamped to Autotile(1) and the third
-    // mode button applied Tiling).
+    // Reject rather than clamp, like every other argument on this boundary
+    // (screenId / layout uuid / algorithm are validated-and-refused):
+    // clamping an unknown mode int to the nearest enumerator would silently
+    // apply the WRONG engine (this bug shipped once — Scrolling(2) was clamped
+    // to Autotile(1) and the third mode button applied Tiling).
     if (mode < 0 || mode > static_cast<int>(PhosphorZones::AssignmentEntry::Scrolling)) {
         qCWarning(lcDbusLayout) << "setAssignmentEntry: out-of-range mode" << mode << "for" << resolvedId;
+        return;
+    }
+
+    // The desktop was the one argument the comment above claimed to cover but
+    // did not. 0 is legal here (the documented screen-level entry); a negative
+    // number names a context nothing resolves, and persisting a rule for it grows
+    // the rule set with entries no cascade will ever read.
+    if (!validateDesktopNumber(virtualDesktop, QStringLiteral("set assignment entry"), /*allowZero=*/true)) {
         return;
     }
 

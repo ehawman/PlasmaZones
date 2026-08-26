@@ -217,16 +217,7 @@ void PlasmaZonesEffect::scheduleBorderSweep()
         // undecorated. Every scheduler is daemon-driven, so a closed gate here
         // always means the state the sweep was going to re-fold is gone.
         if (!m_daemonGate.serviceRegistered) {
-            m_activeLayoutInvalidatePending = false;
             return;
-        }
-        // The active-layout broadcast defers its bulk invalidation onto this
-        // sweep rather than posting its own callback, so the verdict drop is
-        // guaranteed to happen BEFORE the re-fold reads it — a separately queued
-        // callback could land after a sweep another caller queued earlier in the
-        // same turn.
-        if (std::exchange(m_activeLayoutInvalidatePending, false)) {
-            invalidateAllRuleCaches();
         }
         updateAllDecorations();
     });

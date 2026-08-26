@@ -14,7 +14,8 @@
  * change routing:
  *
  *   (snap_enabled, screen_is_autotile, screen_is_scrolling,
- *    window_tracked_by_scroll, context_disabled, reorder_mode)
+ *    window_tracked_by_scroll, context_disabled, reorder_mode,
+ *    active_layout_suppressed)
  *
  * reorder_mode is the RESOLVED bool computeDragPolicy takes. The function that
  * produces it, WindowDragAdaptor::resolveReorderMode, is covered here too (see
@@ -24,7 +25,7 @@
  *
  * Precedence (first match wins, strongest disable first):
  *   context_disabled → autotile_screen → scrolling_screen →
- *   snapping_disabled → canonical_snap
+ *   snapping_disabled → layout_suppressed → canonical_snap
  *
  * The precedence order is load-bearing — the log forensics on #310 showed
  * drags flip-flopping for tens of seconds after a settings reload because
@@ -226,7 +227,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::None);
         QVERIFY(p.streamDragMoved);
@@ -256,7 +258,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         QVERIFY(!p.streamDragMoved);
@@ -390,7 +393,7 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, autotile.get(), scroll.get(), QStringLiteral("win-1"), QStringLiteral("HP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::None);
         QVERIFY(p.streamDragMoved);
@@ -418,7 +421,7 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, autotile.get(), scroll.get(), QString(), QStringLiteral("HP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         QVERIFY(p.captureGeometry);
@@ -499,7 +502,7 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, autotile.get(), scroll.get(), QStringLiteral("win-1"), QString(), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::None);
         QVERIFY(p.validationError().isEmpty());
@@ -520,7 +523,7 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, autotile.get(), scroll.get(), QStringLiteral("win-1"), QStringLiteral("HP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::ContextDisabled);
         QVERIFY(!p.immediateFloatOnStart);
@@ -576,7 +579,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::SnappingDisabled);
         QVERIFY(!p.streamDragMoved);
@@ -602,8 +606,9 @@ private Q_SLOTS:
         auto engine = makeEngine(/*screenIsAutotile=*/false, QStringLiteral("DP-1"));
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
-            &settings, engine.get(), QStringLiteral("win-1"), QStringLiteral("DP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/true);
+            &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/true);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::LayoutSuppressed);
         QVERIFY(!p.streamDragMoved);
@@ -632,10 +637,11 @@ private Q_SLOTS:
         auto engine = makeEngine(/*screenIsAutotile=*/true, QStringLiteral("HP-1"));
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
-            &settings, engine.get(), QStringLiteral("win-1"), QStringLiteral("HP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/true);
+            &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/true);
 
-        QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::AutotileScreen);
+        QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         QVERIFY(p.captureGeometry);
         QVERIFY(p.validationError().isEmpty());
     }
@@ -655,8 +661,9 @@ private Q_SLOTS:
         auto engine = makeEngine(/*screenIsAutotile=*/false, QStringLiteral("DP-1"));
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
-            &settings, engine.get(), QStringLiteral("win-1"), QStringLiteral("DP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/true);
+            &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/true);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::ContextDisabled);
         QVERIFY(p.validationError().isEmpty());
@@ -674,8 +681,9 @@ private Q_SLOTS:
         auto engine = makeEngine(/*screenIsAutotile=*/false, QStringLiteral("DP-1"));
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
-            &settings, engine.get(), QStringLiteral("win-1"), QStringLiteral("DP-1"), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/true);
+            &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/true);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::SnappingDisabled);
         QVERIFY(p.validationError().isEmpty());
@@ -699,7 +707,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         QVERIFY(p.captureGeometry);
@@ -727,7 +736,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::ContextDisabled);
         QVERIFY(!p.streamDragMoved);
@@ -751,7 +761,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         // Context-disabled is checked before snapping_disabled — the reason
         // is stable at ContextDisabled even though either would produce
@@ -772,7 +783,8 @@ private Q_SLOTS:
         // resolver. computeDragPolicy must still produce a canonical
         // snap policy without crashing.
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
-            nullptr, nullptr, nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"), nullptr, false);
+            nullptr, nullptr, nullptr, QStringLiteral("win-1"), QStringLiteral("DP-1"), nullptr, false,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::None);
         QVERIFY(p.streamDragMoved);
@@ -793,7 +805,7 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QString(), &resolver,
-            settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            settings.m_dragBehavior == AutotileDragBehavior::Reorder, /*activeLayoutSuppressed=*/false);
 
         // Autotile check is skipped for empty screenId, so snapping_disabled wins.
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::SnappingDisabled);
@@ -827,7 +839,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         // The window IS tracked, yet Reorder mode must leave immediateFloatOnStart
@@ -862,7 +875,8 @@ private Q_SLOTS:
 
         PhosphorProtocol::DragPolicy p = WindowDragAdaptor::computeDragPolicy(
             &settings, engine.get(), /*scrollEngine=*/nullptr, QStringLiteral("win-1"), QStringLiteral("HP-1"),
-            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder);
+            &resolver, settings.m_dragBehavior == AutotileDragBehavior::Reorder,
+            /*activeLayoutSuppressed=*/false);
 
         QCOMPARE(p.bypassReason, PhosphorProtocol::DragBypassReason::EngineOwnedScreen);
         // Float mode + tracked window → immediateFloatOnStart set. This is the

@@ -368,11 +368,14 @@ public:
     void pruneStatesForActivities(const QStringList& validActivities) override;
 
     /**
+     * @brief Prune PhosphorTiles::TilingState entries for a permanently removed monitor
+     *
      * Prune every TilingState (all desktops/activities) whose screen is the
      * removed physical output or one of its virtual sub-screens.
      * updateEngineScreens only reaps CURRENT-context states, so without
      * this the sibling-context states of an unplugged monitor would leak
-     * and resurface ghost tiles when the connector returns.
+     * and resurface ghost tiles when the connector returns. Mirrors
+     * SnapEngine::pruneStatesForRemovedScreen.
      */
     void pruneStatesForRemovedScreen(const QString& physicalScreenId) override;
 

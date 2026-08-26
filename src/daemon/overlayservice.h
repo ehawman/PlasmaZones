@@ -932,13 +932,18 @@ private:
     /// an algorithm.
     QString activeLayoutIdForScreen(const QString& screenId) const;
 
-    /// True when the snapping overlay must NOT show on @p screenId for the current
-    /// desktop/activity: the context is on a disable list, OR its default
-    /// layout assignment is suppressed (the global "don't assign by default"
-    /// setting, or a per-context rule) and nothing is explicitly assigned, OR
-    /// the screen's LIVE engine consumes layouts as Templates (the scroll
-    /// engine owns the screen, so snap zones mean nothing there; a scrolling
-    /// ASSIGNMENT downgraded to snapping by the router keeps its overlay).
+    /// True when the snapping overlay must NOT show on @p screenId for the
+    /// current desktop/activity. THREE conditions, any one of which is enough:
+    /// the context is on a disable list; its default layout assignment is
+    /// suppressed (the global "don't assign by default" setting, or a
+    /// per-context rule) with nothing explicitly assigned; or the context
+    /// resolves to an ENGINE mode. The third catches a bare or suppressed
+    /// autotile context and a LIVE Templates (scrolling) one, neither of
+    /// which is in the excluded-screens set, so without it the snap overlay
+    /// surfaced on a screen the user had just switched away from snapping.
+    /// The scrolling half consults the live capability resolver: a scrolling
+    /// ASSIGNMENT downgraded to snapping by the router really does snap
+    /// windows into zones, so it keeps its overlay (#724 class).
     /// Consumed by the OVERLAY activation sites; the zone SELECTOR is
     /// deliberately disabled-list-only (isSnappingContextDisabled) — a
     /// suppressed-default context still allows an explicit drag to pick a

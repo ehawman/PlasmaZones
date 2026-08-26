@@ -205,13 +205,6 @@ public:
     {
         return 1.0;
     }
-    /// Height twin of the ceiling above. Same value today, but the height
-    /// preset-list canonicalizer bounds against THIS accessor so the two
-    /// axes' ceilings stay independently editable.
-    static constexpr qreal scrollingDefaultWindowHeightProportionMax()
-    {
-        return scrollingDefaultColumnWidthProportionMax();
-    }
     /// Fixed-kind pixel floor. Enforced in two places, because the shared
     /// value key means the schema's clampDouble has to span both kinds and
     /// cannot enforce either: the hand-written setter (which the D-Bus

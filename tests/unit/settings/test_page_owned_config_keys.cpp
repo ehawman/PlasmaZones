@@ -23,8 +23,8 @@
  * schema groups. The swept set is the six scrolling groups (Scrolling,
  * Scrolling.Behavior, Scrolling.TabIndicator, Scrolling.DropIndicator,
  * Scrolling.ZoneSelector and Scrolling.Behavior.DragScroll, whose page
- * manifests are the newest and least exercised) plus Rendering, whose Gpu
- * key once shipped with no manifest owner.
+ * manifests are the newest and least exercised), Rendering, whose Gpu key
+ * once shipped with no manifest owner, and Decorations.Performance.
  */
 
 #include <QSet>
@@ -152,8 +152,9 @@ private Q_SLOTS:
 
     /// The other direction, over the swept groups: every key the schema
     /// declares under Scrolling, Scrolling.Behavior, Scrolling.TabIndicator,
-    /// Scrolling.DropIndicator, Scrolling.ZoneSelector or Rendering must be
-    /// owned by exactly one page, except the entries listed in
+    /// Scrolling.DropIndicator, Scrolling.ZoneSelector,
+    /// Scrolling.Behavior.DragScroll, Rendering or Decorations.Performance
+    /// must be owned by exactly one page, except the entries listed in
     /// deliberatelyUnowned().
     ///
     /// The scrolling pages also SHOW two settings they deliberately do not

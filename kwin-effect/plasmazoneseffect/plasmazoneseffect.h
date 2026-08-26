@@ -462,11 +462,17 @@ private:
     // exclusion slice; otherwise resolves through the exclusion evaluator's
     // per-window cache (same freshness contract as the animation verdicts —
     // see the implementation).
-    bool isExcludedBySnappingRule(KWin::EffectWindow* w) const;
+    /// @p sharedQuery (optional): caller-owned memoisation slot, as on
+    /// shouldAnimateWindow. Engaged only when a cache miss forced the build.
+    bool isExcludedBySnappingRule(KWin::EffectWindow* w,
+                                  std::optional<PhosphorRules::WindowQuery>* sharedQuery = nullptr) const;
     // Cached decoration-exclusion verdict (Exclude ∪ ExcludeDecorations
     // slice) consumed by shouldDecorateWindow. Same empty-slice fast path
     // and per-window cache contract as isExcludedBySnappingRule.
-    bool isExcludedByDecorationRule(KWin::EffectWindow* w) const;
+    /// @p sharedQuery (optional): caller-owned memoisation slot, same contract
+    /// as the snapping twin. Engaged only when a cache miss forced the build.
+    bool isExcludedByDecorationRule(KWin::EffectWindow* w,
+                                    std::optional<PhosphorRules::WindowQuery>* sharedQuery = nullptr) const;
 
     /// Classify a window's structural kind for the snap-restore consume gate.
     PhosphorEngine::WindowKind classifyWindowKind(KWin::EffectWindow* w) const;
@@ -3510,64 +3516,7 @@ private Q_SLOTS:
     /// single fetch at the trailing edge.
     void slotRulesChanged();
 
-    /// D-Bus signal handler for `LayoutRegistry.activeLayoutForScreenChanged`.
-    /// Writes the screen's new active layout id into m_activeLayoutByScreen (an
-    /// empty id removes the entry rather than storing "", which is map hygiene
-    /// only: the ActiveLayout query field is non-optional, so both an absent and
-    /// an empty entry stamp an engaged-empty id) and, on a
-    /// real change, drops the placement-scoped verdicts and re-folds every
-    /// decorated window. The re-fold is not optional: an appearance slot keyed on
-    /// ActiveLayout bakes into the decoration at updateWindowDecoration time, so
-    /// clearing the match cache alone would leave the old value on screen.
-    void slotActiveLayoutForScreenChanged(const QString& screenId, const QString& layoutId);
-
 private:
-    /// Fetch every screen's resolved active layout via
-    /// `LayoutRegistry.getActiveLayoutsForScreens` and replace
-    /// m_activeLayoutByScreen with the reply. Called at bringup: the
-    /// per-screen broadcasts only carry CHANGES, so without a bulk seed the
-    /// effect would match ActiveLayout against an empty cache until the user
-    /// happened to switch a layout.
-    void fetchActiveLayoutsForScreens();
-
-    /// Delay before the single retry of a failed `getActiveLayoutsForScreens`.
-    /// Long enough that a daemon still finishing its own startup has settled,
-    /// short enough that the gap is not user-visible.
-    static constexpr int ActiveLayoutFetchRetryDelayMs = 1000;
-
-    /// Latches once a failed active-layout fetch has been retried, so a
-    /// persistently failing call cannot spin. Cleared on a successful reply and
-    /// on daemon loss (the next bringup gets a fresh attempt).
-    bool m_activeLayoutFetchRetried = false;
-
-    /// Holds the single retry of a failed active-layout fetch so daemon loss can
-    /// stop it. A free-standing singleShot would still fire against a daemon that
-    /// went away in the retry delay, re-arming the latch it was just reset from
-    /// and pushing a fetch the isDaemonReady gate can only reject.
-    QTimer m_activeLayoutFetchRetryTimer;
-
-    /// Set while a coalesced bulk rule-cache invalidation is queued for the end of
-    /// the turn (see slotActiveLayoutForScreenChanged); collapses a multi-screen
-    /// activeLayoutForScreenChanged burst into one invalidateAllRuleCaches, whose
-    /// per-window layer reconcile is otherwise paid per broadcast.
-    bool m_activeLayoutInvalidatePending = false;
-
-    /// Each screen's resolved active layout id (a layout UUID in braces, or
-    /// "autotile:<algo>"), mirroring what the daemon's assignment cascade
-    /// resolves for that screen's current desktop and activity. Read by
-    /// ruleQuery to stamp WindowQuery::activeLayout, which is the only way a
-    /// window-domain rule on this side can match the ActiveLayout field — the
-    /// effect has no layout registry of its own and cannot resolve the cascade.
-    ///
-    /// A screen with no entry stamps an EMPTY id, not an absent one:
-    /// WindowQuery::activeLayout is a non-optional context field that
-    /// valueForField always reports as engaged, so there is no inert state to
-    /// reach from here. `Equals <uuid>` correctly fails against it, and an
-    /// empty-Equals leaf cannot be authored in the first place
-    /// (MatchExpression::isValid rejects it), but a NEGATED leaf does match an
-    /// unseeded screen. Absence is preferred over storing "" for map hygiene,
-    /// not for match semantics.
-    QHash<QString, QString> m_activeLayoutByScreen;
 };
 
 } // namespace PlasmaZones

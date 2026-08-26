@@ -206,6 +206,14 @@ public Q_SLOTS:
     QStringList getAvailableScreenIds();
 
     QString getAllScreenAssignments();
+
+    /// Each effective screen's RESOLVED active layout id, as the daemon last
+    /// computed it. Served from the snapshot @ref publishActiveAssignments
+    /// pushes rather than resolved on demand, so a reader and the
+    /// @ref activeLayoutForScreenChanged stream can never disagree about what
+    /// the current value is. Screens resolving to no layout are omitted.
+    QVariantMap getActiveLayoutsForScreens();
+
     // The three batch getters below answer key -> {layoutId, scrollingTemplate}
     // maps, deliberately wider than the plain layoutId string their matching
     // batch setters read. The template rides the getter for readback only; it

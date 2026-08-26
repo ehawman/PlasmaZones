@@ -354,11 +354,18 @@ void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId
                 // contract above), but the invalidate+sweep is not: a superseded
                 // reply leaves the keyspace exactly as it found it, so sweeping for
                 // it would re-fold every decoration for nothing.
+                // A live reply arriving while a startup batch is still outstanding
+                // must NOT open the gate: the batch owns it and countdownVsGate is
+                // the only thing entitled to flip it once the last reply lands.
+                // Opening it here would let crossing detection run against a
+                // half-populated m_virtualScreenDefs.
                 const auto restoreReadyIfLive = [self, generation](bool defsMutated) {
                     if (generation != 0) {
                         return;
                     }
-                    self->m_daemonGate.virtualScreensReady = true;
+                    if (self->m_daemonGate.pendingVsConfigReplies == 0) {
+                        self->m_daemonGate.virtualScreensReady = true;
+                    }
                     if (!defsMutated) {
                         return;
                     }
@@ -424,99 +431,10 @@ void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId
                     }
                 }
 
-            QDBusPendingReply<QString> reply = *w;
-
-            // A newer fetch for this physId issued after this one makes
-            // this reply stale: its payload describes a superseded
-            // config. Drop it without touching m_virtualScreenDefs or
-            // m_daemonGate.virtualScreensReady — the latest fetch's reply owns those
-            // — but still run countdownVsGate so a startup batch's reply
-            // tally isn't left hanging on the superseded call.
-            const bool isLatest = self->m_daemonGate.vsFetchSeqPerPhysId.value(physicalScreenId) == seq;
-
-            // Live VS-config changes (generation == 0) flip
-            // m_daemonGate.virtualScreensReady = false in onVirtualScreensChanged so
-            // window-screen-crossing detection pauses until the reply
-            // lands. EVERY early-return below must restore the flag for
-            // generation == 0 — otherwise an errored / stale / malformed
-            // reply leaves the gate closed forever and VS crossings
-            // silently stop being detected for that physical screen.
-            // A live reply arriving while a startup batch is still outstanding
-            // must NOT open the gate: the batch owns it and countdownVsGate is
-            // the only thing entitled to flip it once the last reply lands.
-            // Opening it here would let crossing detection run against a
-            // half-populated m_virtualScreenDefs.
-            const auto restoreReadyIfLive = [self, generation]() {
-                if (generation == 0 && self->m_daemonGate.pendingVsConfigReplies == 0) {
-                    self->m_daemonGate.virtualScreensReady = true;
-                }
-            };
-
-            if (reply.isError()) {
-                qCDebug(lcEffect) << "fetchVirtualScreenConfig: no virtual screens for" << physicalScreenId
-                                  << reply.error().message();
-                if (isLatest) {
-                    self->m_virtualScreenDefs.remove(physicalScreenId);
-                }
-                countdownVsGate();
-                restoreReadyIfLive();
-                return;
-            }
-
-            if (!isLatest) {
-                countdownVsGate();
-                restoreReadyIfLive();
-                return;
-            }
-
-            const QString json = reply.value();
-            QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
-            if (!doc.isObject()) {
-                self->m_virtualScreenDefs.remove(physicalScreenId);
-                countdownVsGate();
-                restoreReadyIfLive();
-                return;
-            }
-
-            QJsonArray screens = doc.object().value(QLatin1String("screens")).toArray();
-
-            // Look up the physical output geometry ONCE rather than per VS definition (O(N) vs O(N*M))
-            QRect physGeom;
-            const auto outputs = KWin::effects->screens();
-            for (const auto* out : outputs) {
-                if (self->outputScreenId(out) == physicalScreenId) {
-                    physGeom = out->geometry();
-                    break;
-                }
-            }
-
-            if (!physGeom.isValid()) {
-                qCWarning(lcEffect) << "Physical output" << physicalScreenId
-                                    << "not found (hot-unplug?) — skipping VS config update;"
-                                    << "will re-fetch on reconnect";
-            }
-
-            QVector<EffectVirtualScreenDef> defs;
-            for (const QJsonValue& val : screens) {
-                QJsonObject obj = val.toObject();
-                QJsonObject region = obj.value(QLatin1String("region")).toObject();
-
-                EffectVirtualScreenDef def;
-                def.id = obj.value(QLatin1String("id")).toString();
-
-                // Compute absolute geometry from fractional region within physical screen
-                if (physGeom.isValid()) {
-                    qreal rx = region.value(QLatin1String("x")).toDouble();
-                    qreal ry = region.value(QLatin1String("y")).toDouble();
-                    qreal rw = region.value(QLatin1String("width")).toDouble();
-                    qreal rh = region.value(QLatin1String("height")).toDouble();
-                    // Edge-consistent rounding: compute edges then derive width/height
-                    // to avoid 1px gaps between abutting virtual screens
-                    int left = physGeom.x() + qRound(rx * physGeom.width());
-                    int top = physGeom.y() + qRound(ry * physGeom.height());
-                    int right = physGeom.x() + qRound((rx + rw) * physGeom.width());
-                    int bottom = physGeom.y() + qRound((ry + rh) * physGeom.height());
-                    def.geometry = QRect(left, top, right - left, bottom - top);
+                if (!physGeom.isValid()) {
+                    qCWarning(lcEffect) << "Physical output" << physicalScreenId
+                                        << "not found (hot-unplug?) — skipping VS config update;"
+                                        << "will re-fetch on reconnect";
                 }
 
                 QVector<EffectVirtualScreenDef> defs;
@@ -527,36 +445,23 @@ void PlasmaZonesEffect::fetchVirtualScreenConfig(const QString& physicalScreenId
                     EffectVirtualScreenDef def;
                     def.id = obj.value(QLatin1String("id")).toString();
 
-            // Re-resolve tracked screen IDs so stale virtual screen IDs
-            // are replaced with IDs from the updated boundaries.
-            for (auto it = self->m_trackedScreenPerWindow.begin(); it != self->m_trackedScreenPerWindow.end(); ++it) {
-                auto* window = it.key();
-                if (!window || window->isDeleted()) {
-                    continue;
-                }
-                {
-                    // Position-based resolution (getWindowScreenId), consistent
-                    // with the daemon — do not trust window->screen() for
-                    // identical-model monitors. For SCROLL-managed windows
-                    // this re-resolve is deliberately inert: getWindowScreenId
-                    // answers from the engine's tracked screen (a parked
-                    // frame's position is meaningless), so writing it back
-                    // re-keys nothing. That is acceptable, not a gap: the
-                    // daemon retiles every scrolling screen on a VS
-                    // reconfigure, and the tile-apply path rewrites both
-                    // maps with the new effective ids — the daemon, not this
-                    // loop, is the re-keying authority for strip windows.
-                    const QString windowId = self->getWindowId(window);
-                    if (!self->m_tilingHandler->scrollTrackedScreenFor(windowId).isEmpty()) {
-                        continue;
+                    // Compute absolute geometry from fractional region within physical screen
+                    if (physGeom.isValid()) {
+                        qreal rx = region.value(QLatin1String("x")).toDouble();
+                        qreal ry = region.value(QLatin1String("y")).toDouble();
+                        qreal rw = region.value(QLatin1String("width")).toDouble();
+                        qreal rh = region.value(QLatin1String("height")).toDouble();
+                        // Edge-consistent rounding: compute edges then derive width/height
+                        // to avoid 1px gaps between abutting virtual screens
+                        int left = physGeom.x() + qRound(rx * physGeom.width());
+                        int top = physGeom.y() + qRound(ry * physGeom.height());
+                        int right = physGeom.x() + qRound((rx + rw) * physGeom.width());
+                        int bottom = physGeom.y() + qRound((ry + rh) * physGeom.height());
+                        def.geometry = QRect(left, top, right - left, bottom - top);
                     }
-                    const QString newScreenId = self->getWindowScreenId(window);
-                    if (!newScreenId.isEmpty()) {
-                        it.value() = newScreenId;
-                        // Also update the autotile handler's notified screen map
-                        // so slotWindowFrameGeometryChanged does not compare against
-                        // the stale pre-config-change screen ID.
-                        self->m_tilingHandler->updateNotifiedScreen(windowId, newScreenId);
+
+                    if (def.geometry.isValid() && !def.id.isEmpty()) {
+                        defs.append(def);
                     }
                 }
 
@@ -595,14 +500,25 @@ void PlasmaZonesEffect::reresolveTrackedScreens()
         }
         // Position-based resolution (getWindowScreenId), consistent
         // with the daemon — do not trust window->screen() for
-        // identical-model monitors.
+        // identical-model monitors. For SCROLL-managed windows this
+        // re-resolve is deliberately inert: getWindowScreenId answers from
+        // the engine's tracked screen (a parked frame's position is
+        // meaningless), so writing it back re-keys nothing. That is
+        // acceptable, not a gap: the daemon retiles every scrolling screen
+        // on a VS reconfigure, and the tile-apply path rewrites both maps
+        // with the new effective ids — the daemon, not this loop, is the
+        // re-keying authority for strip windows.
+        const QString windowId = getWindowId(window);
+        if (!m_tilingHandler->scrollTrackedScreenFor(windowId).isEmpty()) {
+            continue;
+        }
         const QString newScreenId = getWindowScreenId(window);
         if (!newScreenId.isEmpty()) {
             it.value() = newScreenId;
             // Also update the autotile handler's notified screen map
             // so slotWindowFrameGeometryChanged does not compare against
             // the stale pre-config-change screen ID.
-            m_autotileHandler->updateNotifiedScreen(getWindowId(window), newScreenId);
+            m_tilingHandler->updateNotifiedScreen(windowId, newScreenId);
         }
     }
 }
@@ -632,28 +548,6 @@ void PlasmaZonesEffect::fetchAllVirtualScreenConfigs()
             it = m_virtualScreenDefs.erase(it);
         else
             ++it;
-    }
-
-    // Prune the per-screen active-layout cache on the same rule. The daemon
-    // normally announces a departing screen with an empty id and the broadcast
-    // handler removes the entry, so this is the belt to that braces: it covers a
-    // screen that goes away while the daemon is down or mid-restart, when no
-    // broadcast is coming. Entries are keyed by EFFECTIVE screen id, so a
-    // subdivided monitor's "<phys>/vs:N" children have to be matched by their
-    // physical prefix rather than by a direct lookup.
-    for (auto it = m_activeLayoutByScreen.begin(); it != m_activeLayoutByScreen.end();) {
-        const QString physId = PhosphorIdentity::VirtualScreenId::extractPhysicalId(it.key());
-        if (!currentPhysIds.contains(physId)) {
-            // Named, because the other way to reach this line is the daemon and
-            // the effect spelling the same monitor's id differently — the entry
-            // then looks like a departed screen and is dropped on every fetch,
-            // silently disabling ActiveLayout matching for a connected monitor.
-            qCDebug(lcEffect) << "Pruning active-layout entry for absent screen:" << it.key() << "(physical" << physId
-                              << ")";
-            it = m_activeLayoutByScreen.erase(it);
-        } else {
-            ++it;
-        }
     }
 
     if (physIds.isEmpty()) {
