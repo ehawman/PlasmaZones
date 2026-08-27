@@ -1420,6 +1420,10 @@ Q_SIGNALS:
     /// KWin should move @p windowId to desktop @p desktop (1-based); a target
     /// not in view parks it for its placement on arrival.
     void windowDesktopMoveRequested(const QString& windowId, int desktop);
+    /// Move a window to another OUTPUT with no engine handoff (untracked /
+    /// floating windows on the workspace verbs); the effect calls
+    /// windowToScreen. No-op when the window already sits on the target.
+    void windowOutputMoveRequested(const QString& windowId, const QString& targetScreenId);
 
     /// A tracked window's app id or title changed (or the window was just
     /// registered). The Phosphor shell relabels its map cell from this
