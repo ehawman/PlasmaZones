@@ -500,6 +500,15 @@ public Q_SLOTS:
     void seedScreenDesktop(const QString& screenId, int desktop);
 
     /**
+     * Report the compositor's ACTUAL per-output-virtual-desktops mode
+     * (dynamic workspaces' authoritative gate arm). Called by the KWin effect
+     * at bringup; cached and re-emitted in-process as
+     * perOutputDesktopsModeReported for the workspace gate to consult.
+     * @param enabled Whether KWin is running with per-output desktops on
+     */
+    void reportPerOutputDesktopsMode(bool enabled);
+
+    /**
      * Report navigation feedback from KWin effect (D-Bus method)
      * @param success Whether the navigation succeeded
      * @param action Action attempted (e.g., "move", "focus", "swap")
@@ -1251,7 +1260,38 @@ public:
     /// Emit reapplyWindowGeometriesRequested (the daemon's timer after geometry settles); not a D-Bus method.
     void requestReapplyWindowGeometries();
 
+    /**
+     * @brief Cache + broadcast the dynamic-workspaces ownership map.
+     *
+     * Called by the daemon's workspace relay with the controller's
+     * change-gated payload; caches it for the workspaceMap() replay query and
+     * emits workspaceMapChanged. Not a D-Bus method.
+     */
+    void setWorkspaceMapPayload(const QString& mapJson);
+
+public Q_SLOTS:
+    /**
+     * @brief The current dynamic-workspaces map payload (replay half of
+     * workspaceMapChanged, same contract as scrollTabStrips on the tiling
+     * interface). Empty string when the feature is off or not yet adopted.
+     * D-Bus method — the effect pulls it at bringup.
+     */
+    QString workspaceMap() const;
+
 Q_SIGNALS:
+    /**
+     * @brief The dynamic-workspaces ownership map changed (see the XML for
+     * the payload shape). Change-gated by the WorkspaceController.
+     */
+    void workspaceMapChanged(const QString& mapJson);
+
+    /**
+     * @brief In-process relay of reportPerOutputDesktopsMode (the effect's
+     * authoritative probe of KWin's per-output-desktops mode). Emitted on
+     * every report, change-gated by the cache.
+     */
+    void perOutputDesktopsModeReported(bool enabled);
+
     void windowZoneChanged(const QString& windowId, const QString& zoneId);
 
     /// @p windowId no longer parked for @p outputUuid (empty: one output no settle row read so far carried as S0).
@@ -1839,20 +1879,12 @@ private:
     bool m_hasPendingRestores = false; // True once the placement store held records at load or a layout change
     bool m_pendingRestoresEmitted = false; // True if we already emitted pendingRestoresAvailable
     bool m_shutdownSaveGuard = false; // True after saveStateOnShutdown() to prevent destruction-phase saves
-    bool m_startupLeaveSweepDone = false; // True once pruneStaleWindows ran its once-per-daemon leave release
 
-    // Evacuee park helpers (evacuees.cpp).
-    void wireEvacueeTouches();
-    void noteEvacueeTouched(const QString& windowId, const QString& placedOnScreen);
-    void dropEvacueeParks(const QString& windowId);
-    bool readoptEvacuee(const QString& windowId, const QString& onScreen, const QString& parkedPhysicalId);
-    void floatEvacuee(const PhosphorProtocol::OutputSettleRow& row, bool snapFloating);
-    QString reassertEvacuee(const PhosphorProtocol::OutputSettleRow& row, QSet<QString>& reassertedScreens);
-    std::unique_ptr<EvacueeLedger> m_evacuees;
-    WindowLifecycleRelay* m_lifecycleRelay = nullptr; ///< child; see lifecycleRelay()
-    /// releaseLeftScreens, then the windowOutputMoveExpected marker (screenleave.cpp).
-    void announceOutputMove(const QString& windowId, const QString& targetScreenId, const QString& sourceScreenId,
-                            const PhosphorEngine::IPlacementEngine* arrival);
+    /// Last dynamic-workspaces map payload, the workspaceMap() replay cache
+    /// (empty until the WorkspaceController publishes after adoption).
+    QString m_lastWorkspaceMap;
+    /// Effect-probed per-output-desktops mode (unset until the first report).
+    std::optional<bool> m_perOutputDesktopsMode;
 };
 
 } // namespace PlasmaZones

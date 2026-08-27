@@ -704,6 +704,50 @@ void Daemon::connectDesktopActivity()
                 if (m_windowRegistry) {
                     m_windowRegistry->beginDesktopRenumber();
                 }
+
+                // Desktop numbers are 1-based. Any state with desktop > newCount is
+                // stale. desktopsWithActiveState() returns the desktops currently
+                // holding state — filter for anything past the new count and prune,
+                // avoiding the arbitrary upper bound of the old newCount+20 sweep. All
+                // THREE engines carry their own stores, so prune each.
+                //
+                // NOT when dynamic workspaces are live: the WorkspaceController
+                // reaps by desktop IDENTITY (which desktop actually died) and
+                // renumbers the survivors on the settled id-list reply. This
+                // count sweep only knows numbers, so it would destroy the
+                // highest-numbered desktop's state even when a MIDDLE desktop
+                // was the one removed — exactly the state the identity pass is
+                // about to renumber into place.
+                if (!m_workspaceController) {
+                    for (PhosphorEngine::PlacementEngineBase* engine :
+                         {m_autotileEngine.get(), m_snapEngine.get(), m_scrollEngine.get()}) {
+                        if (!engine) {
+                            continue;
+                        }
+                        const QSet<int> active = engine->desktopsWithActiveState();
+                        for (int d : active) {
+                            if (d > newCount) {
+                                engine->pruneStatesForDesktop(d);
+                            }
+                        }
+                    }
+                }
+                // Prune fallback assignment maps
+                pruneContextMapsForDesktop(newCount);
+
+                // No diffActiveAssignments() here, deliberately. The published
+                // active-layout map is keyed by screen and resolved against each
+                // screen's own current desktop, and every screen whose desktop
+                // number this removal actually moved is announced through
+                // screenDesktopChanged instead: VirtualDesktopManager clamps the
+                // out-of-range entries (clampScreenDesktopsToCount) BEFORE it
+                // emits desktopCountChanged, so their per-screen handler has
+                // already re-diffed by the time we run. A mid-list removal that
+                // renumbers a still-in-range screen (desktop 3 becomes 2) leaves
+                // the per-screen map holding the stale number until the effect
+                // re-reports that output's desktop; a diff here would read the
+                // same stale number and could not fix it. pruneContextMapsForDesktop
+                // touches only m_lastEngineOrders, which no resolution reads.
             });
 
     // Prune state past the count when desktops are removed (desktop_renumber.cpp).

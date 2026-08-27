@@ -324,6 +324,10 @@ private Q_SLOTS:
     void slotActivateWindowRequested(const QString& windowId);
     void slotFullscreenHandBackRequested(const QString& windowId);
     void slotWindowDesktopMoveRequested(const QString& windowId, int desktop);
+    /// Cache the dynamic-workspaces ownership map (daemon stream + replay).
+    /// Consumer stub: the future overview renders from this; nothing else
+    /// reads it yet.
+    void slotWorkspaceMapChanged(const QString& mapJson);
     void slotWindowOutputMoveExpected(const QString& windowId, const QString& targetScreenId,
                                       const QString& sourceScreenId);
 
@@ -3857,13 +3861,9 @@ private:
     // Per-screen current virtual desktop last reported to the daemon (physical
     // screenId → 1-based desktop), for dedup of KWin's per-output desktopChanged.
     QHash<QString, int> m_lastScreenDesktop;
-    // Each output's device pixel size as the last flush read it, and as this
-    // bridge last sent it (connector name → LogicalOutput::pixelSize). The
-    // sent half is forgotten when the daemon goes away, so the next bridge's
-    // pushOutputPixelSizes sends every output again.
-    PixelSizeDecisions::Ledger m_pixelSizeLedger;
-    // A flushOutputPixelSizes is queued for the end of this event-loop turn.
-    bool m_outputPixelSizeFlushQueued = false;
+    /// Last dynamic-workspaces map payload from the daemon (see
+    /// slotWorkspaceMapChanged). Empty until the feature streams.
+    QString m_workspaceMapJson;
 
     // Last effective screen ID reported to daemon (physical or virtual).
     // Used for deduplication of cursorScreenChanged D-Bus calls when virtual
