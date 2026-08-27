@@ -395,450 +395,464 @@
         <translation>Добавить зону</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="51"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/KeyboardShortcutOverlay.qml.cpp" line="59"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="105"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/KeyboardShortcutOverlay.qml.cpp" line="59"/>
         <source>Open Zone Editor</source>
         <translation>Открыть редактор зон</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="56"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="110"/>
         <source>Open Settings</source>
         <translation>Открыть параметры</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="61"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="115"/>
         <source>Previous Layout</source>
         <translation>Предыдущая раскладка</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="66"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="120"/>
         <source>Next Layout</source>
         <translation>Следующая раскладка</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="73"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="127"/>
         <source>Move Window Left</source>
         <translation>Переместить окно влево</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="78"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="132"/>
         <source>Move Window Right</source>
         <translation>Переместить окно вправо</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="83"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="137"/>
         <source>Move Window Up</source>
         <translation>Переместить окно вверх</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="88"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="142"/>
         <source>Move Window Down</source>
         <translation>Переместить окно вниз</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="95"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="149"/>
         <source>Span Window Left</source>
         <translation>Растянуть окно влево</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="100"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="154"/>
         <source>Span Window Right</source>
         <translation>Растянуть окно вправо</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="105"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="159"/>
         <source>Span Window Up</source>
         <translation>Растянуть окно вверх</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="110"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="164"/>
         <source>Span Window Down</source>
         <translation>Растянуть окно вниз</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="117"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="171"/>
         <source>Focus Zone Left</source>
         <translation>Фокус на зону слева</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="122"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="176"/>
         <source>Focus Zone Right</source>
         <translation>Фокус на зону справа</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="127"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="181"/>
         <source>Focus Zone Up</source>
         <translation>Фокус на зону сверху</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="132"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="186"/>
         <source>Focus Zone Down</source>
         <translation>Фокус на зону снизу</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="139"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="193"/>
         <source>Move Window to Empty Zone</source>
         <translation>Переместить окно в пустую зону</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="144"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="198"/>
         <source>Restore Window Size</source>
         <translation>Восстановить размер окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="149"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="203"/>
         <source>Toggle Window Floating</source>
         <translation>Переключить плавающий режим окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="155"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="209"/>
         <source>Switch Focus Between Floating and Placed Windows</source>
         <translation>Переключить фокус между плавающими и размещёнными окнами</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="162"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="216"/>
         <source>Swap Window Left</source>
         <translation>Поменять местами с окном слева</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="167"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="221"/>
         <source>Swap Window Right</source>
         <translation>Поменять местами с окном справа</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="172"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="226"/>
         <source>Swap Window Up</source>
         <translation>Поменять местами с окном сверху</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="177"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="231"/>
         <source>Swap Window Down</source>
         <translation>Поменять местами с окном снизу</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="184"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="238"/>
         <source>Swap Virtual Screen Left</source>
         <translation>Поменять виртуальный экран влево</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="189"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="243"/>
         <source>Swap Virtual Screen Right</source>
         <translation>Поменять виртуальный экран вправо</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="194"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="248"/>
         <source>Swap Virtual Screen Up</source>
         <translation>Поменять виртуальный экран вверх</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="199"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="253"/>
         <source>Swap Virtual Screen Down</source>
         <translation>Поменять виртуальный экран вниз</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="207"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="261"/>
         <source>Rotate Virtual Screens Clockwise</source>
         <translation>Повернуть виртуальные экраны по часовой стрелке</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="213"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="267"/>
         <source>Rotate Virtual Screens Counterclockwise</source>
         <translation>Повернуть виртуальные экраны против часовой стрелки</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="220"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="274"/>
         <source>Rotate Windows Clockwise</source>
         <translation>Повернуть окна по часовой стрелке</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="226"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="280"/>
         <source>Rotate Windows Counterclockwise</source>
         <translation>Повернуть окна против часовой стрелки</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="233"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="287"/>
         <source>Cycle Window Forward in Zone</source>
         <translation>Переключить окно в зоне вперёд</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="238"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="292"/>
         <source>Cycle Window Backward in Zone</source>
         <translation>Переключить окно в зоне назад</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="245"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="299"/>
         <source>Reapply Layout to Windows</source>
         <translation>Повторно применить раскладку к окнам</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="250"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="304"/>
         <source>Snap All Windows to Zones</source>
         <translation>Прилепить все окна к зонам</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="255"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="309"/>
         <source>Open Layout Picker</source>
         <translation>Открыть выбор раскладки</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="260"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="314"/>
         <source>Toggle Layout Lock</source>
         <translation>Переключить блокировку раскладки</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="271"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="325"/>
         <source>Cycle Placement Mode</source>
         <translation>Переключить режим размещения</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="276"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="330"/>
         <source>Focus Master Window</source>
         <translation>Фокус на главное окно</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="281"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="335"/>
         <source>Swap with Master</source>
         <translation>Поменять местами с главным окном</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="286"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="340"/>
         <source>Increase Master Ratio</source>
         <translation>Увеличить соотношение главной области</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="291"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="345"/>
         <source>Decrease Master Ratio</source>
         <translation>Уменьшить соотношение главной области</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="296"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="350"/>
         <source>Increase Master Count</source>
         <translation>Увеличить число главных окон</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="301"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="355"/>
         <source>Decrease Master Count</source>
         <translation>Уменьшить число главных окон</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="309"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="363"/>
         <source>Retile Windows</source>
         <translation>Заново разместить окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="316"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="370"/>
         <source>Focus First Column</source>
         <translation>Фокус на первый столбец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="321"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="375"/>
         <source>Focus Last Column</source>
         <translation>Фокус на последний столбец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="326"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="380"/>
         <source>Move Column to Start</source>
         <translation>Переместить столбец в начало</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="331"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="385"/>
         <source>Move Column to End</source>
         <translation>Переместить столбец в конец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="336"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="390"/>
         <source>Consume Window into Column</source>
         <translation>Вобрать окно в столбец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="341"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="395"/>
         <source>Expel Window from Column</source>
         <translation>Вытолкнуть окно из столбца</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="347"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="401"/>
         <source>Consume or Expel Toward the Strip Start</source>
         <translation>Втянуть или вытолкнуть к началу ленты</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="353"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="407"/>
         <source>Consume or Expel Toward the Strip End</source>
         <translation>Втянуть или вытолкнуть к концу ленты</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="371"/>
-        <source>Next Tab in Column</source>
-        <translation>Следующая вкладка в столбце</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="376"/>
-        <source>Previous Tab in Column</source>
-        <translation>Предыдущая вкладка в столбце</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="413"/>
-        <source>Maximize to Screen Edges</source>
-        <translation>Развернуть до краёв экрана</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="448"/>
-        <source>Maximize Window Height</source>
-        <translation>Развернуть окно по высоте</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="456"/>
-        <source>Grow Window into Empty Space</source>
-        <translation>Расширить окно на свободное место</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="466"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="494"/>
         <source>Focus First Window in Column</source>
         <translation>Фокус на первое окно в столбце</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="471"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="499"/>
         <source>Focus Last Window in Column</source>
         <translation>Фокус на последнее окно в столбце</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="477"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="505"/>
         <source>Focus Previous Column, Stopping at the Edge</source>
         <translation>Фокус на предыдущий столбец с остановкой у края</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="483"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="511"/>
         <source>Focus Next Column, Stopping at the Edge</source>
         <translation>Фокус на следующий столбец с остановкой у края</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="489"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="517"/>
         <source>Focus Previous Column, Wrapping</source>
         <translation>Фокус на предыдущий столбец по кругу</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="495"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="523"/>
         <source>Focus Next Column, Wrapping</source>
         <translation>Фокус на следующий столбец по кругу</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="970"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="777"/>
-        <source>Focus Tab %1</source>
-        <translation>Фокус на вкладку %1</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="358"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="412"/>
         <source>Center Column</source>
         <translation>Центрировать столбец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="363"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="53"/>
+        <source>Focus Workspace Above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="58"/>
+        <source>Focus Workspace Below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="63"/>
+        <source>Move Window to Workspace Above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="68"/>
+        <source>Move Window to Workspace Below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="73"/>
+        <source>Move Column to Workspace Above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="78"/>
+        <source>Move Column to Workspace Below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="83"/>
+        <source>Move Workspace Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="88"/>
+        <source>Move Workspace Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="94"/>
+        <source>Move Workspace to Monitor on the Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="100"/>
+        <source>Move Workspace to Monitor on the Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="417"/>
         <source>Toggle Tabbed Column</source>
         <translation>Переключить столбец с вкладками</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="382"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="423"/>
         <source>Toggle Windowed Fullscreen</source>
         <translation>Переключить полный экран в окне</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="387"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="428"/>
         <source>Cycle Column Width Preset</source>
         <translation>Переключить предустановку ширины столбца</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="393"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="434"/>
         <source>Cycle Column Width Preset Back</source>
         <translation>Переключить предустановку ширины столбца назад</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="398"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="439"/>
         <source>Increase Column Width</source>
         <translation>Увеличить ширину столбца</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="403"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="444"/>
         <source>Decrease Column Width</source>
         <translation>Уменьшить ширину столбца</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="408"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="449"/>
         <source>Maximize Column</source>
         <translation>Развернуть столбец</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="422"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="458"/>
         <source>Grow Column into Empty Space</source>
         <translation>Расширить столбец на свободное место</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="427"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="463"/>
         <source>Cycle Window Height Preset</source>
         <translation>Переключить предустановку высоты окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="433"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="469"/>
         <source>Cycle Window Height Preset Back</source>
         <translation>Переключить предустановку высоты окна назад</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="438"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="474"/>
         <source>Increase Window Height</source>
         <translation>Увеличить высоту окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="443"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="479"/>
         <source>Decrease Window Height</source>
         <translation>Уменьшить высоту окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="461"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="484"/>
+        <source>Reset Window Heights</source>
+        <translation>Сбросить высоты окон</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="489"/>
         <source>Center Visible Columns</source>
         <translation>Центрировать видимые столбцы</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="500"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="528"/>
         <source>Move Window to Floating</source>
         <translation>Сделать окно плавающим</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="505"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="533"/>
         <source>Move Window to Tiled</source>
         <translation>Вернуть окно в мозаику</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="516"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="544"/>
         <source>Scroll View Back a Page</source>
         <translation>Прокрутить вид на страницу назад</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="521"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="549"/>
         <source>Scroll View Forward a Page</source>
         <translation>Прокрутить вид на страницу вперёд</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="526"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="554"/>
         <source>Equalize Column Widths</source>
         <translation>Выровнять ширину столбцов</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="531"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="559"/>
         <source>Minimize Column Width</source>
         <translation>Минимизировать ширину столбца</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="536"/>
-        <source>Equalize Window Heights</source>
-        <translation>Выровнять высоту окон</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="541"/>
-        <source>Minimize Window Height</source>
-        <translation>Минимизировать высоту окна</translation>
-    </message>
-    <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="548"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/KeyboardShortcutOverlay.qml.cpp" line="63"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="566"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/KeyboardShortcutOverlay.qml.cpp" line="63"/>
         <source>Open Shortcut Cheatsheet</source>
         <translation>Открыть справку по комбинациям клавиш</translation>
     </message>
@@ -1354,7 +1368,7 @@
         <translation>Поменять экраны местами</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="933"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="1149"/>
         <source>Apply Layout %1</source>
         <translation>Применить раскладку %1</translation>
     </message>
@@ -1789,7 +1803,7 @@
         <translation>Службы не инициализированы</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="951"/>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="1167"/>
         <source>Snap to Zone %1</source>
         <translation>Прилепить к зоне %1</translation>
     </message>
@@ -1888,22 +1902,22 @@
         <translation>Номер зоны должен быть не менее 1</translation>
     </message>
     <message>
-        <location filename="../src/daemon/daemon/bridge_watchdog.cpp" line="81"/>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="295"/>
         <source>The PlasmaZones KWin effect plugin is not installed where KWin can find it. Reinstall PlasmaZones.</source>
         <translation>Модуль эффекта PlasmaZones для KWin не установлен в месте, где KWin может его найти. Переустановите PlasmaZones.</translation>
     </message>
     <message>
-        <location filename="../src/daemon/daemon/bridge_watchdog.cpp" line="120"/>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="334"/>
         <source>The PlasmaZones KWin effect was built for KWin %1 but KWin %2 is running, so KWin will not load it. Rebuild and reinstall PlasmaZones against the running KWin.</source>
         <translation>Эффект PlasmaZones для KWin был собран для KWin %1, но запущен KWin %2, поэтому KWin не загрузит его. Пересоберите и переустановите PlasmaZones для запущенного KWin.</translation>
     </message>
     <message>
-        <location filename="../src/daemon/daemon/bridge_watchdog.cpp" line="147"/>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="361"/>
         <source>The PlasmaZones KWin effect has not registered with the daemon, so window dragging and shortcuts will not work. Make sure it is enabled in System Settings &gt; Desktop Effects, then restart the Plasma session.</source>
         <translation>Эффект PlasmaZones для KWin не зарегистрировался в службе, поэтому перетаскивание окон и комбинации клавиш не будут работать. Убедитесь, что он включён в разделе «Параметры системы &gt; Эффекты рабочего стола», затем перезапустите сеанс Plasma.</translation>
     </message>
     <message>
-        <location filename="../src/daemon/daemon/bridge_watchdog.cpp" line="166"/>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="380"/>
         <source>Window manager integration is inactive</source>
         <translation>Интеграция с диспетчером окон неактивна</translation>
     </message>
@@ -2190,8 +2204,10 @@
         <translation>Панель задач &amp; переключатель</translation>
     </message>
     <message>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="318"/>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="419"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="185"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="81"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="295"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="362"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="112"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="117"/>
         <location filename="../src/settings/rules/rulemodel_labels.cpp" line="60"/>
@@ -2417,6 +2433,7 @@
         <translation>Зазоры</translation>
     </message>
     <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="224"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="182"/>
         <source>Overlay</source>
         <translation>Наложение</translation>
@@ -2428,6 +2445,8 @@
         <translation>Анимация</translation>
     </message>
     <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="127"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="233"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="191"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="1185"/>
         <location filename=".qml-stubs/plasmazones/src/settings/qml/EditorPage.qml.cpp" line="305"/>
@@ -2436,6 +2455,9 @@
         <translation>Внешний вид</translation>
     </message>
     <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="248"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="302"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="360"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="72"/>
         <source>Window</source>
         <translation>Окно</translation>
@@ -2600,14 +2622,16 @@
     <message>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="373"/>
         <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="73"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/MatchLeafEditor.qml.cpp" line="609"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="34"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/MatchLeafEditor.qml.cpp" line="548"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="34"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="231"/>
         <source>Monitor</source>
         <translation>Экран</translation>
     </message>
     <message>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="293"/>
-        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="376"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="432"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="270"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="364"/>
         <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="75"/>
         <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/MatchLeafEditor.qml.cpp" line="574"/>
         <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="40"/>
@@ -2635,8 +2659,9 @@
         <translation>Кривая</translation>
     </message>
     <message>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="317"/>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="413"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="183"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="294"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="356"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="109"/>
         <location filename="../src/settings/rules/rulemodel_labels.cpp" line="56"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="1166"/>
@@ -5501,6 +5526,8 @@
         <translation>Комнаты</translation>
     </message>
     <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="156"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="395"/>
         <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="36"/>
         <source>Animations</source>
         <translation>Анимации</translation>
@@ -5690,7 +5717,8 @@
         <translation>Размещённое мозаикой</translation>
     </message>
     <message>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="64"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="515"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="50"/>
         <source>Popups</source>
         <translation>Всплывающие окна</translation>
     </message>
@@ -7953,8 +7981,9 @@
         <translation>Рамки</translation>
     </message>
     <message>
-        <location filename="../src/settings/search/searchcatalog.cpp" line="481"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="453"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="142"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="461"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="465"/>
         <source>Decorations</source>
         <translation>Оформление</translation>
     </message>
@@ -9278,7 +9307,8 @@
         <translation>указатель</translation>
     </message>
     <message>
-        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="53"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="309"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="54"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="112"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="672"/>
         <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/tiling/TilingAlgorithmPage.qml.cpp" line="221"/>
@@ -9665,8 +9695,11 @@
         <translation>низкое</translation>
     </message>
     <message>
-        <location filename="../src/settings/search/searchcatalog.cpp" line="1046"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/GeneralPage.qml.cpp" line="580"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="253"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="313"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="378"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="1007"/>
+        <location filename=".qml-stubs/src/settings/qml/GeneralPage.qml.cpp" line="559"/>
         <source>Configuration</source>
         <translation>Настройка</translation>
     </message>
@@ -10609,19 +10642,30 @@
         <translation>Не удалось применить изменения назначения: %1</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="185"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="186"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="187"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="194"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="199"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="204"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="210"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="87"/>
+        <source>Overview</source>
+        <translation>Обзор</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="142"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="143"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="144"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="151"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="156"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="161"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="167"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="98"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="211"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="278"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="328"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="398"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="497"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../src/settings/rules/ruleauthoring.cpp" line="83"/>
-        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="116"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="121"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="114"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="206"/>
         <source>Placement</source>
         <translation>Размещение</translation>
@@ -10629,101 +10673,200 @@
     <message>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="260"/>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="261"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="262"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="263"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="270"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="272"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="274"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="276"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="278"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="279"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="280"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="281"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="283"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="284"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="285"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="286"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="293"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="295"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="302"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="304"/>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="47"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="421"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="508"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="40"/>
         <source>Windows</source>
         <translation>Окна</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="306"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="308"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="310"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="312"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="314"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="316"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="165"/>
+        <source>Rules</source>
+        <translation>Правила</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="172"/>
+        <source>Editor</source>
+        <translation>Редактор</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="174"/>
+        <source>About</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="263"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="265"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="267"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="269"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="271"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="273"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="106"/>
         <source>Virtual Screens</source>
         <translation>Виртуальные экраны</translation>
     </message>
     <message>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="224"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="227"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="230"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="235"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="241"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="245"/>
-        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="552"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="181"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="184"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="187"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="192"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="198"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="202"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="442"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="221"/>
         <source>Layouts</source>
         <translation>Раскладки</translation>
     </message>
     <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="229"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="117"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="200"/>
         <source>Behavior</source>
         <translation>Поведение</translation>
     </message>
     <message>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="68"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/decoration/DecorationPopupsPage.qml.cpp" line="32"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="240"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="54"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/DecorationPopupsPage.qml.cpp" line="32"/>
         <source>Zone Selector</source>
         <translation>Выбор зоны</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="85"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="86"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="90"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/NewLayoutDialog.qml.cpp" line="152"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="255"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="315"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="381"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="85"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="86"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="90"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/NewLayoutDialog.qml.cpp" line="152"/>
         <source>Priority</source>
         <translation>Приоритет</translation>
     </message>
     <message>
-        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="77"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="242"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="260"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="320"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="386"/>
+        <source>Quick Shortcuts</source>
+        <translation>Быстрые комбинации клавиш</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="262"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="481"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="528"/>
+        <source>Shaders</source>
+        <translation>Шейдеры</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="336"/>
+        <source>Templates</source>
+        <translation>Шаблоны</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="356"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="78"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="242"/>
         <source>Tabs</source>
         <translation>Вкладки</translation>
     </message>
     <message>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="74"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="370"/>
+        <source>Strip Selector</source>
+        <translation>Выбор ленты</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="406"/>
+        <source>Transitions</source>
+        <translation>Переходы</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="415"/>
+        <source>Motion</source>
+        <translation>Движение</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="454"/>
+        <source>Window Motion</source>
+        <translation>Движение окна</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="461"/>
+        <source>Window Dragging</source>
+        <translation>Перетаскивание окна</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="502"/>
+        <source>Surfaces</source>
+        <translation>Поверхности</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="437"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="519"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="60"/>
         <source>Shell</source>
         <translation>Оболочка</translation>
     </message>
     <message>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="96"/>
-        <source>Pointer</source>
-        <translation>Указатель</translation>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="525"/>
+        <source>Decoration Sets</source>
+        <translation>Наборы оформления</translation>
     </message>
     <message>
-        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="61"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="115"/>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetContent.qml.cpp" line="392"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="294"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="417"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="504"/>
+        <source>Library</source>
+        <translation>Библиотека</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="113"/>
+        <source>Workspaces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="189"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="450"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="62"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="115"/>
         <source>Scrolling</source>
         <translation>Прокрутка</translation>
     </message>
     <message>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="61"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="424"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="511"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="48"/>
         <source>OSDs</source>
         <translation>OSD</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/screens/VirtualScreensPage.qml.cpp" line="625"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="429"/>
+        <source>Overlays</source>
+        <translation>Наложения</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="464"/>
+        <source>Side Panels</source>
+        <translation>Боковые панели</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="466"/>
+        <source>Widgets</source>
+        <translation>Виджеты</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="471"/>
+        <source>Layout Editor</source>
+        <translation>Редактор раскладок</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="474"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/VirtualScreensPage.qml.cpp" line="625"/>
         <source>Presets</source>
         <translation>Предустановки</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="479"/>
+        <source>Motion Sets</source>
+        <translation>Наборы движения</translation>
     </message>
     <message>
         <location filename="../src/settings/services/shaderpackinstaller.cpp" line="303"/>
@@ -14260,7 +14403,8 @@
         </translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/OrderingPage.qml.cpp" line="421"/>
+        <location filename=".qml-stubs/src/settings/qml/OrderingPage.qml.cpp" line="421"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="193"/>
         <source>Move up</source>
         <translation>Переместить вверх</translation>
     </message>
@@ -14270,7 +14414,8 @@
         <translation>Переместить %1 вверх</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/OrderingPage.qml.cpp" line="450"/>
+        <location filename=".qml-stubs/src/settings/qml/OrderingPage.qml.cpp" line="450"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="207"/>
         <source>Move down</source>
         <translation>Переместить вниз</translation>
     </message>
@@ -14634,15 +14779,16 @@
         <translation>Вы уверены, что хотите сбросить все параметры к значениям по умолчанию?</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="47"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="77"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="111"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="167"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/animations/CurveEditorDialog.qml.cpp" line="466"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutBrowserPage.qml.cpp" line="846"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/RuleEditorSheet.qml.cpp" line="118"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/RulesPage.qml.cpp" line="523"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/wizard/WizardFooter.qml.cpp" line="85"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="47"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="77"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="111"/>
+        <location filename=".qml-stubs/src/settings/qml/dialogs/ConfirmDialogs.qml.cpp" line="167"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/animations/CurveEditorDialog.qml.cpp" line="466"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutBrowserPage.qml.cpp" line="850"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RuleEditorSheet.qml.cpp" line="118"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RulesPage.qml.cpp" line="468"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="108"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/wizard/WizardFooter.qml.cpp" line="85"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -16664,9 +16810,10 @@
         <translation>Возможность</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="85"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="86"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="90"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="85"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="86"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="90"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="166"/>
         <source>Name</source>
         <translation>Имя</translation>
     </message>
@@ -17251,7 +17398,8 @@
         <translation>Начать с нуля в редакторе</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/layouts/NewLayoutDialog.qml.cpp" line="59"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="348"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/NewLayoutDialog.qml.cpp" line="59"/>
         <source>Columns</source>
         <translation>Столбцы</translation>
     </message>
@@ -23910,911 +24058,124 @@
         <translation>Правила сопоставляются с окнами, а это событие не принадлежит окну, поэтому это действие никогда не выполняется. Это событие нигде не принимает шейдер, поэтому действие можно удалить.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/components/ModifierComboBox.qml.cpp" line="34"/>
-        <source>None</source>
-        <comment>@item:inlistbox no modifier key selected</comment>
-        <translation>Нет</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/pages/animationpreviewcontroller.cpp" line="547"/>
-        <location filename="../src/settings/pages/animationpreviewcontroller.cpp" line="582"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/AnimationPreviewPane.qml.cpp" line="374"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/DecorationPreviewPane.qml.cpp" line="119"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PackPreview.qml.cpp" line="93"/>
-        <source>Sample Window</source>
-        <comment>@title sample window in a shader preview</comment>
-        <translation>Образец окна</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/pages/animationpreviewcontroller.cpp" line="549"/>
-        <source>Another Window</source>
-        <comment>@title second stand-in window in a shader preview</comment>
-        <translation>Другое окно</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/pages/animationpreviewcontroller.cpp" line="600"/>
-        <source>Previous Tab</source>
-        <comment>@title outgoing tab in the animation preview</comment>
-        <translation>Предыдущая вкладка</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetGroup.qml.cpp" line="180"/>
-        <source>Hide unassigned actions</source>
-        <translation>Скрыть неназначенные действия</translation>
-    </message>
-    <message numerus="yes">
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetGroup.qml.cpp" line="180"/>
-        <source>%n unassigned action matches</source>
-        <translation>
-            <numerusform>%n неназначенное действие совпадает</numerusform>
-            <numerusform>%n неназначенных действия совпадают</numerusform>
-            <numerusform>%n неназначенных действий совпадают</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetGroup.qml.cpp" line="180"/>
-        <source>%n unassigned action</source>
-        <translation>
-            <numerusform>%n неназначенное действие</numerusform>
-            <numerusform>%n неназначенных действия</numerusform>
-            <numerusform>%n неназначенных действий</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetSearchField.qml.cpp" line="105"/>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetSearchField.qml.cpp" line="116"/>
-        <source>Filter shortcuts</source>
-        <translation>Фильтровать комбинации клавиш</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetSearchField.qml.cpp" line="136"/>
-        <source>Clear the filter</source>
-        <translation>Очистить фильтр</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetSearchField.qml.cpp" line="159"/>
-        <source>No matches</source>
-        <translation>Нет совпадений</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/ui/CheatsheetSearchField.qml.cpp" line="159"/>
-        <source>%1 of %2</source>
-        <comment>matching shortcuts out of the total</comment>
-        <translation>%1 из %2</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="96"/>
-        <source>What&apos;s New</source>
-        <comment>@title:window the browsable release history</comment>
-        <translation>Что нового</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="288"/>
-        <source>All matches</source>
-        <comment>@title the reading pane is showing search results</comment>
-        <translation>Все совпадения</translation>
-    </message>
-    <message numerus="yes">
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="289"/>
-        <source>%n highlight</source>
-        <translation>
-            <numerusform>%n запись</numerusform>
-            <numerusform>%n записи</numerusform>
-            <numerusform>%n записей</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="305"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="678"/>
-        <source>Since %1</source>
-        <comment>@label %1 is a version number, e.g. 3.4.7</comment>
-        <translation>Начиная с %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="313"/>
-        <source>Nothing new since version %1.</source>
-        <comment>@info empty state of the digest view</comment>
-        <translation>Ничего нового с версии %1.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="338"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="716"/>
-        <source>The release history could not be loaded.</source>
-        <comment>@info shown when whatsnew.json is missing or fails validation</comment>
-        <translation>Не удалось загрузить историю версий.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="379"/>
-        <source>No release has highlights of this kind.</source>
-        <comment>@info empty state when a kind filter matches nothing and no search text is typed</comment>
-        <translation>Ни в одной версии нет записей такого рода.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="381"/>
-        <source>No new feature matches “%1”.</source>
-        <comment>@info %1 is the user&apos;s search text</comment>
-        <translation>Ни одна новая возможность не соответствует «%1».</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="383"/>
-        <source>No change matches “%1”.</source>
-        <comment>@info %1 is the user&apos;s search text</comment>
-        <translation>Ни одно изменение не соответствует «%1».</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="385"/>
-        <source>No fix matches “%1”.</source>
-        <comment>@info %1 is the user&apos;s search text</comment>
-        <translation>Ни одно исправление не соответствует «%1».</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="386"/>
-        <source>Nothing matches “%1”.</source>
-        <comment>@info %1 is the user&apos;s search text</comment>
-        <translation>Ничего не соответствует «%1».</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="393"/>
-        <source>Changed</source>
-        <comment>@label a release highlight that changes existing behavior</comment>
-        <translation>Изменено</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="482"/>
-        <source>Search releases…</source>
-        <comment>@info:placeholder</comment>
-        <translation>Поиск по версиям…</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="483"/>
-        <source>Search release highlights</source>
-        <comment>@info:whatsthis accessible name of the search field</comment>
-        <translation>Поиск по записям истории версий</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="497"/>
-        <source>Show every release highlight</source>
-        <comment>@info:whatsthis accessible name of the All filter chip</comment>
-        <translation>Показывать все записи</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="502"/>
-        <source>Show only new features</source>
-        <comment>@info:whatsthis accessible name of the New filter chip</comment>
-        <translation>Показывать только новые возможности</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="507"/>
-        <source>Show only changed behavior</source>
-        <comment>@info:whatsthis accessible name of the Changed filter chip</comment>
-        <translation>Показывать только изменения поведения</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="512"/>
-        <source>Show only bug fixes</source>
-        <comment>@info:whatsthis accessible name of the Fixed filter chip</comment>
-        <translation>Показывать только исправления ошибок</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="628"/>
-        <source>Everything since version %1</source>
-        <comment>@info:whatsthis %1 is a version number</comment>
-        <translation>Всё начиная с версии %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="630"/>
-        <source>Every matching highlight</source>
-        <comment>@info:whatsthis accessible name of the All matches rail row</comment>
-        <translation>Все подходящие записи</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="632"/>
-        <source>Collapse the %1 releases</source>
-        <comment>@info:whatsthis %1 is a version series, e.g. 3.4</comment>
-        <translation>Свернуть версии %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="632"/>
-        <source>Expand the %1 releases</source>
-        <comment>@info:whatsthis %1 is a version series, e.g. 3.4</comment>
-        <translation>Развернуть версии %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="633"/>
-        <source>Version %1, released %2</source>
-        <comment>@info:whatsthis %1 is a version number, %2 a release date</comment>
-        <translation>Версия %1, выпущена %2</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="816"/>
-        <source>Show only version %1</source>
-        <comment>@info:whatsthis %1 is a version number</comment>
-        <translation>Показывать только версию %1</translation>
-    </message>
-    <message numerus="yes">
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="306"/>
-        <source>%n release</source>
-        <translation>
-            <numerusform>%n версия</numerusform>
-            <numerusform>%n версии</numerusform>
-            <numerusform>%n версий</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="391"/>
-        <source>New</source>
-        <comment>@label a release highlight that adds a feature</comment>
-        <translation>Новое</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="395"/>
-        <source>Fixed</source>
-        <comment>@label a release highlight that fixes a bug</comment>
-        <translation>Исправлено</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="496"/>
-        <source>All</source>
-        <comment>@option:radio show every kind of release highlight</comment>
-        <translation>Все</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="680"/>
-        <source>All matches</source>
-        <comment>@item the rail row that shows every match</comment>
-        <translation>Все совпадения</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/WhatsNewPage.qml.cpp" line="804"/>
-        <source>Other</source>
-        <comment>@title a digest group of highlights with no New, Changed or Fixed kind</comment>
-        <translation>Прочее</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PointerPreviewPane.qml.cpp" line="111"/>
-        <source>Pause</source>
-        <comment>@option:check pointer preview</comment>
-        <translation>Пауза</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PointerPreviewPane.qml.cpp" line="121"/>
-        <source>Show cursor</source>
-        <comment>@option:check pointer preview</comment>
-        <translation>Показывать курсор</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PointerPackNotices.qml.cpp" line="48"/>
-        <source>This pack paints over the cursor, so PlasmaZones hides the system cursor and draws it after the pack.</source>
-        <comment>@info pointer preview note</comment>
-        <translation>Этот пакет рисует поверх курсора, поэтому PlasmaZones скрывает системный курсор и рисует его после пакета.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PointerPackNotices.qml.cpp" line="55"/>
-        <source>This pack samples the cursor image. The preview stands a plain arrow in for your cursor theme.</source>
-        <comment>@info pointer preview limitation</comment>
-        <translation>Этот пакет считывает изображение курсора. В предпросмотре вместо вашей темы курсора показана простая стрелка.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/pages/overlayspagecontroller_sets.cpp" line="129"/>
-        <source>Layout %1 (not on this computer)</source>
-        <translation>Раскладка %1 (нет на этом компьютере)</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/settings/pages/overlayspagecontroller_sets.cpp" line="294"/>
-        <source>%n layouts in this set are not on this computer, so they were skipped. Everything else was applied.</source>
-        <translation>
-            <numerusform>%n раскладки из этого набора нет на этом компьютере, поэтому она была пропущена. Всё остальное применено.</numerusform>
-            <numerusform>%n раскладок из этого набора нет на этом компьютере, поэтому они были пропущены. Всё остальное применено.</numerusform>
-            <numerusform>%n раскладок из этого набора нет на этом компьютере, поэтому они были пропущены. Всё остальное применено.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/decoration/DecorationPointerPage.qml.cpp" line="10"/>
-        <source>Pointer decoration surface</source>
-        <translation>Поверхность оформления указателя</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/decoration/DecorationPointerPage.qml.cpp" line="11"/>
-        <source>Decoration for the mouse pointer.</source>
-        <translation>Оформление указателя мыши.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/decoration/DecorationPointerPage.qml.cpp" line="15"/>
-        <source>Mouse Pointer</source>
-        <translation>Указатель мыши</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/overlays/OverlaySetsPage.qml.cpp" line="35"/>
-        <source>A set bundles your zone overlay shader assignments into one shareable JSON file. Applying a set merges into your current assignments. Layouts it doesn&apos;t cover are left unchanged.</source>
-        <oldsource>Sets bundle your zone overlay shader assignments into one shareable JSON file. Applying a set merges into your current assignments. Layouts it doesn&apos;t cover are left unchanged.</oldsource>
-        <translation>Набор объединяет ваши назначения шейдеров наложения зон в один файл JSON, которым можно поделиться. При применении набор объединяется с текущими назначениями. Раскладки, которые он не охватывает, остаются без изменений.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/overlays/OverlaySetsPage.qml.cpp" line="36"/>
-        <source>Capture the global default and every per-layout override as a named set.</source>
-        <oldsource>Capture the global default and every per-layout override as a named overlay set.</oldsource>
-        <translation>Сохранить глобальное значение по умолчанию и все переопределения по раскладкам как именованный набор.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/overlays/OverlaySetsPage.qml.cpp" line="47"/>
-        <source>%n Assignment</source>
-        <translation>
-            <numerusform>%n назначение</numerusform>
-            <numerusform>%n назначения</numerusform>
-            <numerusform>%n назначений</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/overlays/OverlaySetsPage.qml.cpp" line="50"/>
-        <source>“%1” will replace the overlay shader on everything it covers. The change is not saved yet, so Discard still undoes it.</source>
-        <translation>«%1» заменит шейдер наложения на всём, что он охватывает. Изменение ещё не сохранено, поэтому кнопка «Отменить» всё ещё его откатит.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/overlays/OverlaysAssignmentsPage.qml.cpp" line="99"/>
-        <source>The global default applies to every layout. Each layout card can override it. To install more packs, go to the Library&apos;s Shaders page.</source>
-        <comment>@info banner on the overlay shader assignments page</comment>
-        <translation>Глобальное значение по умолчанию применяется ко всем раскладкам. Каждая карточка раскладки может его переопределить. Чтобы установить больше пакетов, перейдите на страницу «Шейдеры» в библиотеке.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PackPreview.qml.cpp" line="426"/>
-        <source>Loading preview…</source>
-        <comment>@info:placeholder shader preview</comment>
-        <translation>Загрузка предпросмотра…</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="192"/>
-        <source>That preset has an unusable name on disk.</source>
-        <comment>@info</comment>
-        <translation>У этой предустановки недопустимое имя на диске.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="205"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="332"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="359"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="430"/>
-        <source>That preset no longer exists.</source>
-        <comment>@info</comment>
-        <translation>Эта предустановка больше не существует.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="213"/>
-        <source>Could not create the preset folder.</source>
-        <comment>@info</comment>
-        <translation>Не удалось создать папку предустановок.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="255"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="265"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="272"/>
-        <source>Could not write the preset to disk.</source>
-        <comment>@info</comment>
-        <translation>Не удалось записать предустановку на диск.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="292"/>
-        <source>No shader pack selected.</source>
-        <comment>@info</comment>
-        <translation>Пакет шейдеров не выбран.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="301"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="351"/>
-        <source>Enter a name for the preset.</source>
-        <comment>@info</comment>
-        <translation>Введите имя предустановки.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="302"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="352"/>
-        <source>That name cannot be used. Try a shorter one, without special characters.</source>
-        <comment>@info</comment>
-        <translation>Это имя использовать нельзя. Попробуйте более короткое имя без специальных символов.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="336"/>
-        <source>This preset comes with its pack and cannot be changed.</source>
-        <comment>@info</comment>
-        <translation>Эта предустановка поставляется вместе с пакетом, и её нельзя изменить.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="363"/>
-        <source>This preset comes with its pack and cannot be renamed.</source>
-        <comment>@info</comment>
-        <translation>Эта предустановка поставляется вместе с пакетом, и её нельзя переименовать.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="386"/>
-        <source>This preset comes with its pack and cannot be deleted.</source>
-        <comment>@info</comment>
-        <translation>Эта предустановка поставляется вместе с пакетом, и её нельзя удалить.</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="410"/>
-        <location filename="../src/settings/stores/shaderpresetbridge.cpp" line="417"/>
-        <source>Could not delete the preset.</source>
-        <comment>@info</comment>
-        <translation>Не удалось удалить предустановку.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/ActionPresetEditor.qml.cpp" line="75"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="246"/>
-        <source>None</source>
-        <comment>@item:inlistbox no shader preset</comment>
-        <translation>Нет</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/ActionPresetEditor.qml.cpp" line="89"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="258"/>
-        <source>Missing preset</source>
-        <comment>@item:inlistbox preset that no longer exists</comment>
-        <translation>Предустановка отсутствует</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/rules/ActionPresetEditor.qml.cpp" line="114"/>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="232"/>
-        <source>Shader preset</source>
-        <comment>@label:listbox</comment>
-        <translation>Предустановка шейдера</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="210"/>
-        <source>Preset</source>
-        <comment>@label:listbox</comment>
-        <translation>Предустановка</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="232"/>
-        <source>Shader preset for %1</source>
-        <comment>@label:listbox preset picker for one pack</comment>
-        <translation>Предустановка шейдера для %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="237"/>
-        <source>Named parameter preset for this shader pack. This assignment has edits on top of it.</source>
-        <comment>@info:whatsthis</comment>
-        <translation>Именованная предустановка параметров для этого пакета шейдеров. В этом назначении поверх неё внесены правки.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="237"/>
-        <source>Named parameter preset for this shader pack.</source>
-        <comment>@info:whatsthis</comment>
-        <translation>Именованная предустановка параметров для этого пакета шейдеров.</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="295"/>
-        <source>Modified</source>
-        <comment>@info shader preset has local edits</comment>
-        <translation>Изменено</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="305"/>
-        <source>Revert to preset</source>
-        <comment>@action:button</comment>
-        <translation>Вернуть к предустановке</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="321"/>
-        <source>Duplicate into an editable preset</source>
-        <comment>@action:button</comment>
-        <translation>Дублировать как редактируемую предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="330"/>
-        <source>%1 copy</source>
-        <comment>@info default name for a duplicated preset, %1 is the original</comment>
-        <translation>Копия %1</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="340"/>
-        <source>Update preset</source>
-        <comment>@action:button</comment>
-        <translation>Обновить предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="343"/>
-        <source>Save these values into the preset, for everything using it</source>
-        <comment>@info:tooltip</comment>
-        <translation>Сохранить эти значения в предустановку для всего, что её использует</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="354"/>
-        <source>Save as new preset</source>
-        <comment>@action:button</comment>
-        <translation>Сохранить как новую предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="365"/>
-        <source>Rename preset</source>
-        <comment>@action:button</comment>
-        <translation>Переименовать предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="379"/>
-        <source>Delete preset</source>
-        <comment>@action:button</comment>
-        <translation>Удалить предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="411"/>
-        <source>Rename Preset</source>
-        <comment>@title:window</comment>
-        <translation>Переименовать предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="413"/>
-        <source>Duplicate Preset</source>
-        <comment>@title:window</comment>
-        <translation>Дублировать предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="414"/>
-        <source>Save Preset</source>
-        <comment>@title:window</comment>
-        <translation>Сохранить предустановку</translation>
-    </message>
-    <message>
-        <location filename=".qml-stubs/plasmazones/src/settings/qml/pages/shaders/PresetRow.qml.cpp" line="468"/>
-        <source>Preset name</source>
-        <comment>@info:placeholder</comment>
-        <translation>Имя предустановки</translation>
-    </message>
-    <message>
-        <location filename="../src/editor/undo/commands/UpdateFixedGeometryUnitCommand.cpp" line="15"/>
-        <source>Toggle Physical Pixels for Fixed Sizes</source>
-        <comment>@action</comment>
+        <location filename="../src/daemon/daemon/workspaces.cpp" line="211"/>
+        <source>That workspace is on another monitor.</source>
+        <comment>OSD hint</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="71"/>
-        <source>Column %1</source>
-        <comment>@item zone name, numbered column of a layout</comment>
-        <translation type="unfinished">Столбец %1</translation>
-    </message>
-    <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="88"/>
-        <source>Row %1</source>
-        <comment>@item zone name, numbered row of a layout</comment>
+        <location filename="../src/daemon/daemon/workspaces.cpp" line="243"/>
+        <source>Moving a column needs a scrolling screen.</source>
+        <comment>OSD hint</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="101"/>
-        <source>Main</source>
-        <comment>@item zone name, the large zone of a layout</comment>
-        <translation type="unfinished">Главная</translation>
-    </message>
-    <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="103"/>
-        <source>Secondary Top</source>
-        <comment>@item zone name</comment>
+        <location filename="../src/daemon/daemon/workspaces.cpp" line="281"/>
+        <source>Focus Workspace &quot;%1&quot;</source>
+        <comment>named workspace shortcut</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="106"/>
-        <source>Secondary Bottom</source>
-        <comment>@item zone name</comment>
+        <location filename="../src/daemon/daemon/workspaces.cpp" line="291"/>
+        <source>Move Window to Workspace &quot;%1&quot;</source>
+        <comment>named workspace shortcut</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="120"/>
-        <source>Left Panel</source>
-        <comment>@item zone name</comment>
+        <location filename="../src/daemon/daemon/workspaces.cpp" line="357"/>
+        <source>Workspace limit reached.</source>
+        <comment>OSD hint</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="122"/>
-        <source>Center</source>
-        <comment>@item zone name, the middle zone of a layout</comment>
-        <translation type="unfinished">По центру</translation>
-    </message>
-    <message>
-        <location filename="../src/editor/services/TemplateService.cpp" line="125"/>
-        <source>Right Panel</source>
-        <comment>@item zone name</comment>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="68"/>
+        <source>Each monitor keeps its own list of workspaces. Opening a window on the last empty workspace adds a new one, and an emptied workspace disappears. Named workspaces stay even when empty.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/editor/services/zonemanager/zorder.cpp" line="29"/>
-        <source>%1 (Copy)</source>
-        <comment>@item zone name of a duplicated zone, %1 is the original name</comment>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="77"/>
+        <source>Enable dynamic workspaces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="113"/>
-        <source>Overview</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Обзор</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="120"/>
-        <source>Profiles</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Профили</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="125"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="239"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="310"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="365"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="446"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="560"/>
-        <source>General</source>
-        <comment>@title settings sidebar page</comment>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="95"/>
+        <source>Dynamic workspaces need KWin to switch virtual desktops independently on each monitor. PlasmaZones will turn on KWin&apos;s per-output virtual desktops setting. The change takes effect immediately, and PlasmaZones does not turn it back off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="135"/>
-        <source>Virtual Screens</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Виртуальные экраны</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="143"/>
-        <source>Placement</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Размещение</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="149"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="631"/>
-        <source>Appearance</source>
-        <comment>@title settings sidebar page</comment>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="99"/>
+        <source>Turn On and Enable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="165"/>
-        <source>Decorations</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Оформление</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="120"/>
+        <source>Show a hint when a workspace belongs to another monitor</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="180"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="442"/>
-        <source>Animations</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Анимации</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="129"/>
+        <source>Replace the KWin desktop switching shortcuts while enabled</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="187"/>
-        <source>Rules</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Правила</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="140"/>
+        <source>Named Workspaces</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="195"/>
-        <source>Editor</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Редактор</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="147"/>
+        <source>A named workspace is created at login, keeps its place while empty, and can be pinned to a monitor. Shortcuts jump to it or send the active window there.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="198"/>
-        <source>About</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">О программе</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="177"/>
+        <source>chat</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="208"/>
-        <source>Snapping</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Прилипание</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="178"/>
+        <source>Workspace name</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="211"/>
-        <source>Tiling</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Мозаичное размещение</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="220"/>
+        <source>Remove named workspace</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="215"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="503"/>
-        <source>Scrolling</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Прокрутка</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="240"/>
+        <source>Pinned monitor</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="250"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="644"/>
-        <source>Layouts</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Раскладки</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="244"/>
+        <source>Any monitor</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="259"/>
-        <source>Overlay</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Наложение</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="264"/>
+        <source>Focus shortcut</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="269"/>
-        <source>Zone Selector</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Выбор зоны</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="269"/>
+        <source>Focus named workspace shortcut</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="278"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="333"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="402"/>
-        <source>Window</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Окно</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="278"/>
+        <source>Move window shortcut</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="284"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="347"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="422"/>
-        <source>Configuration</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Настройка</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="283"/>
+        <source>Move window to named workspace shortcut</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="287"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="350"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="425"/>
-        <source>Priority</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Приоритет</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="292"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="355"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="430"/>
-        <source>Quick Shortcuts</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Быстрые комбинации клавиш</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="325"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="468"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="569"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="649"/>
-        <source>Library</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Библиотека</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="342"/>
-        <source>Algorithm</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Алгоритм</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="374"/>
-        <source>Templates</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Шаблоны</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="387"/>
-        <source>Columns</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Столбцы</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="397"/>
-        <source>Tabs</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Вкладки</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="413"/>
-        <source>Strip Selector</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Выбор ленты</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="455"/>
-        <source>Transitions</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Переходы</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="465"/>
-        <source>Motion</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Движение</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="472"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="573"/>
-        <source>Windows</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Окна</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="476"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="577"/>
-        <source>OSDs</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">OSD</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="481"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="624"/>
-        <source>Overlays</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Наложения</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="485"/>
-        <source>Desktop</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Рабочий стол</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="492"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="587"/>
-        <source>Shell</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Оболочка</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="508"/>
-        <source>Window Motion</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Движение окна</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="516"/>
-        <source>Window Dragging</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Перетаскивание окна</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="520"/>
-        <source>Side Panels</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Боковые панели</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="524"/>
-        <source>Widgets</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Виджеты</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="529"/>
-        <source>Layout Editor</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Редактор раскладок</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="534"/>
-        <source>Presets</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Предустановки</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="539"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="600"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="652"/>
-        <source>Sets</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Наборы</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="543"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="604"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="656"/>
-        <source>Shaders</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Шейдеры</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="566"/>
-        <source>Surfaces</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Поверхности</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="582"/>
-        <source>Popups</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Всплывающие окна</translation>
-    </message>
-    <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="595"/>
-        <source>Pointer</source>
-        <comment>@title settings sidebar page</comment>
-        <translation type="unfinished">Указатель</translation>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/WorkspacesPage.qml.cpp" line="295"/>
+        <source>Add Named Workspace</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>
