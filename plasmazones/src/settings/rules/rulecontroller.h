@@ -427,10 +427,10 @@ public:
     /// `{ key, kind, label, hint? }` (`hint` is the input hint shown under
     /// free-text editors, absent when the kind needs none). `kind` is one of
     /// the descriptor kinds the ActionRow editor dispatches on (enum, number,
-    /// percent, bool, color, string, zoneOrdinals, zoneNames, screenId,
-    /// virtualDesktop, snappingLayout, scrollingTemplate, tilingAlgorithm,
-    /// animationEvent, shaderEffect, shaderPreset, overlayShader,
-    /// overlayLayout, decorationChain, curveEditor). Optional
+    /// percent, bool, color, zoneOrdinals, zoneNames, screenId, virtualDesktop,
+    /// workspaceName, snappingLayout, scrollingTemplate, tilingAlgorithm,
+    /// animationEvent, shaderEffect, overlayShader, decorationChain,
+    /// curveEditor). Optional
     /// fields are carried whenever the schema declares them: `options` (a list
     /// of `{ value: QString (wire token), label }` maps, for `enum`),
     /// `min`/`max`/`scale`/`defaultDisplay` (display-unit bounds and seed; the
