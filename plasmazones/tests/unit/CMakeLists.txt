@@ -858,7 +858,9 @@ target_link_libraries(pz_test_shortcut_manager
 # is constructed at runtime.
 add_executable(test_cheatsheet_compression
     daemon/test_cheatsheet_compression.cpp
-    ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shortcutmanager_catalog.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_table.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_catalog.cpp
 )
 target_link_libraries(test_cheatsheet_compression PRIVATE pz_test_shortcut_manager)
 target_link_libraries(test_cheatsheet_compression
@@ -871,7 +873,9 @@ add_test(NAME test_cheatsheet_compression COMMAND test_cheatsheet_compression)
 # injected backend at runtime.
 add_executable(test_scrolling_shortcut_parity
     daemon/test_scrolling_shortcut_parity.cpp
-    ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shortcutmanager_catalog.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_table.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_catalog.cpp
 )
 target_link_libraries(test_scrolling_shortcut_parity PRIVATE pz_test_shortcut_manager)
 target_link_libraries(test_scrolling_shortcut_parity
@@ -918,6 +922,8 @@ add_test(NAME test_unified_layout_controller_none COMMAND test_unified_layout_co
 # setBackendForTesting to observe the IBackend calls.
 add_executable(test_shortcutmanager_teardown
     daemon/test_shortcutmanager_teardown.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager.cpp
+    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_table.cpp
 )
 target_link_libraries(test_shortcutmanager_teardown PRIVATE pz_test_shortcut_manager)
 target_link_libraries(test_shortcutmanager_teardown

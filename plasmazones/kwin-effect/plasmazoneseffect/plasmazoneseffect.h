@@ -3992,10 +3992,6 @@ private Q_SLOTS:
     /// fetch and parse each). The restore cache refetches on the same trailing
     /// edge, since a saved rule can refuse the zone restore (refreshRestoreCache).
     void slotRulesChanged();
-
-    /// Refetch the instant-restore cache (getPendingRestoreGeometries): at bring-up, on the daemon's
-    /// pendingRestoresChanged, and on a settings or rules change, which can turn the zone restore off and empty it.
-    void refreshRestoreCache();
 };
 
 } // namespace PlasmaZones

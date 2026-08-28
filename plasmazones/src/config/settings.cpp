@@ -259,18 +259,12 @@ void Settings::reloadFromDisk(bool preserveLocalEdits)
     // operator== will silently miscompare here.
     const QVector<QVariant> propSnapshot = snapshotNotifyProperties();
 
-    // The animation Profile blob is not a Q_PROPERTY either, and unlike the
-    // per-mode lists below it is not merely a stale-reader problem: the daemon
-    // picks the registry layer for the global profile from its explicit-ness,
-    // so a reload that changes it without saying so leaves the layer wrong for
-    // the life of the process. See animationProfileState.
-    const AnimationProfileState animProfileSnapshot = animationProfileState();
-
-    // The Editor.* settings have no Q_PROPERTY either (see
-    // editorSettingEntries), so the snapshot above misses them. Without this
-    // one, the settings app's Save of an editor-only change reloaded here
-    // silently, and the open editor kept its stale copy.
-    const QVector<QVariant> editorSnapshot = snapshotEditorSettings();
+    // The workspace verb chords and the three indexed slot families are not
+    // Q_PROPERTYs either (plain getters and Q_INVOKABLEs), so the snapshot
+    // above misses them. Capture them here, under the same before-the-reparse
+    // ordering constraint, so a reload whose only delta is a chord still fires
+    // the family signals — ShortcutManager's rebind rides settingsChanged.
+    const QVector<QString> workspaceSnapshot = snapshotWorkspaceKeyFamilies();
 
     // Per-mode disable lists are NOT Q_PROPERTYs (their getters take a Mode
     // argument, which Q_PROPERTY can't express). Snapshot them explicitly
@@ -415,7 +409,7 @@ void Settings::reloadFromDisk(bool preserveLocalEdits)
     // sets members directly (not via setters), so without this loop QML
     // bindings would never see reloaded values after discard / reset.
     const bool anyChanged = emitChangedNotifyProperties(propSnapshot);
-    emitAnimationProfileChangeIfMoved(animProfileSnapshot);
+    const bool anyWorkspaceChanged = emitChangedWorkspaceKeyFamilies(workspaceSnapshot);
 
     // Per-mode disable lists: emit one signal per Mode whose list changed.
     // Mirrors the Q_PROPERTY loop above but keyed by (signal, mode) instead
@@ -453,16 +447,7 @@ void Settings::reloadFromDisk(bool preserveLocalEdits)
     if (perScreenGapChanged)
         Q_EMIT perScreenSnappingSettingsChanged();
 
-    // The Editor.* settings announce themselves on their own aggregate, not
-    // on settingsChanged: see ISettings::editorSettingsChanged.
-    emitChangedEditorSettings(editorSnapshot);
-
-    // Aggregate signal: fires when any Q_PROPERTY, any per-mode disable list
-    // or any per-screen override map changed. Each of those has its own
-    // signal above, and the aggregate keeps a cross-process write (daemon
-    // shortcut, D-Bus call) consistent with the direct setter path, which
-    // always ends in settingsChanged (`writeDisableEntries` included).
-    if (anyChanged || anyDisableChanged || perScreenChanged)
+    if (anyChanged || anyWorkspaceChanged || anyDisableChanged || perScreenChanged)
         Q_EMIT settingsChanged();
 
     // The store now mirrors disk, so refresh the committed baseline that
@@ -889,8 +874,11 @@ bool Settings::applyConfigOverlayStaged(const QJsonObject& fullConfigBlob)
     // palette on every call, so staged sentinel values track the current
     // theme immediately.
     const QVector<QVariant> propSnapshot = snapshotNotifyProperties();
-    const AnimationProfileState animProfileSnapshot = animationProfileState();
-    const QVector<QVariant> editorSnapshot = snapshotEditorSettings();
+    // Same reason as in load(): a profile whose delta is a workspace chord or
+    // slot target moves keys no Q_PROPERTY covers, and without this the
+    // activated profile would stage them silently — the page keeps painting
+    // the old chords and the daemon keeps the old grabs.
+    const QVector<QString> workspaceSnapshot = snapshotWorkspaceKeyFamilies();
 
     // importFromJson is additive/overwriting over declared keys; a
     // fully-resolved profile blob carries every declared key (defaults included)
@@ -913,9 +901,8 @@ bool Settings::applyConfigOverlayStaged(const QJsonObject& fullConfigBlob)
     normalizeScrollingColumnWidthValue();
 
     const bool anyChanged = emitChangedNotifyProperties(propSnapshot);
-    emitAnimationProfileChangeIfMoved(animProfileSnapshot);
-    emitChangedEditorSettings(editorSnapshot);
-    if (anyChanged)
+    const bool anyWorkspaceChanged = emitChangedWorkspaceKeyFamilies(workspaceSnapshot);
+    if (anyChanged || anyWorkspaceChanged)
         Q_EMIT settingsChanged();
     return true;
 }
@@ -1025,7 +1012,7 @@ void Settings::discardKeys(const ConfigKeyList& keys)
 {
     const AnimationProfileState animProfileBefore = animationProfileState();
     const QVector<QVariant> before = snapshotNotifyProperties();
-    const QVector<QVariant> editorBefore = snapshotEditorSettings();
+    const QVector<QString> workspaceBefore = snapshotWorkspaceKeyFamilies();
     for (const ConfigKey& gk : keys) {
         // Only keys captured in the committed baseline (i.e. schema-declared) can
         // be reverted; a mistyped manifest entry would otherwise write a default-
@@ -1044,9 +1031,11 @@ void Settings::discardKeys(const ConfigKeyList& keys)
             m_store->write(gk.first, gk.second, *keyIt);
     }
     normalizeScrollingColumnWidthValue();
-    emitAnimationProfileChangeIfMoved(animProfileBefore);
-    emitChangedEditorSettings(editorBefore);
-    if (emitChangedNotifyProperties(before))
+    // Both halves must run before the aggregate decision — || would
+    // short-circuit the second and swallow its signals.
+    const bool propsChanged = emitChangedNotifyProperties(before);
+    const bool workspacesChanged = emitChangedWorkspaceKeyFamilies(workspaceBefore);
+    if (propsChanged || workspacesChanged)
         Q_EMIT settingsChanged();
 }
 
@@ -1054,14 +1043,14 @@ void Settings::resetKeys(const ConfigKeyList& keys)
 {
     const AnimationProfileState animProfileBefore = animationProfileState();
     const QVector<QVariant> before = snapshotNotifyProperties();
-    const QVector<QVariant> editorBefore = snapshotEditorSettings();
+    const QVector<QString> workspaceBefore = snapshotWorkspaceKeyFamilies();
     for (const ConfigKey& gk : keys) {
         m_store->reset(gk.first, gk.second);
     }
     normalizeScrollingColumnWidthValue();
-    emitAnimationProfileChangeIfMoved(animProfileBefore);
-    emitChangedEditorSettings(editorBefore);
-    if (emitChangedNotifyProperties(before))
+    const bool propsChanged = emitChangedNotifyProperties(before);
+    const bool workspacesChanged = emitChangedWorkspaceKeyFamilies(workspaceBefore);
+    if (propsChanged || workspacesChanged)
         Q_EMIT settingsChanged();
 }
 
@@ -1196,11 +1185,10 @@ bool Settings::reset()
     // bindings kept painting the old ones until the app was restarted — the
     // user-visible shape of that bug is "Reset to Defaults did nothing".
     const QVector<QVariant> propsBeforeReset = snapshotNotifyProperties();
-    // The two non-Q_PROPERTY families load() announces, for the same reason:
-    // the Editor.* settings and the animation Profile blob (whose
-    // explicitness the daemon keys the global profile's registry layer on).
-    const QVector<QVariant> editorBeforeReset = snapshotEditorSettings();
-    const AnimationProfileState animProfileBeforeReset = animationProfileState();
+    // The workspace chord / slot families need the same pre-clear snapshot for
+    // the same reason: load()'s own capture happens after the groups are gone,
+    // so it would diff defaults against defaults and announce nothing.
+    const QVector<QString> workspacesBeforeReset = snapshotWorkspaceKeyFamilies();
     for (const QString& groupName : managedGroupNames()) {
         m_configBackend->deleteGroup(groupName);
     }
@@ -1236,18 +1224,16 @@ bool Settings::reset()
         // observably changed. The session file and the rule store were never
         // touched, so there is nothing else to undo.
         m_configBackend->reparseConfiguration();
-        reloadFromDisk(true);
-        reapplyLocalEdits(editsBeforeReset);
-        // A kept edit to one half of the width pair can disagree with the
-        // other half on disk, as in reloadFromDisk's preserving branch.
-        normalizeScrollingColumnWidthValue();
-        // Diff against the true pre-reset observable state: silent when the
-        // restore is complete, which with the edits put back is the usual
-        // case, and one NOTIFY round for anything that still moved (a file
-        // changed on disk meanwhile).
-        emitAnimationProfileChangeIfMoved(animProfileBeforeReset);
-        emitChangedEditorSettings(editorBeforeReset);
-        if (emitChangedNotifyProperties(propsBeforeReset)) {
+        load();
+        // The reparse also DISCARDS any unsaved in-memory edits (they were
+        // never committed), and load()'s internal diff cannot see that (its
+        // snapshot already reads the restored values). Diff against the true
+        // pre-reset observable state instead: silent when the restore was a
+        // no-op, one NOTIFY round when unsaved edits were dropped, so QML
+        // stops painting a value the store no longer holds.
+        const bool propsRestored = emitChangedNotifyProperties(propsBeforeReset);
+        const bool workspacesRestored = emitChangedWorkspaceKeyFamilies(workspacesBeforeReset);
+        if (propsRestored || workspacesRestored) {
             Q_EMIT settingsChanged();
         }
         return false;
@@ -1339,6 +1325,9 @@ bool Settings::reset()
     emitAnimationProfileChangeIfMoved(animProfileBeforeReset);
     emitChangedEditorSettings(editorBeforeReset);
     bool anyDisableChanged = emitChangedNotifyProperties(propsBeforeReset);
+    if (emitChangedWorkspaceKeyFamilies(workspacesBeforeReset)) {
+        anyDisableChanged = true;
+    }
     for (const Mode mode : PhosphorZones::allModes()) {
         if (canonicalDisableEntries(DisableAxis::Monitor, disabledMonitors(mode)) != resetMonitorsBefore.value(mode)) {
             Q_EMIT disabledMonitorsChanged(mode);

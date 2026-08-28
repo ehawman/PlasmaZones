@@ -686,9 +686,41 @@ void Daemon::connectDesktopActivity()
                 diffActiveAssignments();
             });
 
-    // The desktop an output shows as it comes (back): a seed, not a switch.
-    connect(m_virtualDesktopManager.get(), &PhosphorWorkspaces::VirtualDesktopManager::screenDesktopSeeded, this,
-            &Daemon::applyScreenDesktopSeed);
+    // Prune stale PhosphorTiles::TilingState entries and disabled-desktop numbers when desktops are removed
+    connect(m_virtualDesktopManager.get(), &PhosphorWorkspaces::VirtualDesktopManager::desktopCountChanged, this,
+            [this](int newCount) {
+                // Prune stale disabled-desktop entries (desktop numbers > newCount no longer exist).
+                // NOTE: KDE Plasma renumbers desktops when one in the middle is removed (e.g.
+                // removing desktop 2 of 4 shifts 3→2 and 4→3). We only prune out-of-range
+                // entries here; mid-range renumbering would require tracking which desktop was
+                // removed (not available from desktopCountChanged). A future improvement could
+                // use KDE's desktop UUIDs instead of 1-based numbers. The same limitation
+                // applies to the per-screen CURRENT-desktop maps (VDM / layout registry /
+                // engine context): they are corrected by the effect's next per-output
+                // desktop report rather than re-derived here.
+                // Same reasoning as the engine sweep below: this prune only
+                // knows the new COUNT, so on a mid-list removal it drops the
+                // highest-numbered screen/desktop gate rather than the one
+                // that actually died, and then leaves every survivor's entry
+                // pointing at the wrong desktop. Under dynamic workspaces the
+                // renumber fan-out in workspaces.cpp owns these lists: it
+                // remaps them by the identity map KWin's settled id list
+                // gives us.
+                if (m_settings && !m_workspaceController) {
+                    // Prune both per-mode lists — a stale entry in either side leaks
+                    // gates on now-deleted desktops just as effectively.
+                    bool changed = false;
+                    for (const auto mode : PhosphorZones::allModes()) {
+                        QStringList disabled = m_settings->disabledDesktops(mode);
+                        if (pruneDisabledDesktopEntries(disabled, newCount)) {
+                            m_settings->setDisabledDesktops(mode, disabled);
+                            changed = true;
+                        }
+                    }
+                    if (changed) {
+                        m_settings->save();
+                    }
+                }
 
     // KWin's desktop list renumbered (a desktop removed, inserted or moved): one
     // old-to-new map for every number-keyed store. Ahead of desktopCountChanged
@@ -727,7 +759,13 @@ void Daemon::connectDesktopActivity()
                         const QSet<int> active = engine->desktopsWithActiveState();
                         for (int d : active) {
                             if (d > newCount) {
-                                engine->pruneStatesForDesktop(d);
+                                // reapDesktopState, not pruneStatesForDesktop:
+                                // the latter drops the engine's per-context
+                                // state but leaves the per-WINDOW desktop
+                                // values behind, so with dynamic workspaces
+                                // off those never got reaped at all. The reap
+                                // is a superset of the prune.
+                                engine->reapDesktopState(d);
                             }
                         }
                     }

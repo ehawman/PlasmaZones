@@ -111,6 +111,31 @@ void PlasmaZonesEffect::slotActivateWindowRequested(const QString& windowId)
     }
 }
 
+namespace {
+/// Resolve a 1-based desktop NUMBER to its VirtualDesktop by matching
+/// x11DesktopNumber(), not by position in effects->desktops().
+///
+/// The daemon derives every desktop number it sends from x11DesktopNumber()
+/// (the bringup re-sync and the per-screen desktop reports both read it), so a
+/// positional `at(desktop - 1)` is only equivalent while the list order and the
+/// numbering agree. Matching the number the sender actually meant is correct
+/// either way and costs one short walk. Returns nullptr when no desktop carries
+/// that number.
+KWin::VirtualDesktop* desktopByNumber(int desktop)
+{
+    if (desktop < 1 || !KWin::effects) {
+        return nullptr;
+    }
+    const QList<KWin::VirtualDesktop*> all = KWin::effects->desktops();
+    for (KWin::VirtualDesktop* vd : all) {
+        if (vd && static_cast<int>(vd->x11DesktopNumber()) == desktop) {
+            return vd;
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
 void PlasmaZonesEffect::slotWindowDesktopMoveRequested(const QString& windowId, int desktop)
 {
     // Instance-exact: every producer names a live window it just resolved
@@ -121,6 +146,11 @@ void PlasmaZonesEffect::slotWindowDesktopMoveRequested(const QString& windowId, 
     KWin::EffectWindow* w = findWindowByInstanceId(windowId);
     if (!w) {
         qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: window not found" << windowId;
+        return;
+    }
+    KWin::VirtualDesktop* target = desktopByNumber(desktop);
+    if (!target) {
+        qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: no desktop numbered" << desktop;
         return;
     }
     // A sticky (on-all-desktops) window is already present on the target; pinning
@@ -134,87 +164,9 @@ void PlasmaZonesEffect::slotWindowDesktopMoveRequested(const QString& windowId, 
         qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: window is on all desktops, ignoring" << windowId;
         return;
     }
-    // Refusing the move is not the end of it. On the open path a RouteToDesktop
-    // rule emits this ahead of the same round trip's resolve, and the snap
-    // engine then pins the window's float residence to the ROUTED desktop.
-    // If the move never happens, the window sits on its spawn desktop with
-    // its state filed under another, so each refusal below hands it to the
-    // arrival restore instead, which re-drives the resolve for the desktop
-    // it is actually on (returning at the engine's already-placed guards
-    // when the residence is already right). The concrete case: a user who
-    // removed a virtual desktop has rules naming one that no longer exists.
-    // An open's own continuation (a RouteToDesktop rule, asked for inside the
-    // open's resolve) still owes the window its first placement; any other
-    // move only re-applies the zone it holds where it lands (F415).
-    const auto parkCause = [this, w]() {
-        return m_snapHandler->openResolveInFlight(getWindowId(w)) ? DesktopArrivalParks::Cause::OpenContinuation
-                                                                  : DesktopArrivalParks::Cause::ReapplyOnly;
-    };
-    const auto placeWhereItIs = [this, w, parkCause]() {
-        m_snapHandler->armDesktopArrivalRestore(getWindowId(w), parkCause());
-        m_snapHandler->slotDesktopChangedRestoreArrivals();
-    };
-
-    const QList<KWin::VirtualDesktop*> all = KWin::effects->desktops();
-    // Lower bound as well as upper: `desktop` arrives over a D-Bus signal, and
-    // the indexing below is `all.at(desktop - 1)`, so a 0 or negative value is
-    // an out-of-bounds read rather than a refusal. 0 is not a hypothetical
-    // value either — it is WindowPlacement::virtualDesktop's own sentinel for
-    // "on all desktops / unknown". The in-tree emitters mostly gate on `> 0`
-    // themselves, but this slot is the authoritative bound. Routed to the
-    // same recovery as the out-of-range arm, for the reason given above.
-    if (desktop < 1 || desktop > all.size()) {
-        qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: desktop" << desktop << "out of range (have" << all.size()
-                          << "desktops) — placing" << windowId << "where it is instead";
-        placeWhereItIs();
-        return;
-    }
-    // 1-based desktop → the matching VirtualDesktop. Single-desktop membership
-    // (not on-all-desktops) so the window genuinely moves to the target.
-    KWin::VirtualDesktop* target = all.at(desktop - 1);
-    const bool wasActive = KWin::effects->activeWindow() == w;
+    // Single-desktop membership (not on-all-desktops) so the window genuinely
+    // moves to the target.
     KWin::effects->windowToDesktops(w, {target});
-    // An open's RouteToDesktop names the desktop its placement keeps: the
-    // re-desk of a crossing that placement makes leaves it there (F719).
-    if (parkCause() == DesktopArrivalParks::Cause::OpenContinuation) {
-        m_contextHold.pinnedDesktops.insert(w, target->id());
-    }
-
-    // The window has just left the desktop on screen, so nothing will place it
-    // until the user goes to where it went. On a tiling or scrolling screen that
-    // handler's desktop-return catch-scan re-announces it; snapping has no such
-    // sweep, so park it for SnapHandler to re-drive on arrival. The cause decides
-    // what the arrival may do: an open's continuation runs the open's restore
-    // chain, every other producer (the desktop shortcut, a cross-mode handoff,
-    // the shell's move) only re-applies the zone the window holds there, so a
-    // window the shortcut left unsnapped is not auto-snapped on arrival (F415).
-    //
-    // Measured against the window's OWN output, not the global current desktop.
-    // Under per-output virtual desktops (Plasma 6.7) those differ, and the
-    // global reading both over-parks (the target is current somewhere else, so
-    // the window really is out of view on its own output) and under-parks (the
-    // target is globally current while this output shows something else).
-    // Falls back to the global reading when the window has no output.
-    {
-        KWin::LogicalOutput* const out = w->screen();
-        KWin::VirtualDesktop* const shownHere =
-            out ? KWin::effects->currentDesktop(out) : KWin::effects->currentDesktop();
-        if (shownHere != target) {
-            m_snapHandler->armDesktopArrivalRestore(getWindowId(w), parkCause());
-            // KWin's own Window to Desktop hands focus on when it hides the
-            // active window, and setDesktops does not: the hidden window kept
-            // the keyboard and stayed the daemon's focused window, so the next
-            // shortcut moved it again (F762). activateNextWindow picks the way
-            // KWin does, on the desktop this output shows, and returns when
-            // the window is no longer the active one. Not when a KWin rule
-            // kept the window where it was, as KWin's own move does not.
-            KWin::Window* const kw = w->window();
-            KWin::Workspace* const ws = KWin::workspace();
-            if (wasActive && kw && ws && shownHere && !w->isOnDesktop(shownHere)) {
-                ws->activateNextWindow(kw);
-            }
-        }
-    }
 }
 
 void PlasmaZonesEffect::slotWindowOutputMoveRequested(const QString& windowId, const QString& targetScreenId)
@@ -248,15 +200,15 @@ void PlasmaZonesEffect::slotSetScreenDesktopRequested(const QString& screenId, i
         qCDebug(lcEffect) << "slotSetScreenDesktopRequested: unknown screen" << screenId;
         return;
     }
-    const QList<KWin::VirtualDesktop*> all = KWin::effects->desktops();
-    if (desktop > all.size()) {
-        qCDebug(lcEffect) << "slotSetScreenDesktopRequested: desktop" << desktop << "out of range, have" << all.size();
+    KWin::VirtualDesktop* target = desktopByNumber(desktop);
+    if (!target) {
+        qCDebug(lcEffect) << "slotSetScreenDesktopRequested: no desktop numbered" << desktop;
         return;
     }
     // Per-output switch (Plasma 6.7): only THIS output changes desktop. The
     // resulting desktopChanged report is the daemon's confirmation (its
     // reconciler retires the matching SetCurrent ledger entry on it).
-    KWin::effects->setCurrentDesktop(all.at(desktop - 1), output);
+    KWin::effects->setCurrentDesktop(target, output);
 }
 
 void PlasmaZonesEffect::slotWindowOutputMoveExpected(const QString& windowId, const QString& targetScreenId,
@@ -500,11 +452,10 @@ void PlasmaZonesEffect::slotApplyGeometryRequested(const QString& windowId, int 
 void PlasmaZonesEffect::slotApplyGeometriesBatch(const PhosphorProtocol::WindowGeometryList& geometries,
                                                  const QString& action)
 {
-    qCInfo(lcEffect) << "applyGeometriesBatch:" << action;
-
     if (geometries.isEmpty()) {
         return;
     }
+    qCInfo(lcEffect) << "applyGeometriesBatch:" << action;
 
     struct PendingApply
     {

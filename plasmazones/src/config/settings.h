@@ -1406,13 +1406,14 @@ public:
     void setScrollingDragInsertGraceMs(int ms) override;
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // Scrolling Settings (IScrollSettings + Scrolling group)
+    // Workspaces Settings (Workspaces.* + the Shortcuts.Global chord leaves)
+    //
+    // Dynamic per-monitor workspaces. Store-backed like the scrolling block
+    // below; the five gate/declaration accessors carry Q_PROPERTYs, while the
+    // ten verb chords and the three indexed slot families do not — see
+    // snapshotWorkspaceKeyFamilies() for how those still participate in
+    // load / overlay / per-page reset change detection.
     // ═══════════════════════════════════════════════════════════════════════════
-
-    // Store-backed scalars; the enum int values rely on the schema
-    // validators (validIntOr), like every other stored scalar. The width
-    // VALUE is the exception: its clamp is kind-aware and lives in the
-    // hand-written setter below.
     bool workspacesEnabled() const;
     void setWorkspacesEnabled(bool enabled);
     bool workspacesManageKWinPerOutput() const;
@@ -1459,6 +1460,15 @@ public:
     /// `index`+1 sends the active window to; empty = unassigned.
     Q_INVOKABLE QString workspaceSlotTarget(int index) const;
     Q_INVOKABLE void setWorkspaceSlotTarget(int index, const QString& workspaceName);
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // Scrolling Settings (IScrollSettings + Scrolling group)
+    //
+    // Store-backed scalars; the enum int values rely on the schema
+    // validators (validIntOr), like every other stored scalar. The width
+    // VALUE is the exception: its clamp is kind-aware and lives in the
+    // hand-written setter below.
+    // ═══════════════════════════════════════════════════════════════════════════
     bool scrollingEnabled() const;
     void setScrollingEnabled(bool enabled);
     int scrollingCenterFocusedColumn() const override;
@@ -2267,10 +2277,13 @@ public:
     /// plus editorSettingsChanged() once if any moved, and
     /// animationProfileChanged() when the Profile blob moved.
     ///
-    /// SCOPE: it does NOT re-emit the per-mode disable-list signals
-    /// (disabled*Changed) or the per-screen signals (perScreen*SettingsChanged)
-    /// load() also fires. No page manifest owns a disable-list or per-screen
-    /// key today; a page that ever does needs this extended to re-emit those.
+    /// SCOPE: re-emits the Q_PROPERTY NOTIFY signals plus the workspace verb /
+    /// slot family signals (+ settingsChanged). It does NOT re-emit the
+    /// remaining non-Q_PROPERTY change signals load() also fires — the
+    /// per-mode disable-list signals (disabled*Changed) and the per-screen
+    /// signals (perScreen*SettingsChanged). That is correct for the current
+    /// per-page manifest; if a future page ever owns a disable-list or
+    /// per-screen key, extend this to re-emit those too.
     void discardKeys(const ConfigKeyList& keys);
 
     /// Per-page Reset: set each key to its schema default. Same NOTIFY /
@@ -2483,73 +2496,19 @@ private:
     QVector<QVariant> snapshotNotifyProperties() const;
     bool emitChangedNotifyProperties(const QVector<QVariant>& before);
 
-    /// The Editor.* twin of the pair above. Those settings have no Q_PROPERTY,
-    /// so the meta-object loop cannot see them; a table in settings.cpp pairs
-    /// each one's getter with its signal. The emit half fires each moved
-    /// setting's own signal, then editorSettingsChanged() once, and returns
-    /// whether anything moved. Same synchronous-span rule as above.
-    QVector<QVariant> snapshotEditorSettings() const;
-    bool emitChangedEditorSettings(const QVector<QVariant>& before);
-
-    /// Shared body of load() and reloadPreservingLocalEdits(). With
-    /// @p preserveLocalEdits the keys isKeyModified() reports are re-applied
-    /// over the reparsed document, the baseline is captured from disk before
-    /// that, and the per-screen / virtual-screen members, the owned rule store
-    /// and the per-mode disable lists are not reloaded (except as
-    /// reloadMembersFromRepairedConfig describes).
-    void reloadFromDisk(bool preserveLocalEdits);
-    /// The per-screen and virtual-screen members, captured whole.
-    struct MemberState
-    {
-        QHash<QString, QVariantMap> zoneSelector;
-        QHash<QString, QVariantMap> scrollingZoneSelector;
-        QHash<QString, QVariantMap> autotile;
-        QHash<QString, QVariantMap> scrolling;
-        QHash<QString, PhosphorScreens::VirtualScreenConfig> virtualScreens;
-    };
-    MemberState captureMemberState() const;
-    /// Reload the per-screen and virtual-screen members from a config.json
-    /// that reads cleanly again, carrying over what was changed in memory
-    /// while it could not be read (a three-way merge against
-    /// m_standInMembers, removals included). Called once, by the first clean
-    /// preserving reload after config.json was found unreadable. Defined in
-    /// settings/perscreen.cpp, beside the per-screen helpers it uses.
-    void reloadMembersFromRepairedConfig();
-
-    /// One schema key holding an unsaved edit, as collectLocalEdits found it.
-    struct LocalEdit
-    {
-        QString group;
-        QString key;
-        QVariant value;
-    };
-    /// Every schema key isKeyModified() reports, with its current value.
-    QList<LocalEdit> collectLocalEdits() const;
-    /// Write @p edits back through the store (raw writes, no announcement).
-    void reapplyLocalEdits(const QList<LocalEdit>& edits);
-
-    /// The animation Profile blob's state, for change detection across a
-    /// load / discard / reset.
-    ///
-    /// `animationProfileChanged` is a bare signal with no backing Q_PROPERTY,
-    /// so the meta-object loop above never re-emits it — only the setters do,
-    /// and those three paths bypass them. That matters beyond a stale reader:
-    /// the daemon and the settings app both choose which registry LAYER the
-    /// global profile occupies from `hasExplicitAnimationProfile()`, so a
-    /// missed emission leaves the layer wrong until the process restarts.
-    ///
-    /// Carries the explicit-ness as well as the value because explicit-ness is
-    /// a STORAGE fact, not a value: sparse persistence deletes a default-equal
-    /// key, so resetting the blob while it already held the shipped defaults
-    /// changes no value at all and still flips the layer.
-    struct AnimationProfileState
-    {
-        QVariant stored;
-        bool explicitlySet = false;
-        bool operator==(const AnimationProfileState&) const = default;
-    };
-    AnimationProfileState animationProfileState() const;
-    void emitAnimationProfileChangeIfMoved(const AnimationProfileState& before);
+    // ── The same machinery for the non-Q_PROPERTY workspace key families ────
+    // The ten workspace verb chords and the three indexed slot families (focus
+    // chord, move chord, target) are reached through plain getters and
+    // Q_INVOKABLEs, so the metaobject walk above cannot see them. These two
+    // capture and diff those keys' stored values with the same before/after
+    // contract, and are called from the same four places: load(),
+    // applyConfigOverlayStaged(), discardKeys() and resetKeys(). Without them a
+    // reload or a staged profile whose only delta was a chord fired no signal,
+    // so ShortcutManager (whose rebind rides settingsChanged) stayed bound to
+    // the previous chords. Defined in settings/workspaces.cpp beside the
+    // accessors they mirror.
+    QVector<QString> snapshotWorkspaceKeyFamilies() const;
+    bool emitChangedWorkspaceKeyFamilies(const QVector<QString>& before);
 
     // Refresh the committed baseline — the last-persisted value of every
     // schema-declared key. Called at the end of load() and save() (the only
@@ -2607,7 +2566,8 @@ private:
     /// Reparse the backend from disk IF it holds no pending writes.
     /// Called by every composite-value setter (animation Profile blob,
     /// shader/decoration profile trees, autotile per-algorithm map,
-    /// snapping and tiling trigger lists including the zoneSpan pair)
+    /// snapping and tiling trigger lists including the zoneSpan pair, and
+    /// the named-workspace declaration list)
     /// before its stale-sensitive read; see the definition for the
     /// cross-process coherence rationale.
     void refreshCleanBackendFromDisk();
