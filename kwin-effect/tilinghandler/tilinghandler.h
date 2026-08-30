@@ -287,7 +287,7 @@ public:
     /// Paired invariant, and the reason this is one function rather than an
     /// inline list: anything added to a per-session map must be dropped here.
     ///
-    /// m_columnMaximizedWindows is the deliberate exception. drainDeadSessionState restores it through the ledger
+    /// m_maximizedToEdgesWindows is the deliberate exception. drainDeadSessionState restores it through the ledger
     /// instead, and that restore RETAINS entries it could not pay, so a retained one survives the restart on purpose:
     /// the window is still holding a KWin maximize bit, and clearing the ledger here would lose the only record that
     /// the bit is owed back. The new session heals it, because the first batch resolves an absent wire flag against
@@ -477,21 +477,11 @@ public:
     ///
     /// Public because the strip-exit funnels in the sibling TUs call it; the
     /// bracketed write and the dispatch it uses are private mechanics.
-    ///
-    /// @return true only when this call actually WROTE KWin's maximize bit.
-    /// False for every arm that returns early, which includes both retain
-    /// arms (fullscreen, mid-gesture) and the already-restored case. The
-    /// batch's origin-override arm reads this rather than a membership delta:
-    /// a retained release leaves membership disagreeing with the wire on every
-    /// following batch, so the delta latches true indefinitely while no
-    /// windowMaximizedStateAboutToChange has fired to refresh the captured
-    /// departure rect. Most callers discard it, which is why there is no
-    /// [[nodiscard]].
-    bool releaseColumnMaximized(const QString& windowId, KWin::EffectWindow* w);
+    void releaseMaximizedToEdges(const QString& windowId, KWin::EffectWindow* w);
 
     /// Bulk restore for daemon loss, effect unload, engine disable and daemon
     /// bring-up — the restoreAllWindowedFullscreen shape.
-    void restoreAllColumnMaximized();
+    void restoreAllMaximizedToEdges();
 
     /// True while this handler is inside its own bracketed maximize write.
     /// The effect's windowMaximizedStateChanged lambda consults it so the
@@ -1088,26 +1078,15 @@ private:
     /// apply's, which spans the geometry apply as well as the maximize.
     void applyMaximizeSuppressed(KWin::Window* kw, KWin::MaximizeMode mode);
 
-    /// Scrolling.toggleMaximizeColumn for @p windowId's column on @p screenId.
-    /// The window is named rather than left implicit because the request can
-    /// arrive for a window that is not the strip's active one (a client's own
-    /// maximize, a click under focus-follows-mouse), and the engine must act on
-    /// the column holding it.
-    ///
-    /// CONSUMES THE REPLY. A false answer means the strip did not change, so no
-    /// batch is coming and the state the user's click left on the window is
-    /// nobody's — the handler puts KWin's bit back to membership. An errored
-    /// or lost reply is treated the same way, because the refusal is precisely
-    /// the outcome that emits no batch, so there is no later authority to
-    /// defer to.
-    ///
-    /// ARMS m_maximizeToggleInFlight for the length of the round trip. The
-    /// membership argument for needing no marker held only while the
-    /// interception cancelled KWin's flip before dispatching; it no longer
-    /// does, so a pre-toggle batch on the restore direction now resolves to
-    /// Apply and re-maximizes the window mid-flight. See the marker's own
-    /// declaration for both bugs it closes.
-    void dispatchMaximizeColumnToggle(const QString& screenId, const QString& windowId);
+    /// Fire-and-forget Scrolling.toggleMaximizeToEdges for @p windowId's column
+    /// on @p screenId. The window is named rather than left implicit because
+    /// the request can arrive for a window that is not the strip's active one
+    /// (a client's own maximize, a click under focus-follows-mouse), and the
+    /// engine must act on the column holding it.
+    /// Unlike dispatchWindowedFullscreenClear this needs no reply gate and no
+    /// in-flight marker — see resolveMaximizeToEdgesAction's contract note for
+    /// why the round trip cannot be raced.
+    void dispatchMaximizeToEdgesToggle(const QString& screenId, const QString& windowId);
 
     /// Announce, once per window per episode, that a window on a tracked
     /// scrolling screen lost its clip because the screen's physical output is
@@ -1751,7 +1730,7 @@ private:
     /// scrolling engine says their column is maximized. An OWNERSHIP LEDGER
     /// on the same terms as m_monocleMaximizedWindows: membership is shed
     /// only by an arm that actually hands the bit back, never merely because
-    /// the window's situation changed. releaseColumnMaximized therefore
+    /// the window's situation changed. releaseMaximizedToEdges therefore
     /// RETAINS membership when it skips a still-fullscreen window, so a later
     /// batch can do the real restore.
     ///
@@ -1772,7 +1751,16 @@ private:
     /// effect has no column identity — every tile of a maximized column is a
     /// member, and they enter and leave together on the batch that carries
     /// the flag.
-    QSet<QString> m_columnMaximizedWindows;
+    QSet<QString> m_maximizedToEdgesWindows;
+    /// Windows whose last maximize request the daemon REFUSED at its
+    /// boundary, and whose maximize we therefore replayed on the user's
+    /// behalf. One-shot: interceptMaximizeRequest consumes the entry and
+    /// declines that one event, which is what stops the replay being
+    /// cancelled and dispatched again. Without it the pair loops at one
+    /// D-Bus round trip per iteration, because on Wayland the replay's
+    /// committed echo arrives with the suppression counter back at zero and
+    /// reads as a fresh user maximize.
+    QSet<QString> m_maximizePassThrough;
     int m_suppressMaximizeChanged = 0;
     /// Suppresses slotWindowFullScreenChanged for the effect's OWN
     /// setFullScreen calls (windowed fullscreen), mirroring
