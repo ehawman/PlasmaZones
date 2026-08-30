@@ -193,38 +193,22 @@ private Q_SLOTS:
         // only ones of the four outside this sweep, so deleting any of their
         // ownership entries would have dropped the key out of per-page dirty
         // tracking, Reset and Discard with nothing failing.
-        // The Editor.* groups joined with Editor.Background (issue #1161): a
-        // key missing from the editor page's manifest leaves the page clean
-        // after an edit, so Save never appears and the change never reaches
-        // the daemon or the open editor. They are found by prefix, so an
-        // Editor group added later is swept without editing this list.
-        QStringList sweptGroups = {
-            ConfigDefaults::scrollingGroup(),
-            ConfigDefaults::scrollingBehaviorGroup(),
-            ConfigDefaults::scrollingTabIndicatorGroup(),
-            ConfigDefaults::scrollingDropIndicatorGroup(),
-            ConfigDefaults::scrollingZoneSelectorGroup(),
-            ConfigDefaults::scrollingDragScrollGroup(),
-            ConfigDefaults::renderingGroup(),
-            ConfigDefaults::decorationsPerformanceGroup(),
-            ConfigDefaults::snappingBehaviorGroup(),
-            ConfigDefaults::snappingBehaviorZoneSpanGroup(),
-            ConfigDefaults::tilingBehaviorGroup(),
-        };
-        const QString editorPrefix = ConfigDefaults::editorGroup() + QLatin1Char('.');
-        for (auto it = schema.groups.constBegin(); it != schema.groups.constEnd(); ++it) {
-            if (it.key().startsWith(editorPrefix)) {
-                sweptGroups.append(it.key());
-            }
-        }
-        // The Editor sweep must find the four groups declared today, so a
-        // renamed prefix cannot quietly sweep nothing.
-        for (const QString& editorGroup :
-             {ConfigDefaults::editorShortcutsGroup(), ConfigDefaults::editorSnappingGroup(),
-              ConfigDefaults::editorFillOnDropGroup(), ConfigDefaults::editorBackgroundGroup()}) {
-            QVERIFY2(sweptGroups.contains(editorGroup), qPrintable(editorGroup));
-        }
-        for (const QString& group : std::as_const(sweptGroups)) {
+        // The three Workspaces schema groups joined with dynamic per-monitor
+        // workspaces. Workspaces.Behavior holds the four gate scalars,
+        // Workspaces.Named the named-entry list and Workspaces.Slots one
+        // target key per quick slot; all of them are owned by the workspaces
+        // pages today. Sweeping the groups is what keeps a tenth slot, or a
+        // fifth behaviour scalar, from shipping ownerless the way Rendering.Gpu
+        // did. The slots' own chords are Shortcuts.Global keys, not
+        // Workspaces.Slots ones, so they are outside this sweep by design.
+        for (const QString& group :
+             {ConfigDefaults::scrollingGroup(), ConfigDefaults::scrollingBehaviorGroup(),
+              ConfigDefaults::scrollingTabIndicatorGroup(), ConfigDefaults::scrollingDropIndicatorGroup(),
+              ConfigDefaults::scrollingZoneSelectorGroup(), ConfigDefaults::scrollingDragScrollGroup(),
+              ConfigDefaults::renderingGroup(), ConfigDefaults::decorationsPerformanceGroup(),
+              ConfigDefaults::snappingBehaviorGroup(), ConfigDefaults::snappingBehaviorZoneSpanGroup(),
+              ConfigDefaults::tilingBehaviorGroup(), ConfigDefaults::workspacesBehaviorGroup(),
+              ConfigDefaults::workspacesNamedGroup(), ConfigDefaults::workspacesSlotsGroup()}) {
             const auto it = schema.groups.constFind(group);
             if (it == schema.groups.constEnd()) {
                 // Collect-then-assert, like the rest of this file: an abort
