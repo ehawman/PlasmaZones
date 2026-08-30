@@ -652,12 +652,10 @@ private Q_SLOTS:
     /// updating the pin.
     void profileFormatTracksConfigSchemaVersion()
     {
-        // v8 qualifies, but only because the step is told not to: migrateV7ToV8
-        // imports the per-event timing override FILES into config, which on a
-        // profile delta would write the migrating machine's own timings into
-        // every profile. readProfileFile runs the chain with
-        // ExternalImports::Disabled, leaving v8 a pure version stamp there.
-        QCOMPARE(ConfigSchemaVersion, 8);
+        // v7 qualifies: migrateV6ToV7 is stamp-only for the config root (the
+        // overlay-shader sidecar lift runs outside the chain and never touches
+        // a profile delta), so a v6-stamped profile migrates forward cleanly.
+        QCOMPARE(ConfigSchemaVersion, 7);
     }
 
     /// A profile file stamped v5 whose delta carries the old zone-colour

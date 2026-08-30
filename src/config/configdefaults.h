@@ -717,10 +717,11 @@ public:
         return {};
     }
 
-    /// The timing twin of shaderProfileTree(). Empty: a fresh config owns no
-    /// per-event override, and the built-in seeds live in the profile registry
-    /// at low precedence rather than in the stored blob.
-    static QVariantMap motionProfileTree()
+    /// Zone-overlay shader assignments (Snapping.OverlayShaders /
+    /// OverlayShaderTree). Schema default is the empty tree — no baseline
+    /// shader, no per-layout overrides — same materialization as the
+    /// animation shaderProfileTree above (a bare {}).
+    static QVariantMap overlayShaderTree()
     {
         return {};
     }
