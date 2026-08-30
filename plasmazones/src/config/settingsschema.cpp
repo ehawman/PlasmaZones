@@ -533,39 +533,15 @@ void appendShortcutsSchema(PhosphorConfig::Schema& schema)
     using CD = ConfigDefaults;
 
     QVector<PhosphorConfig::KeyDef> globals;
-    addShortcut(globals, CD::workspaceFocusUpKey(), CD::workspaceFocusUpShortcut());
-    addShortcut(globals, CD::workspaceFocusDownKey(), CD::workspaceFocusDownShortcut());
-    addShortcut(globals, CD::workspaceMoveWindowUpKey(), CD::workspaceMoveWindowUpShortcut());
-    addShortcut(globals, CD::workspaceMoveWindowDownKey(), CD::workspaceMoveWindowDownShortcut());
-    addShortcut(globals, CD::workspaceMoveColumnUpKey(), CD::workspaceMoveColumnUpShortcut());
-    addShortcut(globals, CD::workspaceMoveColumnDownKey(), CD::workspaceMoveColumnDownShortcut());
-    addShortcut(globals, CD::workspaceReorderUpKey(), CD::workspaceReorderUpShortcut());
-    addShortcut(globals, CD::workspaceReorderDownKey(), CD::workspaceReorderDownShortcut());
-    addShortcut(globals, CD::workspaceMoveToMonitorLeftKey(), CD::workspaceMoveToMonitorLeftShortcut());
-    addShortcut(globals, CD::workspaceMoveToMonitorRightKey(), CD::workspaceMoveToMonitorRightShortcut());
-    // Workspace quick-shortcut slots (quick-layout model): fixed factory
-    // chords, rebindable in the Shortcuts KCM; the target workspace is
-    // assigned per slot in the app (Workspaces.Slots below). The focus
-    // family stays unset by default and daemon-registered only.
-    const QString workspaceMoveSlotDefaults[] = {
-        CD::workspaceMoveSlot1Shortcut(), CD::workspaceMoveSlot2Shortcut(), CD::workspaceMoveSlot3Shortcut(),
-        CD::workspaceMoveSlot4Shortcut(), CD::workspaceMoveSlot5Shortcut(), CD::workspaceMoveSlot6Shortcut(),
-        CD::workspaceMoveSlot7Shortcut(), CD::workspaceMoveSlot8Shortcut(), CD::workspaceMoveSlot9Shortcut()};
-    // Bound by the slot-count constant, not a local 9 — the same reason the
-    // quick-layout loop below is bound by its protocol constant: the key
-    // builders qFatal outside [1, WorkspaceSlotCount], so a raised constant
-    // with a stale literal here would silently declare too few keys.
-    static_assert(std::size(workspaceMoveSlotDefaults) == CD::WorkspaceSlotCount,
-                  "workspace move-slot defaults array must cover every slot");
-    for (int slot = 1; slot <= CD::WorkspaceSlotCount; ++slot) {
-        addShortcut(globals, CD::workspaceMoveSlotKey(slot), workspaceMoveSlotDefaults[slot - 1]);
-        addShortcut(globals, CD::workspaceFocusSlotKey(slot), CD::workspaceFocusSlotShortcut());
-    }
-    addShortcut(globals, CD::openEditorKey(), CD::openEditorShortcut());
-    addShortcut(globals, CD::openSettingsKey(), CD::openSettingsShortcut());
-    addShortcut(globals, CD::toggleCheatsheetKey(), CD::toggleCheatsheetShortcut());
-    addShortcut(globals, CD::previousLayoutKey(), CD::previousLayoutShortcut());
-    addShortcut(globals, CD::nextLayoutKey(), CD::nextLayoutShortcut());
+    appendWorkspacesShortcutKeys(globals);
+    addShortcut(globals, CD::openEditorKey(), CD::openEditorShortcut(), QStringLiteral("Open zone editor."));
+    addShortcut(globals, CD::openSettingsKey(), CD::openSettingsShortcut(), QStringLiteral("Open settings."));
+    addShortcut(globals, CD::toggleCheatsheetKey(), CD::toggleCheatsheetShortcut(),
+                QStringLiteral("Open the shortcut cheatsheet."));
+    addShortcut(globals, CD::previousLayoutKey(), CD::previousLayoutShortcut(),
+                QStringLiteral("Switches this screen to the previous layout in the list."));
+    addShortcut(globals, CD::nextLayoutKey(), CD::nextLayoutShortcut(),
+                QStringLiteral("Switches this screen to the next layout in the list."));
     const QString quickDefaults[] = {
         CD::quickLayout1Shortcut(), CD::quickLayout2Shortcut(), CD::quickLayout3Shortcut(),
         CD::quickLayout4Shortcut(), CD::quickLayout5Shortcut(), CD::quickLayout6Shortcut(),
