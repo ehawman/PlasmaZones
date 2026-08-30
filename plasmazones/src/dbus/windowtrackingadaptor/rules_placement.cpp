@@ -381,39 +381,14 @@ bool WindowTrackingAdaptor::applyOpenDesktopRouting(const QString& windowId, con
         m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitWith(&admitScreenStamped, *query)), windowId);
 }
 
-void WindowTrackingAdaptor::evictRuleVerdicts(const QString& windowId)
+void WindowTrackingAdaptor::clearOpenWorkspaceRoute(const QString& windowId)
 {
-    if (m_ruleEvaluator) {
-        m_ruleEvaluator->evictCached(windowId);
-    }
-}
-
-void WindowTrackingAdaptor::setRoutedOpenDispatcher(
-    std::function<void(const PhosphorProtocol::WindowOpenedEntry&)> dispatcher)
-{
-    m_routedOpenDispatcher = std::move(dispatcher);
-}
-
-void WindowTrackingAdaptor::setWindowLeftScreenHook(std::function<void(const QString&, const QString&)> hook)
-{
-    m_windowLeftScreenHook = std::move(hook);
-}
-
-bool WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, const QString& screenId,
-                                                   PhosphorEngine::RestoreReason reason)
-{
-    // Drop any workspace-route stash this open did not consume. Reached only
-    // from the no-snap branch of the open path, which is exactly the case
-    // where placementZonesByRule never ran to take it: a scrolling or tiling
-    // screen defers by mode and never calls calculateSnapToPlacementRule, and
-    // a plain no-match never gets that far either. Left behind, the entry
-    // survives until the next routing pass for this id or its close, and
-    // SnapEngine::unfloatToZone reaches the same reader — so a later Meta+F
-    // unfloat would resolve against this open's routed desktop and screen.
-    // Clearing here rather than at each return keeps the one-open lifetime
-    // the stash documents.
     m_workspaceRoutedDesktop.remove(windowId);
     m_workspaceRoutedScreen.remove(windowId);
+}
+
+bool WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, const QString& screenId)
+{
     if (!m_ruleStore) {
         return false;
     }
