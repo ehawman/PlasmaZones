@@ -872,8 +872,8 @@ void TilingHandler::onWindowClosed(const QString& windowId, const QString& scree
     // miss, so a window closing around a daemon-loss drain leaves an entry
     // with no window and no reaper. Window ids are appId-derived and reusable,
     // and three live readers consume that entry: interceptMaximizeRequest's
-    // already-agrees test, dispatchMaximizeColumnToggle's refusal write-back,
-    // and the batch's resolveColumnMaximizeAction inSet term. A reused id
+    // already-agrees test, dispatchMaximizeToEdgesToggle's refusal write-back,
+    // and the batch's resolveMaximizeToEdgesAction inSet term. A reused id
     // therefore feeds all three a membership the new window never earned, and
     // the refusal write-back is the one that can act on it outright by
     // driving KWin to MaximizeFull for a column the engine never maximized.
@@ -1282,12 +1282,6 @@ void TilingHandler::clearPerSessionDaemonState()
     // cleared map (reading back 0) can never match, and its rollback would
     // otherwise undo the tracking this bring-up's own re-announce establishes.
     m_announceGen.clear();
-    // A maximize pass-through armed by a refusal from the DEAD daemon session
-    // describes a request the new one never saw. Its only consumer is the
-    // interception, and the replay whose echo would have spent it is long
-    // past, so a survivor is handed to the user's next genuine maximize
-    // instead — which is precisely the edge the interception exists to claim.
-    m_maximizePassThrough.clear();
 }
 
 // handleAutotileFloatToggle removed: float toggle is now daemon-local via

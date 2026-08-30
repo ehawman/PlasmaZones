@@ -437,11 +437,28 @@ private Q_SLOTS:
                 const int idx = st->strip().columnOfWindow(id);
                 return idx >= 0 && st->strip().columns().at(idx).maximizedToEdges;
             };
-            m_adaptor->toggleMaximizeToEdges(QStringLiteral("DP-1"), QStringLiteral("app|b"));
+            QVERIFY(m_adaptor->toggleMaximizeToEdges(QStringLiteral("DP-1"), QStringLiteral("app|b")));
             QVERIFY2(edgesOfWindow(QStringLiteral("app|b")), "the NAMED window's column must take the flag");
             QVERIFY2(!edgesOfWindow(QStringLiteral("app|a")), "the ACTIVE column must be left alone");
-            m_adaptor->toggleMaximizeToEdges(QStringLiteral("DP-1"), QStringLiteral("app|b"));
+            QVERIFY(m_adaptor->toggleMaximizeToEdges(QStringLiteral("DP-1"), QStringLiteral("app|b")));
             QVERIFY(!edgesOfWindow(QStringLiteral("app|b")));
+
+            // THE BOUNDARY CONTRACT, and the only assertions in the suite that
+            // discriminate it. ApiVersion 7 tightened this boolean from "the
+            // daemon accepted the request" to "the strip changed", and the
+            // KWin effect steers on the maximize-to-edges verb's answer: a
+            // false answer is its only cue to put KWin's maximize bit back,
+            // because a call that changes nothing emits no tile batch to
+            // correct the window later.
+            //
+            // The engine-layer suite cannot see this. It calls the engine
+            // directly, so reverting either adaptor's `return m_engine->...`
+            // to an unconditional `return true` passes every other test in the
+            // tree. These are the ones that go red.
+            QVERIFY2(!m_adaptor->toggleMaximizeColumn(QStringLiteral("DP-1"), QStringLiteral("app|nosuchwindow")),
+                     "an ACCEPTED call the strip does nothing with must answer false, not true");
+            QVERIFY2(!m_adaptor->toggleMaximizeToEdges(QStringLiteral("DP-1"), QStringLiteral("app|nosuchwindow")),
+                     "the verb the effect steers on must answer false when the strip does nothing");
         }
 
         // Foreign-screen refusal + the same bound pins as the width twin: a

@@ -123,7 +123,13 @@ enum class MaximizeAction {
 ///                   lands inside that window. The interception passes the
 ///                   COMMITTED mode instead, because there it is comparing
 ///                   against what actually landed.
-inline MaximizeAction resolveMaximizeToEdgesAction(bool flagOnWire, bool inSet, bool kwinMaximized)
+/// @p toggleInFlight a dispatched toggleMaximizeToEdges for this window whose
+///                   reply has not arrived. Deliberately has NO default
+///                   argument: a defaulted parameter would let the call site
+///                   keep compiling while silently never passing the marker,
+///                   which is a fix present in the header and absent in
+///                   production that no test would catch.
+inline MaximizeAction resolveMaximizeToEdgesAction(bool flagOnWire, bool inSet, bool kwinMaximized, bool toggleInFlight)
 {
     if (!flagOnWire) {
         return inSet ? MaximizeAction::Release : MaximizeAction::None;

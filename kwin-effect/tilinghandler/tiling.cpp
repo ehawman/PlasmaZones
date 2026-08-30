@@ -1686,7 +1686,7 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
             // whether THIS batch is the one that changed the maximize state.
             //
             // A membership-vs-wire delta looks like the obvious signal and is
-            // not a transition detector: releaseColumnMaximized RETAINS
+            // not a transition detector: releaseMaximizedToEdges RETAINS
             // membership on its fullscreen and mid-gesture arms, so membership
             // stays true while the wire flag stays false and the delta then
             // reads true on EVERY following batch, with no
@@ -1706,9 +1706,17 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
                 // the geometry apply below immediately overwrites — and on a
                 // scrolling strip batches arrive at wheel-tick rate, so that
                 // window is crossed routinely rather than rarely.
+                // PEEKED, not consumed. The marker's lifetime is the round
+                // trip, not one batch: batches arrive at wheel-tick rate on a
+                // scrolling strip, so more than one pre-toggle batch can be in
+                // flight and consuming here would leave the second unguarded.
+                // It is also read per entry rather than once per batch,
+                // because the per-window applies are staggered and a later
+                // entry runs after the earlier ones have returned.
+                const bool kwinAlreadyFull = kwMax->requestedMaximizeMode() == KWin::MaximizeFull;
                 const ScrollDecisions::MaximizeAction maxAction = ScrollDecisions::resolveMaximizeToEdgesAction(
-                    snap.isMaximizedToEdges, m_maximizedToEdgesWindows.contains(snap.windowId),
-                    kwMax->requestedMaximizeMode() == KWin::MaximizeFull);
+                    snap.isMaximizedToEdges, m_maximizedToEdgesWindows.contains(snap.windowId), kwinAlreadyFull,
+                    maximizeToggleInFlight(snap.windowId));
                 if (maxAction == ScrollDecisions::MaximizeAction::Apply) {
                     // Membership BEFORE the compositor call, so a synchronous
                     // re-entry through maximize() (X11 emits
@@ -1762,7 +1770,7 @@ void TilingHandler::slotWindowsTileRequested(const PhosphorProtocol::TileRequest
                         maximizeBitWrittenThisBatch = !kwinAlreadyFull;
                     }
                 } else if (maxAction == ScrollDecisions::MaximizeAction::Release) {
-                    releaseMaximizedToEdges(snap.windowId, snap.window);
+                    maximizeBitWrittenThisBatch = releaseMaximizedToEdges(snap.windowId, snap.window);
                 }
             }
 
@@ -2830,7 +2838,42 @@ void TilingHandler::slotWindowFrameGeometryChanged(KWin::EffectWindow* w, const 
     // platforms — KWin's own maximize-area re-assert. That population arms a
     // commanded rect at the apply site for exactly this, and nothing else
     // reaches it, so the general exclusion and its reasoning stand.
-    const bool externallyMovable = !w->isWaylandClient() || m_maximizedToEdgesWindows.contains(windowId);
+    // A maximized-to-edges member whose maximize bit is mid-transition is exempt
+    // on EVERY platform, XWayland included, and that exemption is what keeps
+    // the counter off the user's own restore.
+    //
+    // KWin emits frameGeometryChanged from INSIDE maximize(), before
+    // maximizedChanged, so on a restore click this slot runs first: the frame
+    // has already moved to the restore rect while m_scrollCommandedRects still
+    // holds the maximized column's rect, and the interception has not yet run,
+    // let alone dispatched the toggle the engine will answer with a narrower
+    // batch. Unqualified, the counter reads that as an external mover and
+    // shoves the window back to full width, which the arriving batch then
+    // undoes — a full-width bounce on every restore, seen live at 14ms.
+    //
+    // Nothing is given up. The mover this arm was added for is KWin's own
+    // maximize-area re-assert, which by definition happens while the window IS
+    // maximized, so it still passes. What no longer passes is a frame change
+    // that arrives with the bit already gone, which is never that mover: it is
+    // a maximize/restore transition, and the commanded rect describing the
+    // layout the engine is in the middle of replacing has no authority over
+    // it. Enforcement resumes as soon as the batch re-arms the entry.
+    // The transition test gates the WHOLE predicate, not just the Wayland
+    // member arm. XWayland windows are handled inside this Wayland session and
+    // report isWaylandClient() false, so a member arm qualified only on the
+    // right of the || is unreachable for them: the first disjunct
+    // short-circuits true and the restore bounce described above survives
+    // untouched on every XWayland scroll-managed window. Hoisting it keeps the
+    // X11 arm intact for the mover it exists for (a client moving ITSELF, the
+    // Wine case) while exempting the one frame change that is never an
+    // external mover on either platform.
+    KWin::Window* kwCounter = w->window();
+    const bool inMaximizeTransition = kwCounter && m_maximizedToEdgesWindows.contains(windowId)
+        && kwCounter->requestedMaximizeMode() != KWin::MaximizeFull;
+    const bool externallyMovable = !inMaximizeTransition
+        && (!w->isWaylandClient()
+            || (kwCounter && m_maximizedToEdgesWindows.contains(windowId)
+                && kwCounter->requestedMaximizeMode() == KWin::MaximizeFull));
     if (externallyMovable && !m_effect->m_daemonGate.inGeometryApply && !w->isUserMove() && !w->isUserResize()) {
         const auto cit = m_effect->m_scrollCommandedRects.find(windowId);
         if (cit != m_effect->m_scrollCommandedRects.end() && isScrollingScreen(scrollTrackedScreenFor(windowId))

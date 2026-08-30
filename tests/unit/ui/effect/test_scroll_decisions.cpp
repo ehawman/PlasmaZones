@@ -107,7 +107,8 @@ private Q_SLOTS:
         QCOMPARE(static_cast<int>(d.action), static_cast<int>(WfsAction::Adopt));
     }
 
-    // The full 8-row truth table over (flagOnWire, inSet, kwinMaximized).
+    // The full 16-row truth table over
+    // (flagOnWire, inSet, kwinMaximized, toggleInFlight).
     //
     // RETARGETED, semantics identical: the mirrored engine state is now the
     // declared maximize-to-edges flag (raw area, both axes) rather than the
@@ -150,7 +151,7 @@ private Q_SLOTS:
         // maximize() for every tile on every batch.
         QTest::newRow("on/held/kwin1/unarmed") << true << true << true << false << a(MaximizeAction::None);
 
-        // ARMED: a toggleMaximizeColumn is dispatched and unanswered. Exactly
+        // ARMED: a toggleMaximizeToEdges is dispatched and unanswered. Exactly
         // ONE cell moves, and it is the one a stale pre-toggle batch on the
         // restore direction lands in. Every other cell is marker-invariant,
         // which is the property that makes the marker safe to add: it cannot
@@ -181,13 +182,20 @@ private Q_SLOTS:
         QFETCH(bool, toggleInFlight);
         QFETCH(int, expectedAction);
 
-        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(flagOnWire, inSet, kwinMaximized)), expectedAction);
+        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(flagOnWire, inSet, kwinMaximized, toggleInFlight)),
+                 expectedAction);
     }
 
-    // The interception's round trip cannot be raced, which is why this
-    // decision carries no in-flight marker (see the contract note on
-    // resolveMaximizeToEdgesAction). Both directions of a toggle are walked
-    // here with a STALE batch landing mid-flight, asserting it is inert.
+    // The UNARMED steady state: no toggle in flight, so a batch is never
+    // suppressed. Both directions are walked with a stale batch landing
+    // mid-flight, asserting it is inert on its own terms.
+    //
+    // This slot deliberately models the state where the effect has ALREADY
+    // observed the click's own bit flip, which is why kwinMax only ever
+    // changes from inside the Apply/Release arms below. That is the harmless
+    // half. The half where the user's click has cleared KWin's bit BEFORE the
+    // stale batch arrives is what staleBatchOnRestoreDoesNotReMaximize covers,
+    // and it is the half that needs the marker. Keep both.
     void staleBatchDuringToggleIsInert()
     {
         // The state is THREADED through the walk rather than hand-written per
@@ -201,7 +209,8 @@ private Q_SLOTS:
         bool inSet = false;
         bool kwinMax = false;
         const auto step = [&inSet, &kwinMax](bool flagOnWire) {
-            const MaximizeAction action = resolveMaximizeToEdgesAction(flagOnWire, inSet, kwinMax);
+            const MaximizeAction action =
+                resolveMaximizeToEdgesAction(flagOnWire, inSet, kwinMax, /*toggleInFlight=*/false);
             // MODELS what the batch arm does with the answer — it does not
             // call it. kwin-effect has no linkable test target, so the arm's
             // own bookkeeping cannot be driven from here; only a wrong
@@ -260,7 +269,7 @@ private Q_SLOTS:
         bool kwinMax = true;
         bool armed = false;
         const auto step = [&inSet, &kwinMax, &armed](bool flagOnWire) {
-            const MaximizeAction action = resolveColumnMaximizeAction(flagOnWire, inSet, kwinMax, armed);
+            const MaximizeAction action = resolveMaximizeToEdgesAction(flagOnWire, inSet, kwinMax, armed);
             if (action == MaximizeAction::Apply) {
                 inSet = true;
                 kwinMax = true;
@@ -308,13 +317,13 @@ private Q_SLOTS:
     // restart repair the Apply arm exists for would be lost.
     void markerNeverSuppressesTheEnginesAnswer()
     {
-        QCOMPARE(static_cast<int>(resolveColumnMaximizeAction(true, false, false, /*toggleInFlight=*/true)),
+        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(true, false, false, /*toggleInFlight=*/true)),
                  static_cast<int>(MaximizeAction::Apply));
-        QCOMPARE(static_cast<int>(resolveColumnMaximizeAction(true, false, true, /*toggleInFlight=*/true)),
+        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(true, false, true, /*toggleInFlight=*/true)),
                  static_cast<int>(MaximizeAction::Apply));
-        QCOMPARE(static_cast<int>(resolveColumnMaximizeAction(false, true, false, /*toggleInFlight=*/true)),
+        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(false, true, false, /*toggleInFlight=*/true)),
                  static_cast<int>(MaximizeAction::Release));
-        QCOMPARE(static_cast<int>(resolveColumnMaximizeAction(false, true, true, /*toggleInFlight=*/true)),
+        QCOMPARE(static_cast<int>(resolveMaximizeToEdgesAction(false, true, true, /*toggleInFlight=*/true)),
                  static_cast<int>(MaximizeAction::Release));
     }
 
