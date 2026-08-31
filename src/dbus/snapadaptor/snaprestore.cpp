@@ -257,13 +257,18 @@ void SnapAdaptor::resolveWindowRestore(const QString& windowId, const QString& s
     // (WindowPlacementStore::burnReclaimCredit documents the tiling half —
     // takeForReopen, which snap never calls). Runs for genuine OPENS on
     // SNAP-mode screens only: tiling-screen arrivals burn through their
-    // engine's own open path, and non-open drivers of this slot (unminimize,
-    // the pending-restores sweep) must retire nothing. Skipped when a tiling
+    // engine's own open path, and the re-resolve drivers of this slot
+    // (unminimize, the sweeps) must retire nothing. DesktopArrival burns
+    // like Open because it IS the open's continuation: the persisted
+    // desktop restore's early return above fires before this lambda exists,
+    // so the parked window's one burn happens at the arrival re-drive —
+    // exactly one burn per logical open either way. Skipped when a tiling
     // claim adopts the window below — the adopted windowOpened's
     // takeForReopen is that open's burn.
     bool reclaimedByTiling = false;
     const auto burnOpenCredit = [&]() {
-        if (!isOpenPath || reclaimedByTiling || !m_engine->isSnapModeScreen(screenId)) {
+        const bool openLike = isOpen || reason == PhosphorEngine::RestoreReason::DesktopArrival;
+        if (!openLike || reclaimedByTiling || !m_engine->isSnapModeScreen(screenId)) {
             return;
         }
         const QString appId = svc->currentAppIdFor(windowId);
