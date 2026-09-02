@@ -310,22 +310,13 @@ void PlasmaZonesEffect::slotApplyGeometryRequested(const QString& windowId, int 
     // autotile drag-to-float, drag-out unsnap). Non-empty zoneId = snap into a target zone. The
     // shader-tree path differs accordingly so users can give snap-in and snap-out distinct effects.
     if (!skipGeometry) {
-        // Same defensive pair as the batch path below and drag_end's
-        // ApplySnap: pre-seed the tracked screen from the daemon's
-        // authoritative answer (async follow-up frame changes), bracket the
-        // apply (the synchronous one) — an ungated fire here let the
-        // VS-crossing handler resolve a cross-screen apply against stale
-        // state and report a phantom crossing.
-        if (!screenId.isEmpty()) {
-            m_trackedScreenPerWindow[w] = screenId;
-            m_tilingHandler->updateNotifiedScreen(liveWindowId, screenId);
+        // Genuine snap commit only (same trio the tracking discriminator
+        // below tests): a float-restore places FREE geometry, where KWin's
+        // maximize is the user's business, and an autotile-managed screen's
+        // maximize belongs to TilingHandler's own ledgers.
+        if (!zoneId.isEmpty() && !screenId.isEmpty() && !m_tilingHandler->isManagedScreen(screenId)) {
+            m_tilingHandler->demoteMaximizeForSnapPlacement(w, geometry);
         }
-        // Save/restore, not set/clear (nesting-safe).
-        const bool prevInApply = m_daemonGate.inGeometryApply;
-        m_daemonGate.inGeometryApply = true;
-        const auto applyGuard = qScopeGuard([this, prevInApply] {
-            m_daemonGate.inGeometryApply = prevInApply;
-        });
         applyWindowGeometry(w, geometry, /*allowDuringDrag=*/false, /*skipAnimation=*/false,
                             zoneId.isEmpty() ? PhosphorAnimation::ProfilePaths::WindowSnapOut
                                              : PhosphorAnimation::ProfilePaths::WindowSnapIn);
@@ -531,6 +522,13 @@ void PlasmaZonesEffect::slotApplyGeometriesBatch(const PhosphorProtocol::WindowG
             // genuinely un-snaps the window regardless of visibility.
             const bool skipMinimizedRestore = p.screenId.isEmpty() && p.window->isMinimized();
             if (!skipMinimizedRestore) {
+                // Snap placements only (the discriminator below): a non-empty
+                // authoritative screenId that is not autotile-managed marks a
+                // real zone commit, and a surviving KWin maximize would fight
+                // its rect and arm a cross-screen restore.
+                if (!p.screenId.isEmpty() && !m_tilingHandler->isManagedScreen(p.screenId)) {
+                    m_tilingHandler->demoteMaximizeForSnapPlacement(p.window, p.geometry);
+                }
                 applyWindowGeometry(p.window, p.geometry, /*allowDuringDrag=*/false,
                                     /*skipAnimation=*/false, batchProfilePath);
             }
