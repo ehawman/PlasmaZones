@@ -138,12 +138,13 @@ KWin::VirtualDesktop* desktopByNumber(int desktop)
 
 void PlasmaZonesEffect::slotWindowDesktopMoveRequested(const QString& windowId, int desktop)
 {
-    // Instance-exact: every producer names a live window it just resolved
-    // or navigated (the open-path RouteToDesktop, the directional and
-    // cross-mode moves). The app-id fallback would move a same-app SIBLING
-    // when the named window closed inside the round trip, and then park
-    // that sibling for a desktop-arrival restore nobody asked for.
-    KWin::EffectWindow* w = findWindowByInstanceId(windowId);
+    // No early bail on desktop < 1. It arrives over a D-Bus signal, and 0 is
+    // not hypothetical — it is WindowPlacement::virtualDesktop's own sentinel
+    // for "on all desktops / unknown". desktopByNumber() answers nullptr for
+    // it like any other unresolvable number, which routes it into the recovery
+    // below; returning here instead would skip that and leave the window
+    // unplaced for the rest of the session.
+    KWin::EffectWindow* w = findWindowById(windowId);
     if (!w) {
         qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: window not found" << windowId;
         return;
