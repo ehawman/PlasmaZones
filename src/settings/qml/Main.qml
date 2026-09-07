@@ -205,7 +205,15 @@ PhosphorUi.SettingsAppWindow {
     }
 
     Connections {
-        target: settingsController.overlaysPage
+        target: settingsController.pointerPage
+
+        function onToastRequested(text) {
+            window.showToast(text);
+        }
+    }
+
+    Connections {
+        target: settingsController.snappingShadersPage
 
         function onToastRequested(text) {
             window.showToast(text);
