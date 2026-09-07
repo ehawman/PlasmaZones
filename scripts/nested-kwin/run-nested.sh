@@ -162,78 +162,14 @@ case "$SCALE" in
         ;;
 esac
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-# RUNTIME_DIR and the default NEST, resolved the one way every sibling script
-# resolves them.
-. "$REPO/scripts/nested-kwin/nest-dir.sh"
-
-# Validate and canonicalise PZ_NESTED_DIR before deriving HOME_N or touching
-# any state: it is deleted under, and it is written into generated files.
-#
-# The character class matters as much as the location. This path is written
-# unquoted into the generated D-Bus service file's Exec= line, which is parsed
-# as a command line and cannot express a path containing whitespace, and it is
-# interpolated into the activation heredoc and the `bash -c` text below, where a
-# quote or a dollar sign would either break the shim or run as shell. A
-# scratch directory has no business carrying any of that.
-case "$NEST" in
-    /*) ;;
-    *)
-        echo "refusing: PZ_NESTED_DIR must be an absolute path, got '$NEST'" >&2
-        exit 1
-        ;;
-esac
-case "$NEST" in
-    *[!A-Za-z0-9._/-]*)
-        echo "refusing: PZ_NESTED_DIR must match [A-Za-z0-9._/-]+ (no whitespace or shell metacharacters), got '$NEST'" >&2
-        exit 1
-        ;;
-esac
-# Lexical checks alone accept /tmp/.., and a symlinked ancestor can make an
-# apparently deep path resolve somewhere else entirely, so the checks below
-# run on the canonical path.
-NEST=$(realpath -m -- "$NEST") || {
-    echo "refusing: could not canonicalize PZ_NESTED_DIR '$NEST'" >&2
-    exit 1
-}
-case "$NEST" in
-    *[!A-Za-z0-9._/-]*)
-        echo "refusing: canonical PZ_NESTED_DIR contains unsupported characters: '$NEST'" >&2
-        exit 1
-        ;;
-    /*/*) ;;
-    *)
-        echo "refusing: PZ_NESTED_DIR must resolve at least two components below '/', got '$NEST'" >&2
-        exit 1
-        ;;
-esac
-# The directories a wrong value would actually take out are deeper than any
-# fixed list could name: the home directory (/home/<user>, or /var/home/<user>
-# on an ostree system), the runtime dir itself, and this repository. Refuse the
-# state dir being any of them or an ancestor of any of them, compared on
-# canonical paths.
-for protected in "${HOME:-}" "$RUNTIME_DIR" "$REPO"; do
-    [ -n "$protected" ] || continue
-    protected=$(realpath -m -- "$protected") || continue
-    case "$protected/" in
-        "$NEST"/*)
-            echo "refusing: PZ_NESTED_DIR '$NEST' is or contains '$protected'" >&2
-            exit 1
-            ;;
-    esac
-done
-
-# The build tree, validated here with the rest of the inputs so a typo refuses
-# BEFORE the previous session's state and evidence are reset below.
-#
-# PZ_NESTED_BUILD is a configure dir RELATIVE to the repository, and REPO is
-# where this checkout lives. BUILD gets the same character class as
-# PZ_NESTED_DIR. REPO is a path someone already has, so it is refused only for
-# what actually breaks: it reaches the activation shim inside a double-quoted
-# string (a quote, dollar sign, backtick, backslash or newline would end it or
-# run as shell) and PATH and QT_PLUGIN_PATH (a colon would split it).
-# XDG_DATA_DIRS carries $NEST/repo-data, whose symlinks point into REPO, not
-# REPO itself. env.sh carries it single-quoted by shell_quote, and it never
-# reaches the service file's Exec= line, so a space or a '+' is fine.
+# ONE fallback for a missing XDG_RUNTIME_DIR, resolved once. The state dir and
+# the wayland socket both live under it, and giving them different fallbacks
+# (/tmp for one, /run/user/UID for the other) splits the session in half on
+# exactly the systems where the variable is absent: the socket lands somewhere
+# unwritable while env.sh reports success from /tmp.
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/pz-nested-$(id -u)}"
+mkdir -p "$RUNTIME_DIR"
+NEST="${PZ_NESTED_DIR:-$RUNTIME_DIR/pz-nested${PZ_NESTED_SESSION:+-$PZ_NESTED_SESSION}}"
 BUILD="${PZ_NESTED_BUILD:-build}"
 case "$BUILD" in
     '' | /* | *[!A-Za-z0-9._/-]*)
@@ -289,9 +225,9 @@ HOME_N="$NEST/home"
 # Socket name, so two worktrees can each run a nested session at once (kwin
 # takes a lockfile named after it, and a second session on the same name dies
 # with "could not add wayland socket"). Pair a distinct PZ_NESTED_SOCKET with
-# a distinct PZ_NESTED_DIR, or set PZ_NESTED_SESSION — the state dir holds the
-# env.sh every follow-up script sources, so sharing one across two sessions
-# points them both at whichever started last.
+# a distinct PZ_NESTED_DIR — the state dir holds the env.sh every follow-up
+# script sources, so sharing one across two sessions points them both at
+# whichever started last.
 PZ_NESTED_SOCKET="${PZ_NESTED_SOCKET:-pznested${PZ_NESTED_SESSION:+-$PZ_NESTED_SESSION}}"
 # Validated like the numeric arguments above, and for a sharper reason: this
 # one is interpolated into the `bash -c` command text and into env.sh below, so a

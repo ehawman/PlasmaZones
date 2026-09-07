@@ -564,7 +564,6 @@ PanelWindow {
     // and they hang from different chips.
     PaneTether {
         id: panelTether
-        visible: false
 
         anchors.fill: parent
         anchorX: BarRegistry.openPanelAnchorX
@@ -572,16 +571,6 @@ PanelWindow {
         progress: panel._panelProgress
         sliceStart: rail.sliceStart
         sliceEnd: rail.sliceEnd
-    }
-
-    Rectangle {
-        x: Math.round(panel.width / 2) - 1
-        y: Appearance.bottom ? band.y - 14 : band.y + band.height + 2
-        width: 2
-        height: 12
-        color: Appearance.accent
-        visible: panel.mapPaneOpen
-        opacity: panel._paneProgress
     }
 
     // The pane.
