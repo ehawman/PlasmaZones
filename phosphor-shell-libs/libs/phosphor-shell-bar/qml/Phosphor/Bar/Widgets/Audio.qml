@@ -5,6 +5,14 @@
 // Binds to the process-global PipeWireHost singleton, which resolves
 // `defaultSink` by joining the default-sink name against the live node
 // set. Falls back to the first sink when PipeWire publishes no default.
+//
+// GLYPH ONLY, no percentage. A2 §5 groups this chip with network,
+// bluetooth and battery as one run of four glyphs where state is
+// brightness, and battery is the single argued exception to that (its
+// number is the one people actually check). A volume readout on the bar
+// spends width to answer a question the OSD already answers on every
+// change.
+//
 // Scroll adjusts the linear amplitude in 5% steps, left-click opens
 // AudioPanel and MIDDLE-click toggles mute. Volume writes are
 // asynchronous, so the readout updates when PipeWire echoes the new value.
@@ -92,7 +100,7 @@ BarWidget {
         isMask: true
         // State is brightness, not colour: muted sits back at 35%, live
         // sits at 90%, and the chip never paints a background (A2 §5).
-        color: Appearance.text
+        color: Theme.on_surface
         opacity: root.muted ? 0.35 : 0.9
         scale: pressGuard.pressed ? 0.94 : 1
 
