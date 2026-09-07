@@ -50,46 +50,37 @@ FocusScope {
     // Hue axis for the stroke: the pane's centre on the screen.
     readonly property real hueT: railWidth > 0 ? Spectrum.tForX(railOffset + width / 2, railWidth) : 0.5
 
-    // Whether the engine has placed this pane yet.
+    // Whether the engine has had its window to place this pane in.
     //
-    // A pane is a real toplevel: the compositor maps it wherever ITS
-    // placement policy says, and the PlasmaZones rule moves it to the zone
-    // afterwards, on windowOpened. Measured from inside the nested
-    // compositor on a 1024x768 output: mapped at 322,168 380x460, dead
-    // centre, and moved to 516,36 500x284 fifty-six milliseconds later.
-    // Painting in that window paints in the wrong place, and the control
-    // center visibly appeared centred and popped. Writing the rule before
-    // the map does not help and already happens — the daemon applies it
-    // after the window exists, which is the whole gap.
+    // A pane is a real toplevel, so the compositor maps it at ITS chosen
+    // position and the engine's rule moves it afterwards. Measured in the
+    // nested harness on a 1024x768 output: mapped at 322,168 (dead centre)
+    // and moved to its zone at 516,36 fifty-three milliseconds later. Any
+    // pixel painted in that window is painted in the wrong place, and the
+    // pane visibly started in the middle of the screen and popped.
     //
-    // The move is observable from here without asking the compositor
-    // anything: this host fills the toplevel, so the engine resizing the
-    // window from its requested size to the zone's changes THIS item's
-    // size. So the enter waits for the resize rather than for a fixed
-    // delay, and usually starts the moment the pane is actually placed.
+    // A2 §4.4 already prescribes the answer and the implementation simply
+    // did not follow it: "0-140 ms: Engine places the surface", then
+    // "140-380 ms: Pane content enters". So the enter waits, and the wait
+    // is the spec's placement window rather than a number picked to cover
+    // an observed race.
     //
-    // `placementWindow` is the fallback for the case the resize never
-    // comes — a zone that happens to match the requested size exactly, or
-    // no engine on the output. Its interval is A2 §4.4's own placement
-    // window ("0-140 ms: Engine places the surface"), so the pane is never
-    // held longer than the spec already budgeted.
-    property bool _placed: false
+    // A client cannot ask where its toplevel is on Wayland, so this cannot
+    // key on the actual placement; it is a timed window by necessity. The
+    // complete fix is for the pane to be placed on its FIRST configure so
+    // it never maps centred, which lives in the daemon's rule path.
+    property bool _placementWindowElapsed: false
 
     Timer {
         id: placementWindow
 
         interval: Motion.duration_enter_content
         repeat: false
-        onTriggered: root._placed = true
+        onTriggered: root._placementWindowElapsed = true
     }
 
-    onWidthChanged: if (root.open)
-        root._placed = true
-    onHeightChanged: if (root.open)
-        root._placed = true
-
     // The content's enter/release, 0..1. One animation, both directions.
-    property real _progress: root.open && root._placed ? 1 : 0
+    property real _progress: root.open && root._placementWindowElapsed ? 1 : 0
 
     signal dismissed
     signal released
@@ -128,10 +119,7 @@ FocusScope {
 
         anchors.fill: parent
         radius: Tokens.radius_tile
-        // Theme.depth, not opacity: a pack drops the anchor's own opacity, so
-        // the material alpha lives in the colour and only the transition fade
-        // below rides the opacity (forwarded to the pack as surfaceOpacity).
-        color: Theme.depth(Theme.surface_container, 0.96)
+        color: Theme.surface_container
         // Fades with the rest of the pane, and NOT painted flat from the
         // instant the toplevel maps.
         //
@@ -144,23 +132,16 @@ FocusScope {
         // screen before it jumps into its zone, which is exactly the
         // "starts in the centre and pops into place" the panes were doing.
         //
-        // Riding _progress costs nothing — the enter animation already
-        // runs — and leaves the pane at a fraction of its opacity while it
-        // is still mis-placed rather than solid.
+        // A2 §4.4 already says the enter belongs AFTER the placement: the
+        // engine places over 0-140 ms and the content enters from 140 ms.
+        // Tying the ground to the same progress makes the whole pane obey
+        // that instead of only its content.
         //
-        // It does NOT close the window: the jump is the compositor's, and a
-        // Wayland client cannot see its own toplevel position. The complete
-        // fix is placing the pane on its first configure, in the daemon's
-        // rule path.
-        //
-        // An earlier attempt also HELD the enter for the 140 ms placement
-        // window of A2 §4.4. That closed the window but delayed every pane
-        // open by 140 ms to hide a flash nobody had actually observed:
-        // screenshot latency is longer than the window it was meant to
-        // catch, so it was never captured, only inferred from the geometry.
-        // Not worth the latency. Do not re-add it without a capture of the
-        // flash first.
-        opacity: root._progress
+        // This HIDES the jump rather than removing it. The complete fix is
+        // for the pane to be placed on its initial configure so it never
+        // maps centred at all, which lives in the daemon's rule path, not
+        // here.
+        opacity: 0.96 * root._progress
     }
 
     DecorationSlot {
@@ -232,16 +213,13 @@ FocusScope {
     onOpenChanged: {
         // Arm the placement window on the way in; drop it on the way out so
         // the next open waits again rather than entering instantly.
+        root._placementWindowElapsed = false;
         if (open) {
-            // Armed on the way in, so a pane that is never resized still
-            // enters; cleared on the way out so the next open waits again.
-            root._placed = false;
             placementWindow.restart();
             forceActiveFocus();
             return;
         }
         placementWindow.stop();
-        root._placed = false;
         // Closed before the enter ever moved (A2 §4.6, close during open):
         // the value is already 0, so no change will report it.
         if (root._progress === 0)
