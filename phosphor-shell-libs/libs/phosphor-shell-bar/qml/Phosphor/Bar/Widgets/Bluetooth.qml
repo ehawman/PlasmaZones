@@ -50,9 +50,9 @@ BarWidget {
         // unknown-icon fallback.
         source: root.powered ? "network-bluetooth-activated" : "network-bluetooth"
         isMask: true
-        color: root.powered ? Theme.primary : Appearance.muted
+        color: root.powered ? Theme.primary : Theme.on_surface_variant
         scale: trigger.pressed ? 0.94 : 1
-        opacity: trigger.lit ? 1 : 0.85
+        opacity: trigger.hovered ? 1 : 0.85
 
         Behavior on scale {
             NumberAnimation {
@@ -62,8 +62,8 @@ BarWidget {
         }
         Behavior on opacity {
             NumberAnimation {
-                duration: trigger.lit ? Motion.duration_enter : Motion.duration_release
-                easing: trigger.lit ? Motion.enter : Motion.release
+                duration: trigger.hovered ? Motion.duration_enter : Motion.duration_release
+                easing: trigger.hovered ? Motion.enter : Motion.release
             }
         }
     }

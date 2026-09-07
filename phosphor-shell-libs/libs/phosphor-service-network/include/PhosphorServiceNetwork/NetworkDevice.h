@@ -110,10 +110,6 @@ public:
     [[nodiscard]] DeviceState state() const;
     [[nodiscard]] bool managed() const;
     [[nodiscard]] QString activeAccessPointPath() const;
-    [[nodiscard]] uint stateReason() const;
-    [[nodiscard]] uint bitrate() const;
-    [[nodiscard]] QString ipAddress() const;
-    [[nodiscard]] qint64 lastScan() const;
 
 Q_SIGNALS:
     void interfaceNameChanged();
@@ -121,7 +117,6 @@ Q_SIGNALS:
     void stateChanged();
     void managedChanged();
     void activeAccessPointPathChanged();
-    void detailsChanged();
 
 private Q_SLOTS:
     void _q_onIpChanged(const QString& iface, const QVariantMap& changed, const QStringList& invalidated);

@@ -27,7 +27,7 @@ BarWidget {
     /// BarWidget.
     signal activated
 
-    readonly property int maxTitleWidth: 135
+    readonly property int maxTitleWidth: 200
 
     MprisHost {
         id: host
@@ -148,23 +148,15 @@ BarWidget {
         Accessible.role: Accessible.Button
         Accessible.name: root.isPlaying ? qsTr("Pause") : qsTr("Play")
         Accessible.onPressAction: root._toggle()
-        // NO Accessible.onShowMenuAction for the panel, however much the
-        // pointer's secondary button suggests one. QQuickAccessibleAttached
-        // declares no such signal, and assigning it is not a warning: the
-        // whole FILE fails to compile, the factory returns null, and the
-        // media chip never mounts at all. It shipped that way and went
-        // unnoticed because the chip is hidden without a player anyway, so
-        // "no chip" looked exactly like "nothing playing".
-        //
-        // The panel keeps its pointer route (right-click, below). Reaching
-        // it from assistive tech needs a real second action; the attached
-        // property's vocabulary is fixed and does not have one to spare.
+        // The panel is the secondary action, and assistive tech reaches it
+        // the same way the pointer's secondary button does.
+        Accessible.onShowMenuAction: root.activated()
 
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)
                 root.activated();
             else
-                root.activated();
+                root._toggle();
         }
     }
 }

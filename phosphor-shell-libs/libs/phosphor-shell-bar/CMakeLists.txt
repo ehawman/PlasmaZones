@@ -138,33 +138,13 @@ set(_phosphor_bar_qml_files
     # so shell.qml instantiates them by bare name.
     qml/Phosphor/Bar/Panels/PanelFrame.qml
     qml/Phosphor/Bar/Panels/PanelRow.qml
-    qml/Phosphor/Bar/Panels/PanelToggle.qml
-    qml/Phosphor/Bar/Panels/ValueRow.qml
-    qml/Phosphor/Bar/Panels/QuickDetailFrame.qml
-    qml/Phosphor/Bar/Panels/DetailText.qml
-    qml/Phosphor/Bar/Panels/DetailList.qml
-    qml/Phosphor/Bar/Panels/DetailVolume.qml
-    qml/Phosphor/Bar/Panels/DetailCard.qml
-    qml/Phosphor/Bar/Panels/DetailDeviceRow.qml
-    qml/Phosphor/Bar/Panels/DetailEmptyState.qml
-    qml/Phosphor/Bar/Panels/DetailSectionHeading.qml
-    qml/Phosphor/Bar/Panels/DetailNotice.qml
-    qml/Phosphor/Bar/Panels/DetailSwitch.qml
+    qml/Phosphor/Bar/Panels/VolumeRow.qml
     qml/Phosphor/Bar/Panels/NetworkPanel.qml
     qml/Phosphor/Bar/Panels/BluetoothPanel.qml
     qml/Phosphor/Bar/Panels/AudioPanel.qml
     qml/Phosphor/Bar/Panels/BatteryPanel.qml
-    qml/Phosphor/Bar/Panels/NightLightPanel.qml
-    qml/Phosphor/Bar/Panels/PowerProfilesPanel.qml
-    qml/Phosphor/Bar/Panels/AirplanePanel.qml
-    qml/Phosphor/Bar/Panels/DarkModePanel.qml
-    qml/Phosphor/Bar/Panels/WallpaperPanel.qml
     qml/Phosphor/Bar/Panels/MediaPanel.qml
     qml/Phosphor/Bar/Panels/NotificationPanel.qml
-    qml/Phosphor/Bar/Panels/CalendarPanel.qml
-    qml/Phosphor/Bar/Panels/AppearancePanel.qml
-    qml/Phosphor/Bar/Panels/BarLayoutEditor.qml
-    qml/Phosphor/Bar/BarRegion.qml
     # The wire from a chip to its engine-placed pane (A2 §4.3): pure
     # routing math plus the two segments it draws.
     qml/Phosphor/Bar/PaneTether.qml
