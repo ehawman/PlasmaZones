@@ -101,33 +101,6 @@ FocusScope {
     // center LOST its pack the day it moved here from the pane route,
     // trading the frame A3 §2 promised for a bare stroke.
     property Component decoration: null
-    property var surfaceEffects: null
-    readonly property bool materialBlurred: Appearance.settings.material !== "solid"
-    readonly property real materialRadius: Appearance.radius
-    // Composite popups can leave transparent space between their panels.
-    // Blur only those panels, rather than their entire bounding rectangle.
-    readonly property rect materialRect: {
-        const region = contentFrame._visibleDelegate?.popoutBlurRect;
-        return region !== undefined ? Qt.rect(contentFrame.x + region.x, contentFrame.y + region.y, region.width, region.height) : Qt.rect(contentFrame.x, contentFrame.y, contentFrame.width, contentFrame.height);
-    }
-    readonly property rect secondaryMaterialRect: {
-        const region = contentFrame._visibleDelegate?.popoutSecondaryBlurRect;
-        return region !== undefined ? Qt.rect(contentFrame.x + region.x, contentFrame.y + region.y, region.width, region.height) : Qt.rect(0, 0, 0, 0);
-    }
-    function applyMaterial() {
-        if (surfaceEffects && !contentFrame.fullScreen)
-            surfaceEffects.setBlurBehind(root, materialBlurred ? materialRect : Qt.rect(0, 0, 0, 0), materialBlurred ? secondaryMaterialRect : Qt.rect(0, 0, 0, 0), materialRadius);
-    }
-    function clearMaterial() {
-        if (surfaceEffects)
-            surfaceEffects.setBlurBehind(root, Qt.rect(0, 0, 0, 0), Qt.rect(0, 0, 0, 0), materialRadius);
-    }
-    onMaterialRectChanged: Qt.callLater(applyMaterial)
-    onSecondaryMaterialRectChanged: Qt.callLater(applyMaterial)
-    onSurfaceEffectsChanged: Qt.callLater(applyMaterial)
-    onMaterialBlurredChanged: Qt.callLater(applyMaterial)
-    onMaterialRadiusChanged: Qt.callLater(applyMaterial)
-    Window.onWindowChanged: Qt.callLater(applyMaterial)
 
     property string placement: "center"
     property int reservedTop: 0
@@ -674,6 +647,24 @@ FocusScope {
         // were doing.
         opacity: root.open && _placed ? 1 : 0
         scale: root.open ? 1 : 0.96
+
+        // The surface pack's frame, wrapping the CONTENT FRAME rather than
+        // the surface: this host's surface is full-bleed on the output, so
+        // decorating it would draw the user's window frame around the whole
+        // screen. PaneHost anchors its slot to the surface because there
+        // the surface IS the pane.
+        //
+        // `contentItem` is the frame, which is what a pack captures and
+        // decorates. Declared BEFORE the hit-blocker so the blocker stays
+        // the topmost child and a pack cannot swallow the clicks the
+        // dismiss path depends on.
+        DecorationSlot {
+            anchors.fill: parent
+            component: root.decoration
+            contentItem: contentFrame
+            surfacePath: "shell.phosphor.popout"
+            focused: root.open
+        }
 
         // Hit-blocker. Without this, gaps inside the content area
         // (rounded-corner transparency, padding) propagate clicks
