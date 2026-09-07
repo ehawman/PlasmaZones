@@ -659,9 +659,8 @@ FocusScope {
         // width — which then fed the x binding above and put the frame
         // somewhere arbitrary. Measured at -32 px wide, at x 24 instead of
         // 1366, before snapping into place on the configure.
-        readonly property bool fullScreen: _visibleDelegate && _visibleDelegate.fullScreen === true
-        width: fullScreen ? root.width : _visibleDelegate ? (root.width > 0 ? Math.min(_visibleDelegate.implicitWidth, root.width - 2 * Tokens.spacing_l) : _visibleDelegate.implicitWidth) : 0
-        height: fullScreen ? root.height : _visibleDelegate ? (root.height > 0 ? Math.min(_visibleDelegate.implicitHeight, root.height - ((root.placement.indexOf("bar") === 0 || root.placement === "bottomCenter") ? Math.max(root.reservedTop, root.reservedBottom) + Tokens.spacing_m + Tokens.spacing_l : 2 * Tokens.spacing_l)) : _visibleDelegate.implicitHeight) : 0
+        width: _visibleDelegate ? (root.width > 0 ? Math.min(_visibleDelegate.implicitWidth, root.width - 2 * Tokens.spacing_l) : _visibleDelegate.implicitWidth) : 0
+        height: _visibleDelegate ? (root.height > 0 ? Math.min(_visibleDelegate.implicitHeight, root.height - 2 * Tokens.spacing_l) : _visibleDelegate.implicitHeight) : 0
         // Nothing is painted until the frame has a real size on a surface
         // with a real size, so the first frame the user sees is already in
         // its final position.
@@ -674,36 +673,7 @@ FocusScope {
         // is the "it starts in the middle and pops into place" the panels
         // were doing.
         opacity: root.open && _placed ? 1 : 0
-        // A full-output scrim must cover the edges throughout the transition.
-        scale: fullScreen || root.open ? 1 : 0.96
-
-        // The surface pack's frame, wrapping the CONTENT FRAME rather than
-        // the surface: this host's surface is full-bleed on the output, so
-        // decorating it would draw the user's window frame around the whole
-        // screen. PaneHost anchors its slot to the surface because there
-        // the surface IS the pane.
-        //
-        // `contentItem` is the frame, which is what a pack captures and
-        // decorates. Declared BEFORE the hit-blocker so the blocker stays
-        // the topmost child and a pack cannot swallow the clicks the
-        // dismiss path depends on.
-        DecorationSlot {
-            anchors.fill: parent
-            // Full-output content owns the smaller surfaces it decorates.
-            component: contentFrame.fullScreen ? null : root.decoration
-            contentItem: contentFrame
-            surfacePath: "shell.phosphor.popout"
-            // Keep the active surface treatment through the close animation.
-            // `open` drops on the close edge, but the host remains rendered
-            // until dismissed fires; changing surface state mid-fade creates
-            // a distracting style jump.
-            focused: root.open || dismissEmitter.running
-            // SurfaceShaderItem is a custom render node and does not inherit
-            // the content frame's close transform directly. Route popup
-            // stages through layers so the finished decoration fades and
-            // scales with the content instead of lingering as a blue slab.
-            layeredStages: true
-        }
+        scale: root.open ? 1 : 0.96
 
         // Hit-blocker. Without this, gaps inside the content area
         // (rounded-corner transparency, padding) propagate clicks
