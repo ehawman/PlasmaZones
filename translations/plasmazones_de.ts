@@ -1315,9 +1315,2334 @@
         <translation>Shader-Parameter ändern</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="516"/>
-        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="50"/>
-        <source>Popups</source>
+        <location filename="../src/editor/undo/commands/UpdateFixedGeometryCommand.cpp" line="15"/>
+        <source>Change Zone Dimensions</source>
+        <comment>@action</comment>
+        <translation>Zonenabmessungen ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateZoneNumberCommand.cpp" line="16"/>
+        <source>Change Zone Number</source>
+        <comment>@action</comment>
+        <translation>Zonennummer ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateGapOverrideCommand.cpp" line="17"/>
+        <source>Change Zone Padding</source>
+        <comment>@action</comment>
+        <translation>Zonenabstand ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateVisibilityCommand.cpp" line="17"/>
+        <source>Change Zone Visibility</source>
+        <comment>@action</comment>
+        <translation>Zonensichtbarkeit ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/ClearAllZonesCommand.cpp" line="12"/>
+        <source>Clear All Zones</source>
+        <comment>@action</comment>
+        <translation>Alle Zonen entfernen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/EditorGapsModel.cpp" line="286"/>
+        <source>Clear Edge Gap Override</source>
+        <comment>@action</comment>
+        <translation>Randabstand-Überschreibung zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="105"/>
+        <source>Create new layout</source>
+        <translation>Neues Layout erstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="108"/>
+        <source>Scrolling template ID to edit</source>
+        <translation>Kennung der zu bearbeitenden Bildlauf-Vorlage</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="110"/>
+        <source>Create new scrolling template</source>
+        <translation>Neue Bildlauf-Vorlage erstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/clipboard.cpp" line="96"/>
+        <source>Cut %1 Zones</source>
+        <comment>@action</comment>
+        <translation>%1 Zonen ausschneiden</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/multiselect.cpp" line="34"/>
+        <source>Delete %1 Zones</source>
+        <comment>@action</comment>
+        <translation>%1 Zonen löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/DeleteZoneCommand.cpp" line="14"/>
+        <location filename="../src/editor/undo/commands/DeleteZoneWithFillCommand.cpp" line="14"/>
+        <source>Delete Zone</source>
+        <comment>@action</comment>
+        <translation>Zone löschen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/multiselect.cpp" line="62"/>
+        <source>Duplicate %1 Zones</source>
+        <comment>@action</comment>
+        <translation>%1 Zonen duplizieren</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/DuplicateZoneCommand.cpp" line="15"/>
+        <source>Duplicate Zone</source>
+        <comment>@action</comment>
+        <translation>Zone duplizieren</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/FillZoneCommand.cpp" line="13"/>
+        <source>Fill Zone</source>
+        <comment>@action</comment>
+        <translation>Zone füllen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="647"/>
+        <source>Invalid layout data format</source>
+        <translation>Ungültiges Layout-Datenformat</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1095"/>
+        <location filename="../src/editor/controller/layout.cpp" line="1133"/>
+        <source>File path cannot be empty</source>
+        <translation>Der Dateipfad darf nicht leer sein</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1102"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="657"/>
+        <source>Failed to import layout: %1</source>
+        <translation>Import des Layouts fehlgeschlagen: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1113"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="664"/>
+        <source>That file is not a layout this app can read.</source>
+        <translation>Diese Datei ist kein Layout, das diese Anwendung lesen kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1156"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="470"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="476"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="709"/>
+        <location filename="../src/settings/controller/settingscontroller_transfer.cpp" line="185"/>
+        <source>Could not write the export. Check that the folder is writable.</source>
+        <translation>Der Export konnte nicht geschrieben werden. Prüfen Sie, ob der Ordner beschreibbar ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1138"/>
+        <source>No layout loaded to export</source>
+        <translation>Kein Layout zum Exportieren geladen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="109"/>
+        <source>VS%1</source>
+        <comment>@item fallback name for an unnamed virtual screen</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="1145"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="700"/>
+        <source>Failed to export layout: %1</source>
+        <translation>Export des Layouts fehlgeschlagen: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="612"/>
+        <location filename="../src/editor/services/DBusLayoutService.cpp" line="40"/>
+        <source>Layout ID cannot be empty</source>
+        <translation>Layout-ID darf nicht leer sein</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="101"/>
+        <source>Layout ID to edit</source>
+        <translation>Zu bearbeitende Layout-ID</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="114"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/MonitorStatePage.qml.cpp" line="606"/>
+        <source>No windows on the strip yet</source>
+        <comment>scrolling strip preview, empty strip</comment>
+        <translation>Noch keine Fenster im Streifen</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="133"/>
+        <source>This screen could not be measured</source>
+        <comment>scrolling strip preview, screen geometry lookup failed</comment>
+        <translation>Dieser Bildschirm konnte nicht vermessen werden</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="355"/>
+        <source>Layout Locked</source>
+        <translation>Layout gesperrt</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="369"/>
+        <source>Layout Unlocked</source>
+        <translation>Layout entsperrt</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="445"/>
+        <source>Disabled on this monitor</source>
+        <translation>Auf diesem Bildschirm deaktiviert</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="456"/>
+        <source>Desktop %1</source>
+        <translation>Arbeitsfläche %1</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="458"/>
+        <location filename="../src/daemon/daemon/osd.cpp" line="469"/>
+        <source>Disabled on %1</source>
+        <translation>Auf %1 deaktiviert</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="467"/>
+        <source>Disabled on this activity</source>
+        <translation>In dieser Aktivität deaktiviert</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="497"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutComboBox.qml.cpp" line="580"/>
+        <source>No layout assigned</source>
+        <translation>Kein Layout zugewiesen</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="664"/>
+        <location filename=".qml-stubs/src/ui/LayoutOsdContent.qml.cpp" line="355"/>
+        <source>Column template — %1</source>
+        <comment>OSD caption, %1 is the template name</comment>
+        <translation>Spaltenvorlage — %1</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/cheatsheet.cpp" line="125"/>
+        <source>Dismiss Shortcut Cheatsheet</source>
+        <translation>Tastenkürzel-Übersicht schließen</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/cheatsheet.cpp" line="195"/>
+        <source>No placement mode is turned on</source>
+        <translation>Kein Platzierungsmodus ist eingeschaltet</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="617"/>
+        <source>Layout service not initialized</source>
+        <translation>Layout-Dienst nicht initialisiert</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="328"/>
+        <source>Layout: %1</source>
+        <translation>Layout: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/multiselect.cpp" line="106"/>
+        <location filename="../src/editor/controller/multiselect.cpp" line="361"/>
+        <source>Move %1 Zones</source>
+        <comment>@action</comment>
+        <translation>%1 Zonen verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateZoneGeometryCommand.cpp" line="14"/>
+        <source>Move Zone</source>
+        <comment>@action</comment>
+        <translation>Zone verschieben</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="569"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="276"/>
+        <location filename="../src/settings/controller/settingscontroller_layouts.cpp" line="284"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutBrowserPage.qml.cpp" line="424"/>
+        <source>New Layout</source>
+        <translation>Neues Layout</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="106"/>
+        <source>Open in read-only preview mode</source>
+        <translation>Im schreibgeschützten Vorschaumodus öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/clipboard.cpp" line="196"/>
+        <location filename="../src/editor/undo/commands/PasteZonesCommand.cpp" line="14"/>
+        <source>Paste %1 Zones</source>
+        <comment>@action</comment>
+        <translation>%1 Zonen einfügen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateLayoutNameCommand.cpp" line="13"/>
+        <source>Rename Layout</source>
+        <comment>@action</comment>
+        <translation>Layout umbenennen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateZoneNameCommand.cpp" line="14"/>
+        <source>Rename Zone</source>
+        <comment>@action</comment>
+        <translation>Zone umbenennen</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/main.cpp" line="250"/>
+        <source>Window snapping, tiling and scrolling</source>
+        <translation>Einrasten, Kacheln und Bildlauf für Fenster</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/main.cpp" line="255"/>
+        <source>Replace existing daemon instance</source>
+        <translation>Vorhandene Instanz des Hintergrunddienstes ersetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/main.cpp" line="259"/>
+        <source>Enable debug logging for all PlasmaZones categories</source>
+        <translation>Debug-Protokollierung für alle PlasmaZones-Kategorien aktivieren</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/main.cpp" line="263"/>
+        <source>Write log output to &lt;file&gt; instead of stderr</source>
+        <translation>Protokollausgabe in &lt;file&gt; statt nach stderr schreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/main.cpp" line="264"/>
+        <source>file</source>
+        <translation>Datei</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/multiselect.cpp" line="189"/>
+        <source>Resize %1 Zones</source>
+        <comment>@action</comment>
+        <translation>Größe von %1 Zonen ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/DividerResizeCommand.cpp" line="15"/>
+        <source>Resize Zones</source>
+        <comment>@action</comment>
+        <translation>Zonengröße ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/zoneops.cpp" line="190"/>
+        <location filename=".qml-stubs/src/editor/qml/ZoneContextMenu.qml.cpp" line="190"/>
+        <source>Send Backward</source>
+        <comment>@action</comment>
+        <translation>Eine Ebene nach hinten</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/zoneops.cpp" line="180"/>
+        <location filename=".qml-stubs/src/editor/qml/ZoneContextMenu.qml.cpp" line="198"/>
+        <source>Send to Back</source>
+        <comment>@action</comment>
+        <translation>In den Hintergrund</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/layout.cpp" line="919"/>
+        <source>Services not initialized</source>
+        <translation>Dienste nicht initialisiert</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/zones.cpp" line="197"/>
+        <location filename="../src/editor/controller/zones.cpp" line="233"/>
+        <source>Services not initialized</source>
+        <comment>@info</comment>
+        <translation>Dienste nicht initialisiert</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager.cpp" line="951"/>
+        <source>Snap to Zone %1</source>
+        <translation>In Zone %1 einrasten</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/SplitZoneCommand.cpp" line="16"/>
+        <source>Split Zone</source>
+        <comment>@action</comment>
+        <translation>Zone teilen</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="103"/>
+        <source>Target screen name</source>
+        <translation>Name des Zielbildschirms</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/osd.cpp" line="730"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="294"/>
+        <source>Tiling: %1</source>
+        <translation>Kachelung: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateGapOverrideCommand.cpp" line="19"/>
+        <source>Toggle Per-Side Edge Gap</source>
+        <comment>@action</comment>
+        <translation>Seitenweisen Randabstand umschalten</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/ToggleGeometryModeCommand.cpp" line="17"/>
+        <source>Toggle Relative/Fixed Size</source>
+        <comment>@action</comment>
+        <translation>Relative/feste Größe umschalten</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/UpdateFullScreenGeometryCommand.cpp" line="15"/>
+        <source>Toggle Use Full Screen Area</source>
+        <comment>@action</comment>
+        <translation>Nutzung des gesamten Bildschirmbereichs umschalten</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/BatchUpdateAppearanceCommand.cpp" line="21"/>
+        <source>Update Appearance for %1 Zones</source>
+        <comment>@action</comment>
+        <translation>Darstellung von %1 Zonen aktualisieren</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/undo/commands/BatchUpdateAppearanceCommand.cpp" line="73"/>
+        <source>Update Color for %1 Zones</source>
+        <comment>@action</comment>
+        <translation>Farbe von %1 Zonen aktualisieren</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/main.cpp" line="96"/>
+        <source>Visual layout editor for PlasmaZones</source>
+        <translation>Visueller Layout-Editor für PlasmaZones</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/clipboard.cpp" line="34"/>
+        <location filename="../src/editor/controller/clipboard.cpp" line="107"/>
+        <source>Zone manager not initialized</source>
+        <comment>@info</comment>
+        <translation>Zonen-Verwaltung nicht initialisiert</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/settings.cpp" line="80"/>
+        <source>Zone name contains invalid characters: &lt; &gt; &quot; &apos; \</source>
+        <translation>Zonenname enthält ungültige Zeichen: &lt; &gt; &quot; &apos; \</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/zones.cpp" line="106"/>
+        <location filename="../src/editor/controller/zones.cpp" line="212"/>
+        <location filename="../src/editor/controller/zones.cpp" line="248"/>
+        <location filename="../src/editor/controller/zones.cpp" line="327"/>
+        <source>Zone not found</source>
+        <comment>@info</comment>
+        <translation>Zone nicht gefunden</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/settings.cpp" line="134"/>
+        <source>Zone number %1 is already in use</source>
+        <translation>Zonennummer %1 wird bereits verwendet</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/settings.cpp" line="114"/>
+        <source>Zone number cannot exceed 99</source>
+        <translation>Die Zonennummer darf nicht größer als 99 sein</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/settings.cpp" line="71"/>
+        <source>Zone name cannot exceed %1 characters</source>
+        <translation>Der Zonenname darf nicht länger als %1 Zeichen sein</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/controller/settings.cpp" line="111"/>
+        <source>Zone number must be at least 1</source>
+        <translation>Die Zonennummer muss mindestens 1 sein</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="293"/>
+        <source>The PlasmaZones KWin effect plugin is not installed where KWin can find it. Reinstall PlasmaZones.</source>
+        <translation>Das PlasmaZones-KWin-Effekt-Plugin ist nicht an einem Ort installiert, an dem KWin es finden kann. Installieren Sie PlasmaZones erneut.</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="332"/>
+        <source>The PlasmaZones KWin effect was built for KWin %1 but KWin %2 is running, so KWin will not load it. Rebuild and reinstall PlasmaZones against the running KWin.</source>
+        <translation>Der PlasmaZones-KWin-Effekt wurde für KWin %1 erstellt, es läuft jedoch KWin %2, sodass KWin ihn nicht lädt. Erstellen und installieren Sie PlasmaZones erneut passend zum laufenden KWin.</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="359"/>
+        <source>The PlasmaZones KWin effect has not registered with the daemon, so window dragging and shortcuts will not work. Make sure it is enabled in System Settings &gt; Desktop Effects, then restart the Plasma session.</source>
+        <translation>Der PlasmaZones-KWin-Effekt hat sich nicht beim Hintergrunddienst registriert, sodass das Ziehen von Fenstern und Kurzbefehle nicht funktionieren. Stellen Sie sicher, dass er in den Systemeinstellungen unter Arbeitsflächen-Effekte aktiviert ist, und starten Sie dann die Plasma-Sitzung neu.</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/daemon/lifecycle.cpp" line="378"/>
+        <source>Window manager integration is inactive</source>
+        <translation>Die Fenstermanager-Integration ist inaktiv</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="70"/>
+        <source> (Copy)</source>
+        <extracomment>Suffix appended to the name of a duplicated algorithm. Keep the leading space.</extracomment>
+        <translation> (Kopie)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="329"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="401"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="413"/>
+        <source>Could not read the algorithm file. Check that it still exists and is readable.</source>
+        <translation>Die Algorithmusdatei konnte nicht gelesen werden. Prüfen Sie, ob sie noch vorhanden und lesbar ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="338"/>
+        <source>Only Luau algorithm files (.luau) can be imported.</source>
+        <translation>Es können nur Luau-Algorithmusdateien (.luau) importiert werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="343"/>
+        <source>Algorithm file names may contain only letters, digits, hyphens, and underscores.</source>
+        <translation>Dateinamen von Algorithmen dürfen nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="356"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="418"/>
+        <source>That algorithm file is too large to load. Algorithms are limited to 1 MB.</source>
+        <translation>Diese Algorithmusdatei ist zu groß zum Laden. Algorithmen sind auf 1 MB begrenzt.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="387"/>
+        <source>Too many algorithms share this name. Remove some and try again.</source>
+        <translation>Zu viele Algorithmen teilen sich diesen Namen. Entfernen Sie einige und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="426"/>
+        <source>Could not copy the algorithm file. Check available disk space and permissions.</source>
+        <translation>Die Algorithmusdatei konnte nicht kopiert werden. Prüfen Sie den verfügbaren Speicherplatz und die Berechtigungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="492"/>
+        <source>Algorithm was created but not picked up by the registry. Try refreshing or restarting the application.</source>
+        <translation>Der Algorithmus wurde erstellt, aber nicht von der Registrierung erkannt. Versuchen Sie es mit einer Aktualisierung oder starten Sie die Anwendung neu.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="552"/>
+        <source>No algorithm is selected to delete.</source>
+        <translation>Es ist kein Algorithmus zum Löschen ausgewählt.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="559"/>
+        <source>Only user-created algorithms can be deleted.</source>
+        <translation>Es können nur benutzererstellte Algorithmen gelöscht werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="566"/>
+        <source>Algorithm file not found.</source>
+        <translation>Algorithmusdatei nicht gefunden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="580"/>
+        <source>The user algorithms directory does not exist.</source>
+        <translation>Das Verzeichnis der Benutzeralgorithmen ist nicht vorhanden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="581"/>
+        <source>That file is outside the user algorithms directory.</source>
+        <translation>Diese Datei liegt außerhalb des Verzeichnisses der Benutzeralgorithmen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="594"/>
+        <source>Could not delete algorithm file. Check file permissions.</source>
+        <translation>Die Algorithmusdatei konnte nicht gelöscht werden. Prüfen Sie die Dateiberechtigungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="604"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="720"/>
+        <source>The algorithm file could not be found.</source>
+        <translation>Die Algorithmusdatei konnte nicht gefunden werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="610"/>
+        <source>That algorithm is no longer registered.</source>
+        <translation>Dieser Algorithmus ist nicht mehr registriert.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="628"/>
+        <source>Too many copies of this algorithm already exist. Rename or delete some before duplicating.</source>
+        <translation>Es sind bereits zu viele Kopien dieses Algorithmus vorhanden. Benennen Sie einige um oder löschen Sie einige, bevor Sie duplizieren.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="636"/>
+        <source>The algorithm file path could not be resolved.</source>
+        <translation>Der Pfad zur Algorithmusdatei konnte nicht aufgelöst werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="643"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="654"/>
+        <source>Could not read source algorithm file.</source>
+        <translation>Die Quell-Algorithmusdatei konnte nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="695"/>
+        <source>Could not duplicate the algorithm. Its metadata table is not in a shape this app can rewrite.</source>
+        <translation>Der Algorithmus konnte nicht dupliziert werden. Seine Metadatentabelle liegt nicht in einer Form vor, die diese Anwendung neu schreiben kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="730"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="739"/>
+        <source>Could not read the algorithm file for export.</source>
+        <translation>Die Algorithmusdatei konnte nicht zum Export gelesen werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="702"/>
+        <source>Could not write duplicate algorithm file. Check disk space and permissions.</source>
+        <translation>Die duplizierte Algorithmusdatei konnte nicht geschrieben werden. Prüfen Sie den Speicherplatz und die Berechtigungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="714"/>
+        <source>No export destination specified.</source>
+        <translation>Es wurde kein Exportziel angegeben.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="745"/>
+        <source>Could not write to export destination.</source>
+        <translation>Zum Exportziel konnte nicht geschrieben werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="782"/>
+        <source>Too many algorithms already share this name. Rename or delete some before creating another.</source>
+        <translation>Es teilen sich bereits zu viele Algorithmen diesen Namen. Benennen Sie einige um oder löschen Sie einige, bevor Sie einen weiteren erstellen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="816"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="859"/>
+        <source>The selected template could not be used. Pick another template or start blank.</source>
+        <translation>Die ausgewählte Vorlage konnte nicht verwendet werden. Wählen Sie eine andere Vorlage oder beginnen Sie mit einer leeren.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="833"/>
+        <source>The selected template could not be found. Pick another template or start blank.</source>
+        <translation>Die ausgewählte Vorlage konnte nicht gefunden werden. Wählen Sie eine andere Vorlage oder beginnen Sie mit einer leeren.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="841"/>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="849"/>
+        <source>The selected template could not be read. Pick another template or start blank.</source>
+        <translation>Die ausgewählte Vorlage konnte nicht gelesen werden. Wählen Sie eine andere Vorlage oder beginnen Sie mit einer leeren.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/services/algorithmservice.cpp" line="878"/>
+        <source>Could not write algorithm file. Check disk space and permissions.</source>
+        <translation>Die Algorithmusdatei konnte nicht geschrieben werden. Prüfen Sie den Speicherplatz und die Berechtigungen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/rulecontroller.cpp" line="152"/>
+        <source>Discard already in flight.</source>
+        <translation>Es läuft bereits ein Verwerfen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/pages/animationspagecontroller_shaders.cpp" line="133"/>
+        <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="123"/>
+        <source>Could not create the user shader directory.</source>
+        <translation>Das Shader-Verzeichnis des Benutzers konnte nicht erstellt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="62"/>
+        <source>No KZones configuration found in kwinrc</source>
+        <translation>Keine KZones-Konfiguration in kwinrc gefunden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="68"/>
+        <source>Failed to parse KZones layoutsJson: %1</source>
+        <translation>KZones-layoutsJson konnte nicht ausgewertet werden: %1</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="77"/>
+        <source>Imported %n layout from KZones</source>
+        <translation>
+            <numerusform>%n Layout aus KZones importiert</numerusform>
+            <numerusform>%n Layouts aus KZones importiert</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="78"/>
+        <source>Imported %n layouts from KZones</source>
+        <translation>
+            <numerusform>%n Layout aus KZones importiert</numerusform>
+            <numerusform>%n Layouts aus KZones importiert</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="122"/>
+        <source>Imported %n layout from KZones file</source>
+        <translation>
+            <numerusform>%n Layout aus der KZones-Datei importiert</numerusform>
+            <numerusform>%n Layouts aus der KZones-Datei importiert</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="123"/>
+        <source>Imported %n layouts from KZones file</source>
+        <translation>
+            <numerusform>%n Layout aus der KZones-Datei importiert</numerusform>
+            <numerusform>%n Layouts aus der KZones-Datei importiert</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="80"/>
+        <source>No layouts found in KZones configuration</source>
+        <translation>Keine Layouts in der KZones-Konfiguration gefunden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="88"/>
+        <source>No file path specified</source>
+        <translation>Kein Dateipfad angegeben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="93"/>
+        <source>Could not open file: %1</source>
+        <translation>Datei konnte nicht geöffnet werden: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="106"/>
+        <source>Failed to parse KZones JSON: %1</source>
+        <translation>KZones-JSON konnte nicht ausgewertet werden: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="116"/>
+        <source>KZones file does not contain a JSON array or object</source>
+        <translation>Die KZones-Datei enthält kein JSON-Array und kein JSON-Objekt</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/utils/kzonesimporter.cpp" line="125"/>
+        <source>No valid layouts found in file</source>
+        <translation>Keine gültigen Layouts in der Datei gefunden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/main.cpp" line="125"/>
+        <location filename=".qml-stubs/src/settings/qml/Main.qml.cpp" line="232"/>
+        <source>PlasmaZones Settings</source>
+        <translation>PlasmaZones-Einstellungen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/main.cpp" line="130"/>
+        <source>Open a specific settings page</source>
+        <translation>Eine bestimmte Einstellungsseite öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/main.cpp" line="133"/>
+        <source>Reveal a specific setting on the page (deep link)</source>
+        <translation>Eine bestimmte Einstellung auf der Seite anzeigen (Deep Link)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/main.cpp" line="137"/>
+        <source>Reveal a specific section on the page (deep link)</source>
+        <translation>Einen bestimmten Abschnitt auf der Seite anzeigen (Deep Link)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="50"/>
+        <source>Identity</source>
+        <translation>Identität</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="56"/>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="69"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="75"/>
+        <source>Taskbar &amp; switcher</source>
+        <translation>Fensterleiste &amp; Umschalter</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="175"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="81"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="295"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="362"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="112"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="117"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="60"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="43"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/tiling/TilingSimplePage.qml.cpp" line="162"/>
+        <location filename=".qml-stubs/src/ui/CheatsheetContent.qml.cpp" line="390"/>
+        <source>Tiling</source>
+        <translation>Kachelung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="86"/>
+        <source>Size</source>
+        <translation>Größe</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="95"/>
+        <source>Context</source>
+        <translation>Kontext</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="595"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="97"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="211"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutBrowserPage.qml.cpp" line="272"/>
+        <source>Other</source>
+        <translation>Sonstiges</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="108"/>
+        <source>The application&apos;s ID (Wayland app_id / desktop entry), e.g. org.kde.konsole.</source>
+        <translation>Die ID der Anwendung (Wayland app_id / Desktop-Eintrag), z. B. org.kde.konsole.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="110"/>
+        <source>The window&apos;s class as the compositor reports it, which is the WM_CLASS pair &quot;resourceName resourceClass&quot;. Konsole, for example, reports &quot;konsole konsole&quot;, not just &quot;konsole&quot;, so use contains or ends with rather than is.</source>
+        <translation>Die Klasse des Fensters, wie der Compositor sie meldet, also das WM_CLASS-Paar „resourceName resourceClass“. Konsole meldet zum Beispiel „konsole konsole“ und nicht nur „konsole“, verwenden Sie also enthält oder endet mit statt ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="116"/>
+        <source>The application&apos;s desktop entry file name.</source>
+        <translation>Der Dateiname des Desktop-Eintrags der Anwendung.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="118"/>
+        <source>The window&apos;s X11 role (WM_WINDOW_ROLE). Empty for Wayland-native windows.</source>
+        <translation>Die X11-Rolle des Fensters (WM_WINDOW_ROLE). Bei nativen Wayland-Fenstern leer.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="120"/>
+        <source>The window&apos;s process ID.</source>
+        <translation>Die Prozess-ID des Fensters.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="122"/>
+        <source>The window&apos;s title-bar text.</source>
+        <translation>Der Text der Titelleiste des Fensters.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="124"/>
+        <source>The window&apos;s type (Normal, Dialog, Utility, Notification, …).</source>
+        <translation>Der Typ des Fensters (Normal, Dialog, Utility, Notification, …).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="126"/>
+        <source>Whether the window is shown on all virtual desktops.</source>
+        <translation>Ob das Fenster auf allen Arbeitsflächen angezeigt wird.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="132"/>
+        <source>Whether the window is fullscreen.</source>
+        <translation>Ob das Fenster im Vollbildmodus ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="133"/>
+        <source>A scrolling window in windowed fullscreen counts as fullscreen here.</source>
+        <translation>Ein Bildlauf-Fenster im Vollbild innerhalb des Fensters gilt hier als Vollbild.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="135"/>
+        <source>Whether the window is minimized.</source>
+        <translation>Ob das Fenster minimiert ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="137"/>
+        <source>Whether the window is maximized.</source>
+        <translation>Ob das Fenster maximiert ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="139"/>
+        <source>Whether the window currently has keyboard focus.</source>
+        <translation>Ob das Fenster derzeit den Tastaturfokus hat.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="141"/>
+        <source>Whether the window is a transient (a dialog or popup owned by another window).</source>
+        <translation>Ob das Fenster ein Transient-Fenster ist (ein Dialog oder Aufklappfenster, das zu einem anderen Fenster gehört).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="143"/>
+        <source>Whether the window is a notification or on-screen display.</source>
+        <translation>Ob das Fenster eine Benachrichtigung oder eine Bildschirmanzeige ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="145"/>
+        <source>The window&apos;s width in pixels.</source>
+        <translation>Die Breite des Fensters in Pixeln.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="147"/>
+        <source>The window&apos;s height in pixels.</source>
+        <translation>Die Höhe des Fensters in Pixeln.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="149"/>
+        <source>Whether the window is set to stay above other windows (always on top).</source>
+        <translation>Ob das Fenster über anderen Fenstern bleiben soll (immer im Vordergrund).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="151"/>
+        <source>Whether the window is set to stay below other windows.</source>
+        <translation>Ob das Fenster unter anderen Fenstern bleiben soll.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="153"/>
+        <source>Whether the window is hidden from the taskbar.</source>
+        <translation>Ob das Fenster in der Fensterleiste ausgeblendet ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="155"/>
+        <source>Whether the window is hidden from the pager.</source>
+        <translation>Ob das Fenster im Arbeitsflächen-Umschalter ausgeblendet ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="157"/>
+        <source>Whether the window is hidden from the window switcher (Alt+Tab).</source>
+        <translation>Ob das Fenster im Fensterwechsler (Alt+Tab) ausgeblendet ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="159"/>
+        <source>Whether the window is a modal dialog.</source>
+        <translation>Ob das Fenster ein modaler Dialog ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="161"/>
+        <source>Whether the window has a server-side title-bar and border.</source>
+        <translation>Ob das Fenster eine serverseitige Titelleiste und einen Rand hat.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="163"/>
+        <source>Whether the window can be resized.</source>
+        <translation>Ob die Größe des Fensters geändert werden kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="169"/>
+        <source>The window&apos;s left-edge X position in pixels.</source>
+        <translation>Die X-Position der linken Kante des Fensters in Pixeln.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="171"/>
+        <source>The window&apos;s top-edge Y position in pixels.</source>
+        <translation>Die Y-Position der oberen Kante des Fensters in Pixeln.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="173"/>
+        <source>The window&apos;s title without the application-name suffix the window manager adds.</source>
+        <translation>Der Titel des Fensters ohne das Suffix mit dem Anwendungsnamen, das der Fenstermanager hinzufügt.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="177"/>
+        <source>Whether the window is snapped into a zone (manual-zone mode, where tiled windows are not snapped).</source>
+        <translation>Ob das Fenster in eine Zone eingerastet ist (Manuelle-Zonen-Modus, in dem gekachelte Fenster nicht eingerastet sind).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="182"/>
+        <source>The zone the window is snapped into (manual-zone mode only).</source>
+        <translation>Die Zone, in die das Fenster eingerastet ist (nur im Manuelle-Zonen-Modus).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="184"/>
+        <source>The monitor the window is on.</source>
+        <translation>Der Bildschirm, auf dem sich das Fenster befindet.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="186"/>
+        <source>The virtual desktop the window is on.</source>
+        <translation>Die Arbeitsfläche, auf der sich das Fenster befindet.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="188"/>
+        <source>The KDE Activity the window is on.</source>
+        <translation>Die KDE-Aktivität, auf der sich das Fenster befindet.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="192"/>
+        <source>How many windows are tiled on this monitor and desktop. Lets a rule switch the tiling algorithm as windows open and close, for example a centered single-window layout that gives way once a second window opens.</source>
+        <translation>Wie viele Fenster auf diesem Bildschirm und dieser Arbeitsfläche gekachelt sind. Ermöglicht es einer Regel, den Kachelungsalgorithmus zu wechseln, wenn Fenster geöffnet und geschlossen werden, zum Beispiel ein zentriertes Einzelfenster-Layout, das weicht, sobald ein zweites Fenster geöffnet wird.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="201"/>
+        <source>The layout currently active on the monitor, or the scrolling template in use there. Lets a rule change gaps, the overlay or the lock state for the screen showing a given layout or template. It cannot change which layout is assigned (that would be circular).</source>
+        <translation>Das Layout, das gerade auf dem Bildschirm aktiv ist, oder die dort verwendete Bildlauf-Vorlage. Damit kann eine Regel Abstände, das Overlay oder den Sperrzustand für den Bildschirm ändern, der ein bestimmtes Layout oder eine bestimmte Vorlage zeigt. Sie kann nicht ändern, welches Layout zugewiesen ist, das wäre zirkulär.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="206"/>
+        <source>Whether the system color scheme is light or dark. Lets a rule pick different gaps, overlay colors or layouts when the desktop switches between day and night themes. The rules re-apply as soon as the theme changes.</source>
+        <translation>Ob das Farbschema des Systems hell oder dunkel ist. Damit kann eine Regel andere Abstände, Overlay-Farben oder Layouts wählen, wenn die Arbeitsfläche zwischen Tag- und Nachtdesign wechselt. Die Regeln greifen erneut, sobald sich das Design ändert.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="100"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="560"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/GapsSettingsCard.qml.cpp" line="56"/>
+        <source>Gaps</source>
+        <translation>Abstände</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="182"/>
+        <source>Overlay</source>
+        <translation>Overlay</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="185"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="58"/>
+        <source>Animation</source>
+        <translation>Animation</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="117"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="524"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="191"/>
+        <location filename=".qml-stubs/src/settings/qml/Main.qml.cpp" line="854"/>
+        <source>Appearance</source>
+        <translation>Darstellung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="229"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="279"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="337"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="72"/>
+        <source>Window</source>
+        <translation>Fenster</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="42"/>
+        <source>Engine mode</source>
+        <translation>Engine-Modus</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="45"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="249"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/MonitorStatePage.qml.cpp" line="954"/>
+        <source>Snapping layout</source>
+        <translation>Einrast-Layout</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="48"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="287"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="49"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/screens/MonitorStatePage.qml.cpp" line="1000"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/tiling/AlgorithmPreviewCard.qml.cpp" line="156"/>
+        <source>Tiling algorithm</source>
+        <translation>Kachelungsalgorithmus</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="223"/>
+        <source>Engine to disable</source>
+        <translation>Zu deaktivierende Engine</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="226"/>
+        <source>Opacity (%)</source>
+        <translation>Deckkraft (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="255"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="256"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="568"/>
+        <source>Zones</source>
+        <translation>Zonen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="271"/>
+        <source>Hide title bars (off = force visible)</source>
+        <translation>Titelleisten ausblenden (aus = sichtbar erzwingen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="274"/>
+        <source>Show border (off = hide)</source>
+        <translation>Rand anzeigen (aus = ausblenden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="217"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="277"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="358"/>
+        <source>Border width (px)</source>
+        <translation>Randbreite (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="99"/>
+        <source>Open maximized (off = open at the default width)</source>
+        <translation>Maximiert öffnen (aus = mit der Standardbreite öffnen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="146"/>
+        <source>Furthest the strip may scroll, as a share of the work area (%)</source>
+        <translation>Wie weit der Streifen höchstens scrollen darf, als Anteil am Arbeitsbereich (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="220"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="280"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="361"/>
+        <source>Corner radius (px)</source>
+        <translation>Eckenradius (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="242"/>
+        <source>Return the window to its previous zone when it reopens (off = don&apos;t restore)</source>
+        <translation>Fenster beim erneuten Öffnen in seine vorherige Zone zurückbringen (aus = nicht wiederherstellen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="258"/>
+        <source>Scroll speed (below 100% is slower, above 100% is faster)</source>
+        <translation>Bildlauf-Geschwindigkeit (unter 100 % ist langsamer, über 100 % ist schneller)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="286"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="349"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="433"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="839"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="118"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDropIndicatorCard.qml.cpp" line="115"/>
+        <source>Border color</source>
+        <translation>Randfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="299"/>
+        <source>Inner gap (px)</source>
+        <translation>Innerer Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="302"/>
+        <source>Outer gap (px)</source>
+        <translation>Äußerer Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="305"/>
+        <source>Use per-side outer gaps (off = one uniform gap)</source>
+        <translation>Seitenweise äußere Abstände verwenden (aus = ein einheitlicher Abstand)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="312"/>
+        <source>Lock the layout (off = don&apos;t lock)</source>
+        <translation>Layout sperren (aus = nicht sperren)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="319"/>
+        <source>Assign a default layout (off = leave unassigned)</source>
+        <translation>Standard-Layout zuweisen (aus = nicht zuweisen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="322"/>
+        <source>Top gap (px)</source>
+        <translation>Oberer Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="325"/>
+        <source>Bottom gap (px)</source>
+        <translation>Unterer Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="328"/>
+        <source>Left gap (px)</source>
+        <translation>Linker Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="331"/>
+        <source>Right gap (px)</source>
+        <translation>Rechter Abstand (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="336"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="512"/>
+        <source>Overlay shader</source>
+        <translation>Overlay-Shader</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="339"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="518"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="300"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/OsdCard.qml.cpp" line="109"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/OsdCard.qml.cpp" line="114"/>
+        <source>Overlay style</source>
+        <translation>Overlay-Stil</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="367"/>
+        <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="73"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/MatchLeafEditor.qml.cpp" line="548"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="34"/>
+        <source>Monitor</source>
+        <translation>Bildschirm</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="409"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="270"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="370"/>
+        <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="75"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/MatchLeafEditor.qml.cpp" line="501"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/rules/RuleStartPicker.qml.cpp" line="40"/>
+        <source>Desktop</source>
+        <translation>Arbeitsfläche</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="373"/>
+        <source>Event</source>
+        <translation>Ereignis</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="379"/>
+        <source>Shader effect</source>
+        <translation>Shader-Effekt</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="382"/>
+        <source>Duration (ms)</source>
+        <translation>Dauer (ms)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="385"/>
+        <source>Curve</source>
+        <translation>Kurve</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="173"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="294"/>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="356"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="109"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="56"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="30"/>
+        <location filename=".qml-stubs/src/settings/qml/EditorPage.qml.cpp" line="139"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingSimplePage.qml.cpp" line="40"/>
+        <location filename=".qml-stubs/src/ui/CheatsheetContent.qml.cpp" line="393"/>
+        <source>Snapping</source>
+        <translation>Einrasten</translation>
+    </message>
+    <message>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="318"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="319"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="320"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="321"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="322"/>
+        <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="323"/>
+        <source>Autotile</source>
+        <translation>Auto-Kacheln</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="370"/>
+        <source>Zone rectangles</source>
+        <translation>Zonenrechtecke</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="373"/>
+        <source>Layout preview</source>
+        <translation>Layout-Vorschau</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="217"/>
+        <source>Set engine mode</source>
+        <translation>Engine-Modus festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="165"/>
+        <source>Whether the window can be moved.</source>
+        <translation>Ob das Fenster verschoben werden kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="167"/>
+        <source>Whether the window can be maximized.</source>
+        <translation>Ob das Fenster maximiert werden kann.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="175"/>
+        <source>Whether the window has been floated out of tiling (snapping or tiling mode).</source>
+        <translation>Ob das Fenster aus der Kachelung herausgelöst wurde und schwebt (Einrast- oder Kachelungsmodus).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="180"/>
+        <source>Whether the window is managed by the tiling engine.</source>
+        <translation>Ob das Fenster von der Kachelungs-Engine verwaltet wird.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="190"/>
+        <source>The engine mode the window is placed by (snapping, tiling or scrolling).</source>
+        <translation>Der Engine-Modus, durch den das Fenster platziert wird (Einrasten, Kachelung oder Bildlauf).</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="197"/>
+        <source>Whether the monitor is in portrait or landscape orientation. Lets a rule pick a different layout or algorithm on a rotated screen.</source>
+        <translation>Ob der Bildschirm im Hoch- oder Querformat ausgerichtet ist. Ermöglicht es einer Regel, auf einem gedrehten Bildschirm ein anderes Layout oder einen anderen Algorithmus zu wählen.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="143"/>
+        <source>Engine</source>
+        <translation>Engine</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="51"/>
+        <source>Template layout</source>
+        <translation>Vorlagenlayout</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="57"/>
+        <source>Max tiled windows</source>
+        <translation>Max. gekachelte Fenster</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="60"/>
+        <source>Split ratio (%)</source>
+        <translation>Teilungsverhältnis (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="66"/>
+        <source>Insert position</source>
+        <translation>Einfügeposition</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="79"/>
+        <source>Column width (%)</source>
+        <translation>Spaltenbreite (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="82"/>
+        <source>Centering</source>
+        <translation>Zentrierung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="88"/>
+        <source>New column position</source>
+        <translation>Position neuer Spalten</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="93"/>
+        <source>Window height (%)</source>
+        <translation>Fensterhöhe (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="96"/>
+        <source>Open in a tabbed column (off = a normal column)</source>
+        <translation>In einer Spalte mit Reitern öffnen (aus = normale Spalte)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="102"/>
+        <source>Handling</source>
+        <translation>Handhabung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="108"/>
+        <source>Focus the window when it opens (off = keep the current focus)</source>
+        <translation>Fenster beim Öffnen fokussieren (aus = aktuellen Fokus behalten)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="111"/>
+        <source>Group name (windows with the same name share one tabbed column)</source>
+        <translation>Gruppenname (Fenster mit demselben Namen teilen sich eine Spalte mit Reitern)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="114"/>
+        <source>Open in fullscreen (off = block the app&apos;s own fullscreen at open)</source>
+        <translation>Im Vollbild öffnen (aus = das eigene Vollbild der Anwendung beim Öffnen blockieren)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="125"/>
+        <source>Center a lone column (off = leave it where it sits)</source>
+        <translation>Eine einzelne Spalte zentrieren (aus = dort lassen, wo sie sitzt)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="128"/>
+        <source>Center short columns (off = leave the space at the end of the column)</source>
+        <translation>Kurze Spalten zentrieren (aus = den Platz am Ende der Spalte frei lassen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="131"/>
+        <source>Respect minimum window sizes (off = let columns go narrower)</source>
+        <translation>Mindestgrößen von Fenstern beachten (aus = Spalten dürfen schmaler werden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="134"/>
+        <source>Crop columns at the screen edge (off = keep them whole)</source>
+        <translation>Spalten am Bildschirmrand abschneiden (aus = ganz lassen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="137"/>
+        <source>Focus new windows (off = keep focus where it is)</source>
+        <translation>Neue Fenster fokussieren (aus = Fokus behalten, wo er ist)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="140"/>
+        <source>Drop the outer gaps for a lone column (off = keep them)</source>
+        <translation>Äußere Abstände bei einer einzelnen Spalte weglassen (aus = beibehalten)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="143"/>
+        <source>Focus follows the mouse (off = focus stays until you click)</source>
+        <translation>Fokus folgt der Maus (aus = Fokus bleibt, bis Sie klicken)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="154"/>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="208"/>
+        <source>Color</source>
+        <translation>Farbe</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="157"/>
+        <source>Show the indicator over tabbed columns</source>
+        <translation>Anzeige über Spalten mit Reitern einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="163"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="722"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="86"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="280"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="161"/>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="166"/>
+        <source>Hide it when the column holds one window</source>
+        <translation>Ausblenden, wenn die Spalte nur ein Fenster enthält</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="169"/>
+        <source>Make room for it inside the column</source>
+        <translation>Platz dafür in der Spalte schaffen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="172"/>
+        <source>Gap (px, negative draws over the window)</source>
+        <translation>Abstand (px, negativ zeichnet über das Fenster)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="175"/>
+        <source>Thickness (px)</source>
+        <translation>Dicke (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="178"/>
+        <source>Length (%)</source>
+        <translation>Länge (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="181"/>
+        <source>Gap between tabs (px)</source>
+        <translation>Abstand zwischen Reitern (px)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="184"/>
+        <source>Corner radius (px, -1 is fully rounded)</source>
+        <translation>Eckenradius (px, -1 ist vollständig gerundet)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="189"/>
+        <source>Font (leave empty for the system font)</source>
+        <translation>Schriftart (leer lassen für die Systemschrift)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="192"/>
+        <source>Weight (100 is thinnest, 900 is boldest)</source>
+        <translation>Schriftstärke (100 ist am dünnsten, 900 am fettesten)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="195"/>
+        <source>Show the tab labels in italic</source>
+        <translation>Reiterbeschriftungen kursiv anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="198"/>
+        <source>Underline the tab labels</source>
+        <translation>Reiterbeschriftungen unterstreichen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="201"/>
+        <source>Draw a line through the tab labels</source>
+        <translation>Reiterbeschriftungen durchstreichen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="211"/>
+        <source>Show the indicator while dragging</source>
+        <translation>Anzeige beim Ziehen einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="214"/>
+        <source>Fill opacity (%)</source>
+        <translation>Deckkraft der Füllung (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="232"/>
+        <source>Zone names</source>
+        <translation>Zonennamen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="239"/>
+        <source>Restore the window&apos;s previous position (off = don&apos;t restore)</source>
+        <translation>Vorherige Position des Fensters wiederherstellen (aus = nicht wiederherstellen)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="245"/>
+        <source>Restore size on unsnap (off = keep zone size)</source>
+        <translation>Größe beim Ausrasten wiederherstellen (aus = Zonengröße beibehalten)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="248"/>
+        <source>Place in a zone when no zone is remembered (off = stay floating)</source>
+        <translation>In eine Zone einordnen, wenn keine Zone gemerkt ist (aus = schwebend bleiben)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="251"/>
+        <source>Layer</source>
+        <translation>Ebene</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="261"/>
+        <source>Show on-screen displays here (off = hide them)</source>
+        <translation>Bildschirmanzeigen hier einblenden (aus = ausblenden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="264"/>
+        <source>Show the drag selector here (off = hide it)</source>
+        <translation>Ziehauswahl hier einblenden (aus = ausblenden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="289"/>
+        <source>Show opacity and tint (off = hide)</source>
+        <translation>Deckkraft und Tönung anzeigen (aus = ausblenden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="292"/>
+        <source>Tint strength (%)</source>
+        <translation>Tönungsstärke (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="295"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="495"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="435"/>
+        <source>Tint color</source>
+        <translation>Tönungsfarbe</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="346"/>
+        <source>Inactive zone color</source>
+        <translation>Farbe der inaktiven Zone</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="352"/>
+        <source>Active opacity (%)</source>
+        <translation>Aktive Deckkraft (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="355"/>
+        <source>Inactive opacity (%)</source>
+        <translation>Inaktive Deckkraft (%)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="364"/>
+        <source>Show zone numbers (off = hide)</source>
+        <translation>Zonennummern anzeigen (aus = ausblenden)</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="376"/>
+        <source>Decoration packs</source>
+        <translation>Dekorationspakete</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="400"/>
+        <source>Zone numbers like “1, 2”, or a range like “1-3”. Multiple zones snap the window to their combined area.</source>
+        <translation>Zonennummern wie „1, 2“ oder ein Bereich wie „1-3“. Mehrere Zonen rasten das Fenster in ihre gemeinsame Fläche ein.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="405"/>
+        <source>Zone names like “Editor, Terminal”, found in whichever layout is active. Give numbers, names, or both.</source>
+        <translation>Zonennamen wie „Editor, Terminal“, zu finden im jeweils aktiven Layout. Geben Sie Nummern, Namen oder beides an.</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="220"/>
+        <source>Set snapping layout</source>
+        <translation>Einrast-Layout festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="223"/>
+        <source>Set tiling algorithm</source>
+        <translation>Kachelungsalgorithmus festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="226"/>
+        <source>Set scrolling template</source>
+        <translation>Bildlauf-Vorlage festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="232"/>
+        <source>Set split ratio</source>
+        <translation>Teilungsverhältnis festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="235"/>
+        <source>Set master count</source>
+        <translation>Hauptbereich-Anzahl festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="238"/>
+        <source>Set insert position</source>
+        <translation>Einfügeposition festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="241"/>
+        <source>Set overflow behavior</source>
+        <translation>Überlaufverhalten festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="244"/>
+        <source>Set drag behavior</source>
+        <translation>Ziehverhalten festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="247"/>
+        <source>Set algorithm parameter</source>
+        <translation>Algorithmusparameter festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="250"/>
+        <source>Set default column width</source>
+        <translation>Standard-Spaltenbreite festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="253"/>
+        <source>Set focused column centering</source>
+        <translation>Zentrierung der fokussierten Spalte festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="256"/>
+        <source>Set default column display</source>
+        <translation>Standard-Spaltendarstellung festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="259"/>
+        <source>Set new column position</source>
+        <translation>Position neuer Spalten festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="262"/>
+        <source>Set default window height</source>
+        <translation>Standardhöhe der Fenster festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="265"/>
+        <source>Open at column width</source>
+        <translation>Mit Spaltenbreite öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="268"/>
+        <source>Open at window height</source>
+        <translation>Mit dieser Fensterhöhe öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="271"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="652"/>
+        <source>Open in a tabbed column</source>
+        <translation>In einer Spalte mit Reitern öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="274"/>
+        <source>Open into column</source>
+        <translation>In Spalte öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="280"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="667"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="870"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="104"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingWindowHandlingCard.qml.cpp" line="100"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingWindowHandlingCard.qml.cpp" line="106"/>
+        <source>Center short columns</source>
+        <translation>Kurze Spalten zentrieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="283"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="671"/>
+        <source>Respect minimum window sizes</source>
+        <translation>Mindestgrößen von Fenstern beachten</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="295"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="685"/>
+        <source>Focus follows the mouse</source>
+        <translation>Fokus folgt der Maus</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="301"/>
+        <source>Set sticky window handling</source>
+        <translation>Umgang mit angehefteten Fenstern festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="307"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="657"/>
+        <source>Open maximized</source>
+        <translation>Maximiert öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="310"/>
+        <source>Focus when opened</source>
+        <translation>Beim Öffnen fokussieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="313"/>
+        <source>Open in a tab group</source>
+        <translation>In einer Reitergruppe öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="316"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="696"/>
+        <source>Open in fullscreen</source>
+        <translation>Im Vollbild öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="324"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="702"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="714"/>
+        <location filename="../src/settings/search/searchcatalog_simple.cpp" line="80"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="250"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="256"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="112"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="118"/>
+        <source>Show the tab indicator</source>
+        <translation>Reiteranzeige einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="327"/>
+        <source>Set tab indicator style</source>
+        <translation>Stil der Reiteranzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="330"/>
+        <source>Set tab indicator position</source>
+        <translation>Position der Reiteranzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="333"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="705"/>
+        <source>Hide the tab indicator for a single tab</source>
+        <translation>Reiteranzeige bei einem einzelnen Reiter ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="336"/>
+        <source>Place the tab indicator inside the column</source>
+        <translation>Reiteranzeige in der Spalte platzieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="339"/>
+        <source>Set the gap around the tab indicator</source>
+        <translation>Abstand um die Reiteranzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="342"/>
+        <source>Set tab indicator thickness</source>
+        <translation>Dicke der Reiteranzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="345"/>
+        <source>Set tab indicator length</source>
+        <translation>Länge der Reiteranzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="348"/>
+        <source>Set the gap between tabs</source>
+        <translation>Abstand zwischen Reitern festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="351"/>
+        <source>Set tab corner radius</source>
+        <translation>Eckenradius der Reiter festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="354"/>
+        <source>Set the active tab color</source>
+        <translation>Farbe des aktiven Reiters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="357"/>
+        <source>Set the inactive tab color</source>
+        <translation>Farbe des inaktiven Reiters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="360"/>
+        <source>Set the urgent tab color</source>
+        <translation>Farbe des dringenden Reiters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="367"/>
+        <source>Set the tab label font</source>
+        <translation>Schrift der Reiterbeschriftung festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="370"/>
+        <source>Set the tab label weight</source>
+        <translation>Schriftstärke der Reiterbeschriftung festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="373"/>
+        <source>Make tab labels italic</source>
+        <translation>Reiterbeschriftungen kursiv setzen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="376"/>
+        <source>Underline tab labels</source>
+        <translation>Reiterbeschriftungen unterstreichen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="379"/>
+        <source>Strike through tab labels</source>
+        <translation>Reiterbeschriftungen durchstreichen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="382"/>
+        <source>Set this window&apos;s active tab color</source>
+        <translation>Farbe des aktiven Reiters dieses Fensters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="385"/>
+        <source>Set this window&apos;s inactive tab color</source>
+        <translation>Farbe des inaktiven Reiters dieses Fensters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="388"/>
+        <source>Set this window&apos;s urgent tab color</source>
+        <translation>Farbe des dringenden Reiters dieses Fensters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="393"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="727"/>
+        <source>Show the drop indicator</source>
+        <translation>Ablageanzeige einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="396"/>
+        <source>Set the drop indicator fill color</source>
+        <translation>Füllfarbe der Ablageanzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="399"/>
+        <source>Set the drop indicator border color</source>
+        <translation>Randfarbe der Ablageanzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="402"/>
+        <source>Set the drop indicator fill opacity</source>
+        <translation>Deckkraft der Füllung der Ablageanzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="405"/>
+        <source>Set the drop indicator border width</source>
+        <translation>Randbreite der Ablageanzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="408"/>
+        <source>Set the drop indicator corner radius</source>
+        <translation>Eckenradius der Ablageanzeige festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="415"/>
+        <source>Set the drop indicator fill color when dragging this window</source>
+        <translation>Füllfarbe der Ablageanzeige beim Ziehen dieses Fensters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="418"/>
+        <source>Set the drop indicator border color when dragging this window</source>
+        <translation>Randfarbe der Ablageanzeige beim Ziehen dieses Fensters festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="421"/>
+        <source>Disable engine</source>
+        <translation>Engine deaktivieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="424"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="621"/>
+        <source>Lock layout</source>
+        <translation>Layout sperren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="436"/>
+        <source>Exclude from placement and decorations</source>
+        <translation>Von Platzierung und Dekorationen ausschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="439"/>
+        <source>Exclude from placement</source>
+        <translation>Von Platzierung ausschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="445"/>
+        <source>Snap to zones</source>
+        <translation>In Zonen einrasten</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="448"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="605"/>
+        <source>Restore previous position</source>
+        <translation>Vorherige Position wiederherstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="457"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="608"/>
+        <source>Restore to previous zone</source>
+        <translation>In die vorherige Zone zurückbringen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="463"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="614"/>
+        <source>Fall back to a zone on unfloat</source>
+        <translation>Beim Aufheben des Schwebens auf eine Zone zurückgreifen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="469"/>
+        <source>Set scroll speed</source>
+        <translation>Bildlauf-Geschwindigkeit festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="472"/>
+        <source>Show on-screen displays</source>
+        <translation>Bildschirmanzeigen einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="480"/>
+        <source>Show the drag selector</source>
+        <translation>Ziehauswahl einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="498"/>
+        <source>Override overlay shader</source>
+        <translation>Overlay-Shader überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="501"/>
+        <source>Override overlay style</source>
+        <translation>Overlay-Stil überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="536"/>
+        <source>Exclude from decorations</source>
+        <translation>Von Dekorationen ausschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="608"/>
+        <source>Don&apos;t restore to previous zone</source>
+        <translation>Nicht in die vorherige Zone zurückbringen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="615"/>
+        <source>Stay floating when no zone is remembered</source>
+        <translation>Schwebend bleiben, wenn keine Zone gemerkt ist</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="641"/>
+        <source>Show on-screen displays here</source>
+        <translation>Bildschirmanzeigen hier einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="641"/>
+        <source>Hide on-screen displays here</source>
+        <translation>Bildschirmanzeigen hier ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="647"/>
+        <source>Show the drag selector here</source>
+        <translation>Ziehauswahl hier einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="647"/>
+        <source>Hide the drag selector here</source>
+        <translation>Ziehauswahl hier ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="657"/>
+        <source>Open at the default width</source>
+        <translation>Mit der Standardbreite öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="664"/>
+        <source>Leave a lone column where it sits</source>
+        <translation>Eine einzelne Spalte dort lassen, wo sie sitzt</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="668"/>
+        <source>Leave the space at the end of a short column</source>
+        <translation>Den Platz am Ende einer kurzen Spalte frei lassen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="671"/>
+        <source>Ignore minimum window sizes</source>
+        <translation>Mindestgrößen von Fenstern ignorieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="675"/>
+        <source>Keep columns whole at the screen edge</source>
+        <translation>Spalten am Bildschirmrand ganz lassen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="678"/>
+        <source>Keep focus where it is</source>
+        <translation>Fokus behalten, wo er ist</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="292"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="681"/>
+        <source>Drop the outer gaps for a lone column</source>
+        <translation>Äußere Abstände bei einer einzelnen Spalte weglassen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="229"/>
+        <source>Set maximum tiled windows</source>
+        <translation>Höchstzahl gekachelter Fenster festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="682"/>
+        <source>Keep the outer gaps for a lone column</source>
+        <translation>Äußere Abstände bei einer einzelnen Spalte beibehalten</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="685"/>
+        <source>Focus stays until you click</source>
+        <translation>Fokus bleibt, bis Sie klicken</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="690"/>
+        <source>Focus the window when it opens</source>
+        <translation>Fenster beim Öffnen fokussieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="691"/>
+        <source>Keep focus where it was when it opens</source>
+        <translation>Fokus beim Öffnen dort behalten, wo er war</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="696"/>
+        <source>Block fullscreen at open</source>
+        <translation>Vollbild beim Öffnen blockieren</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="716"/>
+        <source>Italic tab labels</source>
+        <translation>Kursive Reiterbeschriftungen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="716"/>
+        <source>Upright tab labels</source>
+        <translation>Aufrechte Reiterbeschriftungen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="719"/>
+        <source>Underlined tab labels</source>
+        <translation>Unterstrichene Reiterbeschriftungen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="719"/>
+        <source>Tab labels without an underline</source>
+        <translation>Reiterbeschriftungen ohne Unterstreichung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="722"/>
+        <source>Struck-through tab labels</source>
+        <translation>Durchgestrichene Reiterbeschriftungen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="723"/>
+        <source>Tab labels without a line through them</source>
+        <translation>Reiterbeschriftungen ohne Durchstreichung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="727"/>
+        <source>Hide the drop indicator</source>
+        <translation>Ablageanzeige ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="442"/>
+        <source>Float window</source>
+        <translation>Fenster schweben lassen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="304"/>
+        <source>Set strip direction</source>
+        <translation>Streifenrichtung festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="466"/>
+        <source>Set window layer</source>
+        <translation>Fensterebene festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="483"/>
+        <source>Override animation shader</source>
+        <translation>Animations-Shader überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="486"/>
+        <source>Override decoration packs</source>
+        <translation>Dekorationspakete überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="489"/>
+        <source>Override animation duration</source>
+        <translation>Animationsdauer überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="492"/>
+        <source>Override animation curve</source>
+        <translation>Animationskurve überschreiben</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="495"/>
+        <source>Set opacity</source>
+        <translation>Deckkraft festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="504"/>
+        <source>Set overlay highlight color</source>
+        <translation>Overlay-Hervorhebungsfarbe festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="507"/>
+        <source>Set overlay inactive color</source>
+        <translation>Inaktive Overlay-Farbe festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="510"/>
+        <source>Set overlay border color</source>
+        <translation>Overlay-Randfarbe festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="513"/>
+        <source>Set overlay active opacity</source>
+        <translation>Aktive Overlay-Deckkraft festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="516"/>
+        <source>Set overlay inactive opacity</source>
+        <translation>Inaktive Overlay-Deckkraft festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="519"/>
+        <source>Set overlay border width</source>
+        <translation>Overlay-Randbreite festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="522"/>
+        <source>Set overlay corner radius</source>
+        <translation>Overlay-Eckenradius festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="525"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="636"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="392"/>
+        <source>Show zone numbers</source>
+        <translation>Zonennummern anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="528"/>
+        <source>Exclude from animations</source>
+        <translation>Von Animationen ausschließen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="544"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="618"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="499"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="473"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="479"/>
+        <source>Hide title bars</source>
+        <translation>Titelleisten ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="547"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="627"/>
+        <source>Show border</source>
+        <translation>Rand anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="550"/>
+        <source>Set border width</source>
+        <translation>Randbreite festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="553"/>
+        <source>Set corner radius</source>
+        <translation>Eckenradius festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="556"/>
+        <source>Set focused border color</source>
+        <translation>Randfarbe bei Fokus festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="559"/>
+        <source>Set unfocused border color</source>
+        <translation>Randfarbe ohne Fokus festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="562"/>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="630"/>
+        <source>Show opacity and tint</source>
+        <translation>Deckkraft und Tönung anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="565"/>
+        <source>Set tint strength</source>
+        <translation>Tönungsstärke festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="568"/>
+        <source>Set tint color</source>
+        <translation>Tönungsfarbe festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="571"/>
+        <source>Set inner gap</source>
+        <translation>Inneren Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="574"/>
+        <source>Set outer gap</source>
+        <translation>Äußeren Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="577"/>
+        <source>Use per-side outer gaps</source>
+        <translation>Seitenweise äußere Abstände verwenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="580"/>
+        <source>Set top gap</source>
+        <translation>Oberen Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="583"/>
+        <source>Set bottom gap</source>
+        <translation>Unteren Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="586"/>
+        <source>Set left gap</source>
+        <translation>Linken Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="589"/>
+        <source>Set right gap</source>
+        <translation>Rechten Abstand festlegen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="592"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="403"/>
+        <source>Open on monitor</source>
+        <translation>Auf Bildschirm öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="595"/>
+        <location filename="../src/settings/rules/rulemodel_labels.cpp" line="413"/>
+        <source>Open on desktop</source>
+        <translation>Auf Arbeitsfläche öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="605"/>
+        <source>Don&apos;t restore previous position</source>
+        <translation>Vorherige Position nicht wiederherstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="652"/>
+        <source>Open in a normal column</source>
+        <translation>In einer normalen Spalte öffnen</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="702"/>
+        <source>Hide the tab indicator</source>
+        <translation>Reiteranzeige ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="706"/>
+        <source>Show the tab indicator for a single tab</source>
+        <translation>Reiteranzeige bei einem einzelnen Reiter einblenden</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="709"/>
+        <source>Tab indicator inside the column</source>
+        <translation>Reiteranzeige in der Spalte</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="710"/>
+        <source>Tab indicator beside the column</source>
+        <translation>Reiteranzeige neben der Spalte</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="218"/>
+        <source>is</source>
+        <translation>ist</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="220"/>
+        <source>contains</source>
+        <translation>enthält</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="222"/>
+        <source>starts with</source>
+        <translation>beginnt mit</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="224"/>
+        <source>ends with</source>
+        <translation>endet mit</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="226"/>
+        <source>matches regex</source>
+        <translation>entspricht regulärem Ausdruck</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="228"/>
+        <source>matches app-id</source>
+        <translation>entspricht App-ID</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="230"/>
+        <source>greater than</source>
+        <translation>größer als</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="232"/>
+        <source>less than</source>
+        <translation>kleiner als</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="260"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutBrowserPage.qml.cpp" line="289"/>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="261"/>
+        <source>Normal window</source>
+        <translation>Normales Fenster</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="262"/>
+        <source>Dialog</source>
+        <translation>Dialog</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="263"/>
+        <source>Utility</source>
+        <translation>Dienstprogramm</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="264"/>
+        <source>Toolbar</source>
+        <translation>Werkzeugleiste</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="265"/>
+        <source>Splash screen</source>
+        <translation>Startbildschirm</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="266"/>
+        <source>Menu</source>
+        <translation>Menü</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="267"/>
+        <source>Tooltip</source>
+        <translation>Kurzinfo</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="268"/>
+        <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="81"/>
+        <source>Notification</source>
+        <translation>Benachrichtigung</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="269"/>
+        <source>Dock / panel</source>
+        <translation>Dock / Kontrollleiste</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="271"/>
+        <source>On-screen display</source>
+        <translation>Bildschirmanzeige</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/rules/ruleauthoring.cpp" line="272"/>
+        <source>Popup</source>
         <translation>Aufklappfenster</translation>
     </message>
     <message>
@@ -2084,7 +4409,7 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="490"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="395"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="400"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="146"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="146"/>
         <source>Opacity</source>
         <translation>Deckkraft</translation>
     </message>
@@ -2967,8 +5292,8 @@
         <translation>Aktivitäten</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="145"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="384"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="146"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="372"/>
         <location filename="../src/settings/rules/rulemodel_fieldtables.cpp" line="36"/>
         <source>Animations</source>
         <translation>Animationen</translation>
@@ -3158,7 +5483,7 @@
         <translation>Gekachelt</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="504"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="492"/>
         <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="54"/>
         <source>Popups</source>
         <translation>Aufklappfenster</translation>
@@ -11282,8 +13607,8 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="392"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="404"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="783"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="32"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDragInsertCard.qml.cpp" line="24"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="32"/>
         <location filename=".qml-stubs/src/settings/qml/pages/tiling/TilingBehaviorPage.qml.cpp" line="30"/>
         <source>Triggers</source>
         <translation>Auslöser</translation>
@@ -11299,7 +13624,7 @@
     <message>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="85"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="396"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="127"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="127"/>
         <source>Display</source>
         <translation>Anzeige</translation>
     </message>
@@ -11342,27 +13667,27 @@
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="412"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="753"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="51"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="425"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="51"/>
         <source>Colors</source>
         <translation>Farben</translation>
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="416"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="201"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="201"/>
         <source>Border</source>
         <translation>Rand</translation>
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="418"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="280"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="280"/>
         <source>Zone labels</source>
         <oldsource>Zone Labels</oldsource>
         <translation>Zonenbeschriftungen</translation>
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="420"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="378"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="378"/>
         <source>Effects</source>
         <translation>Effekte</translation>
     </message>
@@ -11391,7 +13716,7 @@
     <message>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="343"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="425"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="67"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="67"/>
         <source>Highlight color</source>
         <translation>Hervorhebungsfarbe</translation>
     </message>
@@ -11411,7 +13736,7 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="429"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="98"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="98"/>
         <source>Inactive color</source>
         <translation>Farbe für inaktive Zonen</translation>
     </message>
@@ -11437,8 +13762,8 @@
     <message>
         <location filename="../src/settings/rules/rulemodel_labels.cpp" line="961"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="437"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="154"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="159"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="154"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="159"/>
         <source>Active opacity</source>
         <translation>Deckkraft aktiv</translation>
     </message>
@@ -11451,8 +13776,8 @@
     <message>
         <location filename="../src/settings/rules/rulemodel_labels.cpp" line="961"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="439"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="172"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="177"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="172"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="177"/>
         <source>Inactive opacity</source>
         <translation>Deckkraft inaktiv</translation>
     </message>
@@ -11462,10 +13787,10 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="844"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="232"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="239"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="209"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="216"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDropIndicatorCard.qml.cpp" line="134"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDropIndicatorCard.qml.cpp" line="141"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="209"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="216"/>
         <source>Border width</source>
         <translation>Randbreite</translation>
     </message>
@@ -11509,7 +13834,7 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="445"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="288"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="288"/>
         <source>Label color</source>
         <translation>Beschriftungsfarbe</translation>
     </message>
@@ -11528,8 +13853,8 @@
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="448"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="725"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="304"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="181"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="304"/>
         <source>Font</source>
         <translation>Schriftart</translation>
     </message>
@@ -11551,8 +13876,8 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="451"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="348"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="353"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="348"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="353"/>
         <source>Label scale</source>
         <translation>Beschriftungsgröße</translation>
     </message>
@@ -11564,7 +13889,7 @@
     <message>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="229"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="454"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="386"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="386"/>
         <source>Zone numbers</source>
         <translation>Zonennummern</translation>
     </message>
@@ -11589,7 +13914,7 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="457"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="402"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="402"/>
         <source>Flash on layout switch</source>
         <translation>Bei Layout-Wechsel aufblitzen</translation>
     </message>
@@ -12233,11 +14558,11 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="848"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="262"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/WindowAppearancePage.qml.cpp" line="269"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="242"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="249"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDropIndicatorCard.qml.cpp" line="163"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDropIndicatorCard.qml.cpp" line="170"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="378"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="242"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="249"/>
         <source>Corner radius</source>
         <translation>Eckenradius</translation>
     </message>
@@ -12516,7 +14841,7 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="582"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="40"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="40"/>
         <source>Activate on every drag</source>
         <translation>Bei jedem Ziehen aktivieren</translation>
     </message>
@@ -12535,9 +14860,9 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="586"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="790"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="956"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="74"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="82"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDragInsertCard.qml.cpp" line="78"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="74"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="82"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingZoneSpanCard.qml.cpp" line="54"/>
         <location filename=".qml-stubs/src/settings/qml/pages/tiling/TilingBehaviorPage.qml.cpp" line="83"/>
         <source>Toggle mode</source>
@@ -12606,8 +14931,8 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="600"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="135"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="141"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="135"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="141"/>
         <source>Show zones on all monitors</source>
         <translation>Zonen auf allen Bildschirmen anzeigen</translation>
     </message>
@@ -12618,7 +14943,7 @@
     </message>
     <message>
         <location filename="../src/settings/search/searchcatalog.cpp" line="603"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="151"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="151"/>
         <source>Filter by aspect ratio</source>
         <translation>Nach Seitenverhältnis filtern</translation>
     </message>
@@ -13497,7 +15822,7 @@
         <translation>Zeiger</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="298"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="286"/>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="54"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="112"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="647"/>
@@ -13885,10 +16210,10 @@
         <translation>niedrig</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="246"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="314"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="379"/>
-        <location filename="../src/settings/search/searchcatalog.cpp" line="1012"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="234"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="290"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="355"/>
+        <location filename="../src/settings/search/searchcatalog.cpp" line="1016"/>
         <location filename=".qml-stubs/src/settings/qml/GeneralPage.qml.cpp" line="559"/>
         <source>Configuration</source>
         <translation>Konfiguration</translation>
@@ -13929,8 +16254,8 @@
         <location filename="../src/settings/search/searchcatalog.cpp" line="792"/>
         <location filename="../src/settings/search/searchcatalog.cpp" line="958"/>
         <location filename="../src/settings/search/searchcatalog_simple.cpp" line="37"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="97"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingDragInsertCard.qml.cpp" line="99"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="97"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingSimplePage.qml.cpp" line="94"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingWindowBehaviorPage.qml.cpp" line="85"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingZoneSpanCard.qml.cpp" line="74"/>
@@ -14796,12 +17121,12 @@
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="199"/>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="204"/>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="210"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="94"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="200"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="267"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="317"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="387"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="486"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="95"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="201"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="255"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="305"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="375"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="474"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
@@ -14833,8 +17158,8 @@
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="295"/>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="302"/>
         <location filename="../src/daemon/controllers/shortcutmanager_catalog.cpp" line="304"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="410"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="497"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="398"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="485"/>
         <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="43"/>
         <source>Windows</source>
         <translation>Fenster</translation>
@@ -14878,23 +17203,23 @@
         <translation>Layouts</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="218"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="521"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="117"/>
         <location filename="../src/settings/rules/ruleauthoring_actions.cpp" line="200"/>
         <source>Behavior</source>
         <translation>Verhalten</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="229"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="221"/>
         <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="58"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/DecorationPopupsPage.qml.cpp" line="32"/>
         <source>Zone Selector</source>
         <translation>Zonenauswahl</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="244"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="304"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="370"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="236"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="292"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="358"/>
         <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="85"/>
         <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="86"/>
         <location filename=".qml-stubs/src/settings/qml/pages/layouts/LayoutFilterBar.qml.cpp" line="90"/>
@@ -14903,84 +17228,83 @@
         <translation>Priorität</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="249"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="309"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="375"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="241"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="297"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="363"/>
         <source>Quick Shortcuts</source>
         <translation>Schnelltasten</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="251"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="470"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="517"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="458"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="505"/>
         <source>Shaders</source>
         <translation>Shader</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="325"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="313"/>
         <source>Templates</source>
         <translation>Vorlagen</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="345"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="333"/>
         <location filename="../src/settings/search/searchcatalog_simple.cpp" line="78"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="242"/>
         <source>Tabs</source>
         <translation>Reiter</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="359"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="347"/>
         <source>Strip Selector</source>
         <translation>Streifenauswahl</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="395"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="383"/>
         <source>Transitions</source>
         <translation>Übergänge</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="404"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="392"/>
         <source>Motion</source>
         <translation>Bewegung</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="443"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="431"/>
         <source>Window Motion</source>
         <translation>Fensterbewegung</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="450"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="438"/>
         <source>Window Dragging</source>
         <translation>Fensterziehen</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="491"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="479"/>
         <source>Surfaces</source>
         <translation>Oberflächen</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="426"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="508"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="414"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="496"/>
         <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="64"/>
         <source>Shell</source>
         <translation>Shell</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="514"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="502"/>
         <source>Decoration Sets</source>
         <translation>Dekorationssätze</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="280"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="403"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="490"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="534"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="271"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="394"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="481"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="536"/>
         <source>Library</source>
         <translation>Bibliothek</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="178"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="439"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="179"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="427"/>
         <location filename="../src/settings/search/searchcatalog_simple.cpp" line="62"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingSimplePage.qml.cpp" line="115"/>
         <location filename=".qml-stubs/src/ui/CheatsheetContent.qml.cpp" line="392"/>
@@ -14988,42 +17312,48 @@
         <translation>Bildlauf</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="413"/>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="500"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="401"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="488"/>
         <location filename="../src/settings/pages/decorationpagecontroller_browser.cpp" line="52"/>
         <source>OSDs</source>
         <translation>OSDs</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="418"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="406"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="514"/>
         <source>Overlays</source>
         <translation>Overlays</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="453"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="441"/>
         <source>Side Panels</source>
         <translation>Seitenleisten</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="455"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="443"/>
         <source>Widgets</source>
         <translation>Miniprogramme</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="460"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="448"/>
         <source>Layout Editor</source>
         <translation>Layout-Editor</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="463"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="451"/>
         <location filename=".qml-stubs/src/settings/qml/pages/screens/VirtualScreensPage.qml.cpp" line="625"/>
         <source>Presets</source>
         <translation>Voreinstellungen</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="468"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="456"/>
         <source>Motion Sets</source>
         <translation>Bewegungssätze</translation>
+    </message>
+    <message>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="532"/>
+        <source>Assignments</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/settings/services/shaderpackinstaller.cpp" line="303"/>
@@ -18040,7 +20370,7 @@
         <location filename=".qml-stubs/src/settings/qml/EditorPage.qml.cpp" line="119"/>
         <location filename=".qml-stubs/src/settings/qml/components/ModifierAndMouseCheckBoxes.qml.cpp" line="288"/>
         <location filename=".qml-stubs/src/settings/qml/components/ModifierAndMouseCheckBoxes.qml.cpp" line="300"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="332"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="332"/>
         <source>Reset to defaults</source>
         <translation>Auf Standardwerte zurücksetzen</translation>
     </message>
@@ -19192,7 +21522,7 @@
     <message>
         <location filename=".qml-stubs/src/settings/qml/pages/animations/AnimationEventCardBanners.qml.cpp" line="192"/>
         <location filename=".qml-stubs/src/settings/qml/pages/decoration/DecorationSurfaceCard.qml.cpp" line="291"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="253"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="261"/>
         <source>Current: %1</source>
         <translation>Aktuell: %1</translation>
     </message>
@@ -21422,7 +23752,7 @@
         <translation>Im Editor von Grund auf neu beginnen</translation>
     </message>
     <message>
-        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="349"/>
+        <location filename="../src/settings/controller/settingscontroller_pageregistration.cpp" line="325"/>
         <location filename=".qml-stubs/src/settings/qml/pages/layouts/NewLayoutDialog.qml.cpp" line="59"/>
         <source>Columns</source>
         <translation>Spalten</translation>
@@ -22092,39 +24422,39 @@
         <translation>Shader wählen …</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="126"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="134"/>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="131"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="139"/>
         <source>Missing shader %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="245"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="253"/>
         <source>Using global default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="271"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="279"/>
         <source>Shader:</source>
         <translation type="unfinished">Shader:</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="279"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="287"/>
         <location filename=".qml-stubs/src/settings/qml/pages/rules/ActionParamEditors.qml.cpp" line="1039"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingShaderAssignmentCard.qml.cpp" line="241"/>
         <source>Choose an overlay shader…</source>
         <translation>Overlay-Shader wählen …</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="280"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="288"/>
         <source>Global default overlay shader</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="280"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlayShaderAssignmentCard.qml.cpp" line="288"/>
         <source>Overlay shader for %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -24076,105 +26406,105 @@
         <translation>Layout-Reihenfolge auf Standard zurücksetzen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="69"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="69"/>
         <source>Zone highlight color</source>
         <comment>@action:button</comment>
         <translation>Farbe für hervorgehobene Zonen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="100"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="100"/>
         <source>Inactive zone color</source>
         <comment>@action:button</comment>
         <translation>Farbe der inaktiven Zone</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="71"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="71"/>
         <source>Color for the active/hovered zone. Follows the color scheme unless you pick one. The opacity sliders below replace any transparency carried by the color.</source>
         <translation>Farbe für die aktive Zone oder die unter dem Mauszeiger. Folgt dem Farbschema, sofern Sie keine wählen. Die Deckkraftregler unten ersetzen jede Transparenz, die die Farbe mitbringt.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="102"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="102"/>
         <source>Color for zones that are not hovered. Follows the color scheme unless you pick one. The opacity sliders below replace any transparency carried by the color.</source>
         <translation>Farbe für Zonen, die nicht unter dem Mauszeiger liegen. Folgt dem Farbschema, sofern Sie keine wählen. Die Deckkraftregler unten ersetzen jede Transparenz, die die Farbe mitbringt.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="120"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="120"/>
         <source>Zone border color</source>
         <comment>@action:button</comment>
         <translation>Zonenrandfarbe</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="122"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="122"/>
         <source>Color for zone borders. Follows the color scheme unless you pick one.</source>
         <translation>Farbe für Zonenränder. Folgt dem Farbschema, sofern Sie keine wählen.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="156"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="156"/>
         <source>Opacity of the zone under the cursor</source>
         <translation>Deckkraft der Zone unter dem Zeiger</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="174"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="174"/>
         <source>Opacity of zones not under the cursor</source>
         <translation>Deckkraft der Zonen, die nicht unter dem Zeiger liegen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="211"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="211"/>
         <source>Thickness of zone borders in pixels</source>
         <translation>Dicke der Zonenränder in Pixeln</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="244"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="244"/>
         <source>Corner rounding of zones in pixels</source>
         <translation>Eckenrundung der Zonen in Pixeln</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="429"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="429"/>
         <source>Choose Zone Color</source>
         <translation>Zonenfarbe wählen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="289"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="289"/>
         <source>Zone label text color</source>
         <comment>@action:button</comment>
         <translation>Textfarbe der Zonenbeschriftung</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="291"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="291"/>
         <source>Text color for zone labels. Follows the color scheme unless you pick one.</source>
         <translation>Textfarbe für Zonenbeschriftungen. Folgt dem Farbschema, sofern Sie keine wählen.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="306"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="306"/>
         <source>Typeface and style for zone labels</source>
         <translation>Schriftart und Stil für Zonenbeschriftungen</translation>
     </message>
     <message>
         <location filename="../src/settings/rules/ruleauthoring_actionparams.cpp" line="432"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="312"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="190"/>
         <location filename=".qml-stubs/src/settings/qml/pages/scrolling/ScrollingTabsPage.qml.cpp" line="201"/>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="312"/>
         <source>System font</source>
         <oldsource>System default</oldsource>
         <translation>Systemschrift</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="350"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="350"/>
         <source>Size multiplier for zone label text</source>
         <translation>Größenfaktor für den Text der Zonenbeschriftung</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="388"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="388"/>
         <source>Display a number label inside each zone</source>
         <translation>Eine Nummernbeschriftung in jeder Zone anzeigen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="404"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="404"/>
         <source>Briefly flash zones when switching between layouts</source>
         <translation>Zonen kurz aufblitzen lassen, wenn zwischen Layouts gewechselt wird</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayAppearancePage.qml.cpp" line="408"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysAppearancePage.qml.cpp" line="408"/>
         <source>Flash zones on layout switch</source>
         <translation>Zonen bei Layout-Wechsel aufblitzen lassen</translation>
     </message>
@@ -24184,48 +26514,48 @@
         <translation>Randfarbe wählen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="42"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="42"/>
         <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingSimplePage.qml.cpp" line="53"/>
         <source>Show the zone overlay on every window drag without requiring a modifier key or mouse button</source>
         <translation>Das Zonen-Overlay bei jedem Fensterziehen anzeigen, ohne dass eine Modifikationstaste oder Maustaste erforderlich ist</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="48"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="48"/>
         <source>Activate on every window drag</source>
         <translation>Bei jedem Fensterziehen aktivieren</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="72"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="72"/>
         <source>Tap the trigger once to hide the overlay, tap again to show it</source>
         <translation>Den Auslöser einmal antippen, um das Overlay auszublenden, erneut antippen, um es anzuzeigen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="72"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="72"/>
         <source>Tap the activation trigger once to show the overlay, tap again to hide it</source>
         <translation>Den Aktivierungsauslöser einmal antippen, um das Overlay anzuzeigen, erneut antippen, um es auszublenden</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="99"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="99"/>
         <source>How long the overlay stays active after the activation trigger is released, so a window dropped just after letting go of the trigger still snaps. Helps when the trigger is a mouse button released with the drop. Set 0 to turn it off.</source>
         <translation>Wie lange das Overlay nach dem Loslassen des Aktivierungsauslösers aktiv bleibt, damit ein kurz danach abgelegtes Fenster noch einrastet. Hilft, wenn der Auslöser eine Maustaste ist, die mit dem Ablegen losgelassen wird. 0 schaltet es ab.</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="103"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="103"/>
         <source>Release grace period for drag activation</source>
         <translation>Nachlaufzeit beim Loslassen für die Ziehaktivierung</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="137"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="137"/>
         <source>Display zone overlays on every monitor while dragging a window</source>
         <translation>Zonen-Overlays auf jedem Bildschirm anzeigen, während ein Fenster gezogen wird</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="153"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="153"/>
         <source>Only show layouts matching the current monitor&apos;s aspect ratio</source>
         <translation>Nur Layouts anzeigen, die zum Seitenverhältnis des aktuellen Bildschirms passen</translation>
     </message>
     <message>
-        <location filename=".qml-stubs/src/settings/qml/pages/snapping/SnappingOverlayBehaviorPage.qml.cpp" line="157"/>
+        <location filename=".qml-stubs/src/settings/qml/pages/overlays/OverlaysBehaviorPage.qml.cpp" line="157"/>
         <source>Filter layouts by aspect ratio</source>
         <translation>Layouts nach Seitenverhältnis filtern</translation>
     </message>
