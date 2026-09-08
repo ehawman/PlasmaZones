@@ -1201,12 +1201,12 @@ public:
         return QStringLiteral("/plasmazones/decorationsets");
     }
 
-    /// Overlay sets — named snapshots of the zone-overlay shader assignments
-    /// (the global default plus the per-layout overrides), the overlay twin of
+    /// Pointer sets — named snapshots of the pointer chain (the ordered pack
+    /// list with its parameter overrides), the pointer twin of
     /// `userDecorationSetsSubdir()`.
-    static QString userOverlaySetsSubdir()
+    static QString userPointerSetsSubdir()
     {
-        return QStringLiteral("/plasmazones/overlaysets");
+        return QStringLiteral("/plasmazones/pointersets");
     }
 
     /// Surface shader packs (the `data/surface/` family — border, etc.).
