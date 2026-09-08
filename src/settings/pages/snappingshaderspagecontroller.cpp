@@ -70,6 +70,8 @@ SnappingShadersPageController::SnappingShadersPageController(PlasmaZones::Shader
             Q_EMIT shaderProfileChanged(QString(), /*wholeTree=*/true);
         });
     }
+    // Last: the store's closures capture `this` and read the members above.
+    initSetsStore();
 }
 
 SnappingShadersPageController::~SnappingShadersPageController() = default;
