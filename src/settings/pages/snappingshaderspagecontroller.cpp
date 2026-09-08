@@ -34,11 +34,9 @@ QVariantMap profileToMap(const OverlayShaderProfile& profile)
 
 } // namespace
 
-SnappingShadersPageController::SnappingShadersPageController(PlasmaZones::ShaderRegistry* shaderRegistry,
-                                                             PhosphorZones::IZoneLayoutRegistry* layoutRegistry,
-                                                             ISettings* settings,
-                                                             ShaderPreviewController* previewController,
-                                                             QObject* parent)
+OverlaysPageController::OverlaysPageController(PlasmaZones::ShaderRegistry* shaderRegistry,
+                                               PhosphorZones::IZoneLayoutRegistry* layoutRegistry, ISettings* settings,
+                                               ShaderPreviewController* previewController, QObject* parent)
     : PhosphorControl::PageController(QStringLiteral("snapping-shaders"), parent)
     , m_shaderRegistry(shaderRegistry)
     , m_layoutRegistry(layoutRegistry)

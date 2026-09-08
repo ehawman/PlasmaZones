@@ -87,13 +87,20 @@ namespace PlasmaZones {
 ///     theme-fallback strings (EMPTY means "follow the system palette"); the
 ///     Snapping.Zones.Colors/UseSystem bool and the "accent" token default
 ///     are retired (see migrateV5ToV6).
-/// v7: zone-overlay shader assignments move out of the layout-settings
-///     sidecar into the config's Snapping.OverlayShaders/OverlayShaderTree
-///     blob (global baseline + per-layout overrides). The chain step itself
-///     is a stamp-only no-op; the sidecar lift runs from ensureJsonConfig's
-///     finalize pass (see relocateOverlayShaderAssignments), mirroring how
-///     the v4 layout-settings relocation runs outside the chain.
-inline constexpr int ConfigSchemaVersion = 7;
+/// v7: the window-movement placement animation nodes `snapIn` / `snapOut` are
+///     renamed `placeIn` / `placeOut`, and `window.movement.maximize` is
+///     retired into them (see migrateV6ToV7).
+/// v8: two stores fold into config. Per-event animation TIMING overrides move
+///     out of the loose `<data>/plasmazones/profiles/<event.path>.json` files
+///     and into `Animations/MotionProfileTree`, beside the pack assignment
+///     already in `Animations/ShaderProfileTree` (see migrateV7ToV8); and
+///     zone-overlay shader assignments move out of the layout-settings sidecar
+///     into `Snapping.OverlayShaders/OverlayShaderTree` (global baseline +
+///     per-layout overrides). The overlay half has no chain step of its own:
+///     the sidecar lift needs filesystem access, so it runs from
+///     ensureJsonConfig's finalize pass (see relocateOverlayShaderAssignments),
+///     mirroring how the v4 layout-settings relocation runs outside the chain.
+inline constexpr int ConfigSchemaVersion = 8;
 
 class PLASMAZONES_EXPORT ConfigMigration
 {
