@@ -8,7 +8,7 @@
  *
  * Pinned behaviour:
  *   - setOverlayShaderTree round-trips through the JSON blob (the
- *     Snapping.OverlayShaders schema group must declare the key or
+ *     Overlays schema group must declare the key or
  *     PhosphorConfig::Store::write drops the blob silently)
  *   - a fresh Settings instance on the same config reads the value back
  *     (the daemon-reads-what-the-settings-app-wrote path)
@@ -16,6 +16,9 @@
  *   - the JSON facade parses and routes through the typed setter
  */
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
@@ -23,6 +26,7 @@
 #include <QUuid>
 
 #include "config/configdefaults.h"
+#include "config/configmigration.h"
 #include "config/settings.h"
 #include "core/types/overlayshadertree.h"
 #include "helpers/IsolatedConfigGuard.h"

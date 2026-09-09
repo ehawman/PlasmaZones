@@ -460,8 +460,8 @@ void Settings::setDecorationProfileTreeJson(const QString& json)
 
 OverlayShaderTree Settings::overlayShaderTree() const
 {
-    const QVariantMap map = m_store->read<QVariantMap>(ConfigDefaults::snappingOverlayShadersGroup(),
-                                                       ConfigDefaults::overlayShaderTreeKey());
+    const QVariantMap map =
+        m_store->read<QVariantMap>(ConfigDefaults::overlaysGroup(), ConfigDefaults::overlayShaderTreeKey());
     return OverlayShaderTree::fromJson(QJsonObject::fromVariantMap(map));
 }
 
@@ -477,7 +477,7 @@ void Settings::setOverlayShaderTree(const OverlayShaderTree& tree)
                                tree.toJson().toVariantMap())));
     if (sanitized == overlayShaderTree())
         return;
-    m_store->write(ConfigDefaults::snappingOverlayShadersGroup(), ConfigDefaults::overlayShaderTreeKey(),
+    m_store->write(ConfigDefaults::overlaysGroup(), ConfigDefaults::overlayShaderTreeKey(),
                    tree.toJson().toVariantMap());
     Q_EMIT overlayShaderTreeChanged();
     Q_EMIT settingsChanged();

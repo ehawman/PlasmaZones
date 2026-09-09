@@ -120,6 +120,7 @@ set(plasmazones_core_SRCS
     config/settingsschema.h
     config/settingsschema.cpp
     config/settingsschema_p.h
+    config/settingsschema_overlayshaders.cpp
     config/settingsschema_scrolling.cpp
     config/settingsschema_tiling.cpp
     config/settingsschemachoices.h
@@ -137,6 +138,8 @@ set(plasmazones_core_SRCS
     config/configmigration_v5.cpp
     config/configmigration_v6.cpp
     config/configmigration_v7.cpp
+    config/configmigration_v8.cpp
+    config/configmigration_v8overlay.cpp
     dbus/dbushelpers.cpp
     dbus/layoutadaptor/layoutadaptor.cpp
     dbus/layoutadaptor/assignment.cpp

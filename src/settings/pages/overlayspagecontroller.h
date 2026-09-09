@@ -59,7 +59,7 @@ namespace PlasmaZones {
 /// `openUserShaderDirectory`, `shaderEffectUsages`,
 /// `shaderEffectsChanged`) over the overlay registry (`data/overlays/`
 /// family).
-class SnappingShadersPageController : public PhosphorControl::PageController
+class OverlaysPageController : public PhosphorControl::PageController
 {
     Q_OBJECT
 
@@ -103,10 +103,10 @@ public:
     ///        nullptr to disable both (returns empty).
     /// @param settings Borrowed; the assignment store. Pass nullptr to
     ///        make every mutator a no-op and every read return empty.
-    explicit SnappingShadersPageController(PlasmaZones::ShaderRegistry* shaderRegistry,
-                                           PhosphorZones::IZoneLayoutRegistry* layoutRegistry, ISettings* settings,
-                                           ShaderPreviewController* previewController, QObject* parent = nullptr);
-    ~SnappingShadersPageController() override;
+    explicit OverlaysPageController(PlasmaZones::ShaderRegistry* shaderRegistry,
+                                    PhosphorZones::IZoneLayoutRegistry* layoutRegistry, ISettings* settings,
+                                    ShaderPreviewController* previewController, QObject* parent = nullptr);
+    ~OverlaysPageController() override;
 
     /// The borrowed live-preview controller (see the previewController property).
     QObject* previewController() const;

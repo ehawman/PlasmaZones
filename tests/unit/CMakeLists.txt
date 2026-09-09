@@ -1884,7 +1884,7 @@ add_executable(test_overlays_page_controller
     settings/pages/test_overlays_page_controller.cpp
     ${_overlays_ctrl_SRCS}
 )
-target_link_libraries(test_snappingshaders_page_controller
+target_link_libraries(test_overlays_page_controller
     PRIVATE
         Qt6::Test
         Qt6::Core
@@ -1899,7 +1899,7 @@ target_link_libraries(test_snappingshaders_page_controller
         PhosphorControl::PhosphorControl
         plasmazones_core
 )
-add_test(NAME test_snappingshaders_page_controller COMMAND test_snappingshaders_page_controller)
+add_test(NAME test_overlays_page_controller COMMAND test_overlays_page_controller)
 
 # Contracts between the Appearance -> Overlays QML and its controller, pinned
 # by parsing the QML source. Needs P_SOURCE_DIR to read the source tree, which

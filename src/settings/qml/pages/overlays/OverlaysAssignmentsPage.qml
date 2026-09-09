@@ -99,7 +99,7 @@ SettingsFlickable {
             text: i18nc("@info banner on the overlay shader assignments page", "The global default applies to every layout. Each layout card can override it. To install more packs, go to the Library's Shaders page.")
         }
 
-        SnappingShaderAssignmentCard {
+        OverlayShaderAssignmentCard {
             Layout.fillWidth: true
             assignmentPath: ""
             // Deliberately uncontexted and lower-case to match the identical

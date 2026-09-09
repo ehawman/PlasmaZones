@@ -195,8 +195,14 @@ public:
     virtual QString decorationProfileTreeJson() const = 0;
     virtual void setDecorationProfileTreeJson(const QString& json) = 0;
 
+    /// JSON-string facade over IAnimationSettings::motionProfileTree, for the
+    /// Q_PROPERTY meta-object dirty-tracking loop. Same role
+    /// `shaderProfileTreeJson` plays for the pack half.
+    virtual QString motionProfileTreeJson() const = 0;
+    virtual void setMotionProfileTreeJson(const QString& json) = 0;
+
     // Zone-overlay shader assignments — an OverlayShaderTree (global baseline
-    // + per-layout-UUID overrides) under Snapping.OverlayShaders. Flat
+    // + per-layout-UUID overrides) under Overlays. Flat
     // counterpart of the two trees above; same typed-getter + JSON-facade
     // split so the Q_PROPERTY dirty-tracking loop and the D-Bus adaptor both
     // ride the facade. No committed getter: per-page Discard rides the

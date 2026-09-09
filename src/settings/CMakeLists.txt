@@ -92,7 +92,7 @@ set(plasmazones_settings_SRCS
     # methods (sectionForPath / eventLabel / parentChain).
     pages/animationspagecontroller_paths.cpp
     # Shared validate+copy primitive for installing shader packs.
-    # Consumed by AnimationsPageController + SnappingShadersPageController.
+    # Consumed by AnimationsPageController + OverlaysPageController.
     # Centralises the symlink-rejection + metadata.json safety checks.
     services/shaderpackinstaller.h
     services/shaderpackinstaller.cpp

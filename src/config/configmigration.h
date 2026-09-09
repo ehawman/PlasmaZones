@@ -314,19 +314,61 @@ public:
     /// Stamps `_version = 6`.
     static void migrateV5ToV6(QJsonObject& root);
 
-    /// v6 → v7 schema step. Stamp-only: the real work (lifting per-layout
-    /// shaderId/shaderParams out of layout-settings.json into the
-    /// Snapping.OverlayShaders/OverlayShaderTree config blob) needs
-    /// filesystem access and must not run on sparse profile deltas, so it
-    /// lives in relocateOverlayShaderAssignments below.
+    /// v6 → v7 schema step. The window-movement placement animation nodes
+    /// were still named for snapping (`window.movement.snapIn` /
+    /// `.snapOut`) although every placement mode rides them; v7 renames them
+    /// `placeIn` / `placeOut`. `window.movement.maximize` is retired: the
+    /// native maximize morph rides the two placement nodes, and an engine
+    /// placement that set KWin's maximize bit on the way is a placement. In
+    /// the `Animations/ShaderProfileTree` blob each override's `path` is
+    /// rewritten; a `maximize` override folds into `placeIn` when no placeIn
+    /// override will otherwise exist, and is dropped when one will (the
+    /// placement node's own assignment is the more general statement).
+    /// Rule actions scoped to those events are renamed by
+    /// renameRetiredAnimationEventPaths, since rules.json is outside this
+    /// chain. Stamps `_version = 7`.
     static void migrateV6ToV7(QJsonObject& root);
 
-    /// Lift zone-overlay shader assignments from the layout-settings sidecar
-    /// into the config's OverlayShaderTree, stripping the relocated keys from
-    /// the sidecar. Idempotent and crash-safe — ensureJsonConfig calls it on
-    /// every run beside finalizeV4Conversion. An already-present tree entry
-    /// for a layout always wins over the sidecar copy (a retry after a
-    /// partial run must not clobber a since-edited assignment).
+    /// v7 → v8: fold the per-event motion override FILES into config.
+    ///
+    /// Per-event timing (curve, duration, ...) was the last part of an
+    /// animation's look kept in loose files under the data dir, while the pack
+    /// that plays it, and the whole decoration domain, were already config. So
+    /// a settings profile captured an event's PACK and not its TIMING, a motion
+    /// set had to snapshot two different stores, and the animations page
+    /// carried a private file-staging apparatus that the decoration page,
+    /// backed by one config tree, does not need at all.
+    ///
+    /// This reads `<data>/plasmazones/profiles/<event.path>.json` and writes the
+    /// equivalent ProfileTree into Animations/MotionProfileTree. Files whose
+    /// `name` is not a built-in event path are USER PRESETS and are left alone;
+    /// the override files themselves are also left in place, so a downgrade
+    /// still finds them.
+    ///
+    /// @param importOverrideFiles whether to read the profiles directory at
+    ///        all. FALSE for the settings-PROFILE delta path: a saved profile
+    ///        stores only the keys it changes, and importing the migrating
+    ///        machine's own override files into one would silently write this
+    ///        user's timings into every profile they load. That path only needs
+    ///        the version stamp, which is applied either way.
+    static void migrateV7ToV8(QJsonObject& root, bool importOverrideFiles);
+
+    /// The overlay-shader half of v8: lift zone-overlay shader assignments
+    /// from the layout-settings sidecar into the config's OverlayShaderTree,
+    /// stripping the relocated keys from the sidecar, and rewrite every
+    /// OverrideOverlayShader rule written against the old per-layout property
+    /// onto the tree's node shape (the global-default node made explicit, so
+    /// the rule keeps meaning "every layout in this context").
+    ///
+    /// It has no chain step of its own. The lift needs filesystem access and
+    /// must not run on sparse profile deltas, so like the v4 layout-settings
+    /// relocation it runs from the finalize pass instead, and migrateV7ToV8
+    /// owns the version stamp for both halves.
+    ///
+    /// Idempotent and crash-safe — ensureJsonConfig calls it on every run
+    /// beside finalizeV4Conversion. An already-present tree entry for a layout
+    /// always wins over the sidecar copy (a retry after a partial run must not
+    /// clobber a since-edited assignment).
     static bool relocateOverlayShaderAssignments(const QString& jsonPath);
 
     /// Prune the retired provider-default catch-all assignment rule from

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 fuddlesworth
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "snappingshaderspagecontroller.h"
+#include "overlayspagecontroller.h"
 
 #include "core/interfaces/isettings.h"
 #include "core/interfaces/shaderregistry.h"
@@ -45,7 +45,7 @@ OverlaysPageController::OverlaysPageController(PlasmaZones::ShaderRegistry* shad
 {
     if (m_shaderRegistry) {
         connect(m_shaderRegistry, &PhosphorShaders::ShaderRegistry::shadersChanged, this,
-                &SnappingShadersPageController::shaderEffectsChanged);
+                &OverlaysPageController::shaderEffectsChanged);
     }
     if (m_settings) {
         // The assignment store is the config tree; every mutation (local
@@ -72,14 +72,14 @@ OverlaysPageController::OverlaysPageController(PlasmaZones::ShaderRegistry* shad
     initSetsStore();
 }
 
-SnappingShadersPageController::~SnappingShadersPageController() = default;
+OverlaysPageController::~OverlaysPageController() = default;
 
-QObject* SnappingShadersPageController::previewController() const
+QObject* OverlaysPageController::previewController() const
 {
     return m_previewController;
 }
 
-QString SnappingShadersPageController::layoutNameFor(const QString& layoutId) const
+QString OverlaysPageController::layoutNameFor(const QString& layoutId) const
 {
     if (!m_layoutRegistry)
         return {};
@@ -91,7 +91,7 @@ QString SnappingShadersPageController::layoutNameFor(const QString& layoutId) co
     return {};
 }
 
-QVariantList SnappingShadersPageController::assignableLayouts() const
+QVariantList OverlaysPageController::assignableLayouts() const
 {
     if (!m_layoutRegistry)
         return {};
@@ -135,14 +135,14 @@ QVariantList SnappingShadersPageController::assignableLayouts() const
     return out;
 }
 
-bool SnappingShadersPageController::hasOverride(const QString& path) const
+bool OverlaysPageController::hasOverride(const QString& path) const
 {
     if (!m_settings || path.isEmpty())
         return false;
     return m_settings->overlayShaderTree().hasOverride(path);
 }
 
-QVariantMap SnappingShadersPageController::rawShaderProfile(const QString& path) const
+QVariantMap OverlaysPageController::rawShaderProfile(const QString& path) const
 {
     if (!m_settings)
         return profileToMap({});
@@ -150,7 +150,7 @@ QVariantMap SnappingShadersPageController::rawShaderProfile(const QString& path)
     return profileToMap(path.isEmpty() ? tree.baseline() : tree.directOverride(path));
 }
 
-QVariantMap SnappingShadersPageController::resolvedShaderProfile(const QString& path) const
+QVariantMap OverlaysPageController::resolvedShaderProfile(const QString& path) const
 {
     if (!m_settings)
         return profileToMap({});
@@ -227,7 +227,7 @@ void OverlaysPageController::setShaderOverride(const QString& path, const QStrin
     writeTreeAnnouncing(tree, path);
 }
 
-bool SnappingShadersPageController::clearOverride(const QString& path)
+bool OverlaysPageController::clearOverride(const QString& path)
 {
     if (!m_settings || path.isEmpty())
         return false;
@@ -238,7 +238,7 @@ bool SnappingShadersPageController::clearOverride(const QString& path)
     return true;
 }
 
-QVariantList SnappingShadersPageController::shaderParameters(const QString& effectId) const
+QVariantList OverlaysPageController::shaderParameters(const QString& effectId) const
 {
     if (!m_shaderRegistry || effectId.isEmpty())
         return {};
@@ -250,14 +250,14 @@ QVariantList SnappingShadersPageController::shaderParameters(const QString& effe
     return m_shaderRegistry->shaderInfo(effectId).value(QLatin1String("parameters")).toList();
 }
 
-QString SnappingShadersPageController::userShaderDirectoryPath() const
+QString OverlaysPageController::userShaderDirectoryPath() const
 {
     if (!m_shaderRegistry)
         return {};
     return m_shaderRegistry->userShaderDirectory();
 }
 
-QVariantList SnappingShadersPageController::availableShaderEffects() const
+QVariantList OverlaysPageController::availableShaderEffects() const
 {
     if (!m_shaderRegistry)
         return {};
@@ -281,7 +281,7 @@ QVariantList SnappingShadersPageController::availableShaderEffects() const
     return effects;
 }
 
-void SnappingShadersPageController::openUserShaderDirectory()
+void OverlaysPageController::openUserShaderDirectory()
 {
     if (!m_shaderRegistry)
         return;
@@ -292,7 +292,7 @@ void SnappingShadersPageController::openUserShaderDirectory()
     m_shaderRegistry->openUserShaderDirectory();
 }
 
-bool SnappingShadersPageController::installShaderPack(const QString& sourceUrl)
+bool OverlaysPageController::installShaderPack(const QString& sourceUrl)
 {
     // All validation + copy lives in the shared ShaderPackInstaller
     // helper. Same logic as the animations-shader page (DRY) and the
@@ -315,7 +315,7 @@ bool SnappingShadersPageController::installShaderPack(const QString& sourceUrl)
     return true;
 }
 
-QVariantList SnappingShadersPageController::shaderEffectUsages(const QString& effectId) const
+QVariantList OverlaysPageController::shaderEffectUsages(const QString& effectId) const
 {
     if (!m_settings || effectId.isEmpty())
         return {};

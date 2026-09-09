@@ -652,10 +652,17 @@ private Q_SLOTS:
     /// updating the pin.
     void profileFormatTracksConfigSchemaVersion()
     {
-        // v7 qualifies: migrateV6ToV7 is stamp-only for the config root (the
-        // overlay-shader sidecar lift runs outside the chain and never touches
-        // a profile delta), so a v6-stamped profile migrates forward cleanly.
-        QCOMPARE(ConfigSchemaVersion, 7);
+        // v7 qualifies: migrateV6ToV7 rewrites only the Animations group's
+        // ShaderProfileTree blob in place (see olderProfileFileV6RenamesPlacementNodes).
+        // v8 qualifies, but only because the step is told not to: migrateV7ToV8
+        // imports the per-event timing override FILES into config, which on a
+        // profile delta would write the migrating machine's own timings into
+        // every profile. readProfileFile runs the chain with
+        // ExternalImports::Disabled, leaving v8 a pure version stamp there.
+        // v8's other half, the overlay-shader sidecar lift, has no chain step
+        // at all — it runs from the finalize pass and never sees a profile
+        // delta (see olderProfileV7FileMigratesForward).
+        QCOMPARE(ConfigSchemaVersion, 8);
     }
 
     // The two below are FIXTURE HELPERS, not tests, and they live in a private
@@ -858,16 +865,34 @@ private Q_SLOTS:
     void olderProfileFileV6RenamesPlacementNodes()
     {
         const QUuid id = QUuid::createUuid();
+        QJsonObject profile;
+        profile.insert(QStringLiteral("effectId"), QStringLiteral("slide"));
+        QJsonObject entry;
+        entry.insert(QStringLiteral("path"), QStringLiteral("window.movement.snapIn"));
+        entry.insert(QStringLiteral("profile"), profile);
+        QJsonObject tree;
+        tree.insert(QStringLiteral("baseline"), QJsonObject());
+        tree.insert(QStringLiteral("overrides"), QJsonArray{entry});
+        QJsonObject animations;
+        animations.insert(QStringLiteral("ShaderProfileTree"), tree);
         QJsonObject delta;
-        delta.insert(QStringLiteral("GroupA"), QJsonObject{{QStringLiteral("k1"), 42}});
+        delta.insert(QStringLiteral("Animations"), animations);
         QVERIFY(writeProfileFileFixture(id, 6, delta));
 
         ProfileStore store(makeCurrentVersionConfig());
-        const QVariantList rows = store.availableProfiles();
-        QCOMPARE(rows.size(), 1);
+        QCOMPARE(store.availableProfiles().size(), 1);
         QVERIFY(store.activateProfile(id.toString()));
-        QCOMPARE(m_lastApplied.value(QStringLiteral("GroupA")).toObject().value(QStringLiteral("k1")).toInt(), 42);
-        QCOMPARE(m_lastApplied.value(QStringLiteral("_version")).toInt(), ConfigSchemaVersion);
+        const QJsonArray overrides = m_lastApplied.value(QStringLiteral("Animations"))
+                                         .toObject()
+                                         .value(QStringLiteral("ShaderProfileTree"))
+                                         .toObject()
+                                         .value(QStringLiteral("overrides"))
+                                         .toArray();
+        QCOMPARE(overrides.size(), 1);
+        const QJsonObject served = overrides.first().toObject();
+        QCOMPARE(served.value(QStringLiteral("path")).toString(), QStringLiteral("window.movement.placeIn"));
+        QCOMPARE(served.value(QStringLiteral("profile")).toObject().value(QStringLiteral("effectId")).toString(),
+                 QStringLiteral("slide"));
     }
 
     /// The version guards around the forward migration: a file older than

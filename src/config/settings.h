@@ -1804,7 +1804,7 @@ public:
     PhosphorSurfaceShaders::DecorationProfileTree committedDecorationProfileTree() const;
 
     // Zone-overlay shader tree (OverlayShaderTree: global baseline +
-    // per-layout overrides), persisted under Snapping.OverlayShaders. Typed
+    // per-layout overrides), persisted under Overlays. Typed
     // accessors mirror the two trees above; the JSON-string facade backs the
     // Q_PROPERTY.
     OverlayShaderTree overlayShaderTree() const override;

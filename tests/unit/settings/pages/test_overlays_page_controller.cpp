@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_snappingshaders_page_controller.cpp
- * @brief Reader / mutator tests for SnappingShadersPageController.
+ * @file test_overlays_page_controller.cpp
+ * @brief Reader / mutator tests for OverlaysPageController.
  *
  * The controller edits the OverlayShaderTree carried by ISettings: one
  * global baseline (path "") plus flat per-layout-UUID overrides. Pinned
@@ -46,7 +46,7 @@
 #include "helpers/IsolatedConfigGuard.h"
 #include "helpers/LayoutRegistryTestHelpers.h"
 #include "helpers/StubSettings.h"
-#include "settings/pages/snappingshaderspagecontroller.h"
+#include "settings/pages/overlayspagecontroller.h"
 
 using namespace PlasmaZones;
 
@@ -55,7 +55,7 @@ const QString kLayoutA = QStringLiteral("{aaaa0000-0000-0000-0000-000000000000}"
 const QString kLayoutB = QStringLiteral("{bbbb0000-0000-0000-0000-000000000000}");
 } // namespace
 
-class TestSnappingShadersPageController : public QObject
+class TestOverlaysPageController : public QObject
 {
     Q_OBJECT
 
@@ -73,7 +73,7 @@ private:
 private Q_SLOTS:
     void testNullSeams_returnEmptyAndNoop()
     {
-        SnappingShadersPageController c(nullptr, nullptr, nullptr, nullptr);
+        OverlaysPageController c(nullptr, nullptr, nullptr, nullptr);
         QVERIFY(c.assignableLayouts().isEmpty());
         QVERIFY(!c.hasOverride(kLayoutA));
         QCOMPARE(c.rawShaderProfile(QString()).value(QStringLiteral("shaderId")).toString(), QString());
@@ -86,7 +86,7 @@ private Q_SLOTS:
     void testSetShaderOverride_baselineAndOverrideArms()
     {
         StubSettings settings;
-        SnappingShadersPageController c(nullptr, nullptr, &settings, nullptr);
+        OverlaysPageController c(nullptr, nullptr, &settings, nullptr);
 
         c.setShaderOverride(QString(), QStringLiteral("baseline-pack"), {{QStringLiteral("speed"), 1.5}});
         QVERIFY(!c.hasOverride(QString())); // "" is the baseline, never an override
@@ -117,7 +117,7 @@ private Q_SLOTS:
     void testClearOverride_contract()
     {
         StubSettings settings;
-        SnappingShadersPageController c(nullptr, nullptr, &settings, nullptr);
+        OverlaysPageController c(nullptr, nullptr, &settings, nullptr);
         c.setShaderOverride(kLayoutA, QStringLiteral("pack"), {});
 
         QVERIFY(!c.clearOverride(QString())); // baseline is rejected
@@ -197,7 +197,7 @@ private Q_SLOTS:
     void testShaderEffectUsages_orderingAndStaleLabels()
     {
         StubSettings settings;
-        SnappingShadersPageController c(nullptr, nullptr, &settings, nullptr);
+        OverlaysPageController c(nullptr, nullptr, &settings, nullptr);
         c.setShaderOverride(QString(), QStringLiteral("shared-pack"), {});
         c.setShaderOverride(kLayoutA, QStringLiteral("shared-pack"), {});
         c.setShaderOverride(kLayoutB, QStringLiteral("other-pack"), {});
@@ -228,8 +228,8 @@ private Q_SLOTS:
     void testShaderProfileChanged_refiresFromSettings()
     {
         StubSettings settings;
-        SnappingShadersPageController c(nullptr, nullptr, &settings, nullptr);
-        QSignalSpy spy(&c, &SnappingShadersPageController::shaderProfileChanged);
+        OverlaysPageController c(nullptr, nullptr, &settings, nullptr);
+        QSignalSpy spy(&c, &OverlaysPageController::shaderProfileChanged);
 
         c.setShaderOverride(kLayoutA, QStringLiteral("pack"), {});
         QCOMPARE(spy.count(), 1);
@@ -297,5 +297,5 @@ private Q_SLOTS:
     }
 };
 
-QTEST_MAIN(TestSnappingShadersPageController)
-#include "test_snappingshaders_page_controller.moc"
+QTEST_MAIN(TestOverlaysPageController)
+#include "test_overlays_page_controller.moc"

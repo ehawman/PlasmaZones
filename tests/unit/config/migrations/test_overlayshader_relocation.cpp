@@ -9,6 +9,14 @@
 #include <QRegularExpression>
 #include <QTest>
 
+#include <PhosphorRules/ActionParams.h>
+#include <PhosphorRules/ActionTypes.h>
+#include <PhosphorRules/MatchExpression.h>
+#include <PhosphorRules/MatchTypes.h>
+#include <PhosphorRules/Rule.h>
+#include <PhosphorRules/RuleAction.h>
+#include <PhosphorRules/RuleSet.h>
+
 #include "config/configdefaults.h"
 #include "config/configmigration.h"
 #include "core/types/overlayshadertree.h"
@@ -17,8 +25,8 @@
 using namespace PlasmaZones;
 using PlasmaZones::TestHelpers::IsolatedConfigGuard;
 
-/// v6 → v7: overlay shader assignments lift out of the layout-settings
-/// sidecar into the config's Snapping.OverlayShaders/OverlayShaderTree blob
+/// v7 → v8: overlay shader assignments lift out of the layout-settings
+/// sidecar into the config's Overlays/OverlayShaderTree blob
 /// (relocateOverlayShaderAssignments), plus the OverlayShaderTree value
 /// type's own JSON round-trip and resolve contracts.
 class TestOverlayShaderRelocation : public QObject
@@ -69,12 +77,40 @@ private:
 
     static QJsonObject treeFromConfig(const QJsonObject& root)
     {
-        return root.value(QStringLiteral("Snapping"))
-            .toObject()
-            .value(QStringLiteral("OverlayShaders"))
-            .toObject()
-            .value(QStringLiteral("OverlayShaderTree"))
-            .toObject();
+        return groupFromConfig(root).value(ConfigDefaults::overlayShaderTreeKey()).toObject();
+    }
+
+    /// The overlay group object inside a config root. Walks the group's
+    /// dot-path segments rather than hardcoding the nesting, so a group rename
+    /// moves these fixtures with it instead of silently pointing them at a
+    /// subtree that no longer holds the data.
+    static QJsonObject groupFromConfig(const QJsonObject& root)
+    {
+        QJsonObject obj = root;
+        const QStringList segments = ConfigDefaults::overlaysGroup().split(QLatin1Char('.'));
+        for (const QString& segment : segments)
+            obj = obj.value(segment).toObject();
+        return obj;
+    }
+
+    /// @p root with the overlay group replaced by @p group — the write half of
+    /// groupFromConfig, rebuilding the same dot-path.
+    static QJsonObject withGroup(const QJsonObject& root, const QJsonObject& group)
+    {
+        const QStringList segments = ConfigDefaults::overlaysGroup().split(QLatin1Char('.'));
+        QList<QJsonObject> ancestors;
+        QJsonObject cursor = root;
+        for (const QString& segment : segments) {
+            ancestors.append(cursor);
+            cursor = cursor.value(segment).toObject();
+        }
+        cursor = group;
+        for (int i = segments.size() - 1; i >= 0; --i) {
+            QJsonObject parent = ancestors.at(i);
+            parent.insert(segments.at(i), cursor);
+            cursor = parent;
+        }
+        return cursor;
     }
 
     static const QString& layoutA()
@@ -88,14 +124,14 @@ private:
         return id;
     }
 
-    /// A v7-stamped config root plus a sidecar carrying: shader keys for
+    /// A v8-stamped config root plus a sidecar carrying: shader keys for
     /// layoutA (with params), an empty-shader entry for layoutB, a clean
-    /// entry, an "autotile:*" entry with a shader (the pre-v7 editor could
+    /// entry, an "autotile:*" entry with a shader (the pre-v8 editor could
     /// stamp those), a params-only entry with no shaderId, and the store's
     /// own _version stamp.
     [[nodiscard]] bool seedFixture()
     {
-        if (!writeJson(ConfigDefaults::configFilePath(), QJsonObject{{QStringLiteral("_version"), 7}})) {
+        if (!writeJson(ConfigDefaults::configFilePath(), QJsonObject{{QStringLiteral("_version"), 8}})) {
             return false;
         }
         const QJsonObject params{{QStringLiteral("intensity"), 0.5}};
@@ -182,17 +218,13 @@ private Q_SLOTS:
         // A retry against a STALE sidecar (pass 2 failed scenario): the
         // already-lifted tree entry wins — a since-edited assignment must
         // not be clobbered by the sidecar's old copy.
-        QJsonObject root = afterFirst;
-        QJsonObject snapping = root.value(QStringLiteral("Snapping")).toObject();
-        QJsonObject group = snapping.value(QStringLiteral("OverlayShaders")).toObject();
-        QJsonObject tree = group.value(QStringLiteral("OverlayShaderTree")).toObject();
+        QJsonObject group = groupFromConfig(afterFirst);
+        QJsonObject tree = group.value(ConfigDefaults::overlayShaderTreeKey()).toObject();
         QJsonObject overrides = tree.value(QStringLiteral("overrides")).toObject();
         overrides.insert(layoutA(), QJsonObject{{QStringLiteral("shaderId"), QStringLiteral("neon-city")}});
         tree.insert(QStringLiteral("overrides"), overrides);
-        group.insert(QStringLiteral("OverlayShaderTree"), tree);
-        snapping.insert(QStringLiteral("OverlayShaders"), group);
-        root.insert(QStringLiteral("Snapping"), snapping);
-        QVERIFY(writeJson(ConfigDefaults::configFilePath(), root));
+        group.insert(ConfigDefaults::overlayShaderTreeKey(), tree);
+        QVERIFY(writeJson(ConfigDefaults::configFilePath(), withGroup(afterFirst, group)));
         // Restore the stale sidecar copy.
         QVERIFY(writeJson(
             ConfigDefaults::layoutSettingsFilePath(),
@@ -324,13 +356,10 @@ private Q_SLOTS:
         // ...and the user then REMOVING the lifted override via the UI
         // (which, with only this override and no baseline, sparse-deletes
         // the whole tree key but leaves the group's lifted marker).
-        QJsonObject root = readJson(ConfigDefaults::configFilePath());
-        QJsonObject snapping = root.value(QStringLiteral("Snapping")).toObject();
-        QJsonObject group = snapping.value(QStringLiteral("OverlayShaders")).toObject();
-        group.remove(QStringLiteral("OverlayShaderTree"));
-        snapping.insert(QStringLiteral("OverlayShaders"), group);
-        root.insert(QStringLiteral("Snapping"), snapping);
-        QVERIFY(writeJson(ConfigDefaults::configFilePath(), root));
+        const QJsonObject root = readJson(ConfigDefaults::configFilePath());
+        QJsonObject group = groupFromConfig(root);
+        group.remove(ConfigDefaults::overlayShaderTreeKey());
+        QVERIFY(writeJson(ConfigDefaults::configFilePath(), withGroup(root, group)));
 
         // The retry must strip the stale sidecar WITHOUT re-lifting the
         // removed assignment (the group's SidecarLifted marker gates the
@@ -402,10 +431,96 @@ private Q_SLOTS:
         QVERIFY(!sidecar.contains(layoutC));
     }
 
+    /// The rules half of the relocation. A rule written against the old
+    /// shape, where the overlay shader was a property of the layout and the
+    /// action carried only the shader, is rewritten onto the tree's node
+    /// shape with the global-default node made explicit (`layoutId: ""`),
+    /// which is the faithful translation: "this context, whichever layout"
+    /// becomes "this context, every layout". Everything else on the action
+    /// and on the rule survives verbatim; a rule already carrying a node is
+    /// left alone; a sibling action of another type is not touched; and the
+    /// second run is byte-identical, so the rewrite is a one-time migration
+    /// rather than a rewrite on every start. Runs with NO sidecar present,
+    /// which pins that the sidecar's early return cannot skip it.
+    void testLift_oldShapeOverlayRulesBecomeGlobalNodeRules()
+    {
+        namespace PWR = PhosphorRules;
+        IsolatedConfigGuard guard;
+        QVERIFY(writeJson(ConfigDefaults::configFilePath(), QJsonObject{{QStringLiteral("_version"), 8}}));
+
+        const auto makeRule = [](const QString& name, const QList<PWR::RuleAction>& actions) {
+            PWR::Rule r;
+            r.id = QUuid::createUuid();
+            r.name = name;
+            r.enabled = true;
+            r.priority = 500;
+            r.match =
+                PWR::MatchExpression::makeLeaf(PWR::Field::ScreenId, PWR::Operator::Equals, QStringLiteral("DP-1"));
+            r.actions = actions;
+            return r;
+        };
+        PWR::RuleAction oldShape;
+        oldShape.type = QString(PWR::ActionType::OverrideOverlayShader);
+        oldShape.params.insert(QString(PWR::ActionParam::EffectId), QStringLiteral("cosmic-flow"));
+        oldShape.params.insert(QString(PWR::ActionParam::Params), QJsonObject{{QStringLiteral("speed"), 1.5}});
+        PWR::RuleAction sibling;
+        sibling.type = QString(PWR::ActionType::OverrideOverlayStyle);
+        sibling.params.insert(QString(PWR::ActionParam::Value), QString(PWR::OverlayStyleToken::Preview));
+        PWR::RuleAction alreadyNode;
+        alreadyNode.type = QString(PWR::ActionType::OverrideOverlayShader);
+        alreadyNode.params.insert(QString(PWR::ActionParam::LayoutId), layoutA());
+        alreadyNode.params.insert(QString(PWR::ActionParam::EffectId), QStringLiteral("neon-city"));
+
+        PWR::RuleSet seed;
+        QVERIFY(seed.addRule(makeRule(QStringLiteral("old"), {oldShape, sibling})));
+        QVERIFY(seed.addRule(makeRule(QStringLiteral("node"), {alreadyNode})));
+        QVERIFY(seed.saveToFile(ConfigDefaults::rulesFilePath()));
+
+        QVERIFY(ConfigMigration::relocateOverlayShaderAssignments(ConfigDefaults::configFilePath()));
+
+        const auto loaded = PWR::RuleSet::loadFromFile(ConfigDefaults::rulesFilePath());
+        QVERIFY(loaded.has_value());
+        QCOMPARE(loaded->count(), 2);
+        for (const PWR::Rule& rule : loaded->rules()) {
+            if (rule.name == QStringLiteral("old")) {
+                QCOMPARE(rule.actions.size(), 2);
+                const QJsonObject params = rule.actions.at(0).params;
+                QVERIFY2(params.contains(QString(PWR::ActionParam::LayoutId)),
+                         "the old-shape rule was not rewritten onto the node shape");
+                QVERIFY2(params.value(QString(PWR::ActionParam::LayoutId)).toString().isEmpty(),
+                         "the old-shape rule was pinned to a layout rather than the global node");
+                QCOMPARE(params.value(QString(PWR::ActionParam::EffectId)).toString(), QStringLiteral("cosmic-flow"));
+                QCOMPARE(params.value(QString(PWR::ActionParam::Params))
+                             .toObject()
+                             .value(QStringLiteral("speed"))
+                             .toDouble(),
+                         1.5);
+                // The sibling action is another type and is not the rewrite's
+                // business, so it must not have grown a node.
+                QVERIFY(!rule.actions.at(1).params.contains(QString(PWR::ActionParam::LayoutId)));
+                QCOMPARE(rule.actions.at(1).params.value(QString(PWR::ActionParam::Value)).toString(),
+                         QString(PWR::OverlayStyleToken::Preview));
+                QVERIFY(rule.enabled);
+                QCOMPARE(rule.priority, 500);
+            } else {
+                QCOMPARE(rule.name, QStringLiteral("node"));
+                QCOMPARE(rule.actions.at(0).params.value(QString(PWR::ActionParam::LayoutId)).toString(), layoutA());
+                QCOMPARE(rule.actions.at(0).params.value(QString(PWR::ActionParam::EffectId)).toString(),
+                         QStringLiteral("neon-city"));
+            }
+        }
+
+        // One-time: nothing is left in the old shape, so the second run finds
+        // nothing to rewrite and does not touch the file.
+        const QByteArray after = readBytes(ConfigDefaults::rulesFilePath());
+        QVERIFY(ConfigMigration::relocateOverlayShaderAssignments(ConfigDefaults::configFilePath()));
+        QCOMPARE(readBytes(ConfigDefaults::rulesFilePath()), after);
+    }
+
     void testLift_missingSidecarIsNoOpSuccess()
     {
         IsolatedConfigGuard guard;
-        QVERIFY(writeJson(ConfigDefaults::configFilePath(), QJsonObject{{QStringLiteral("_version"), 7}}));
+        QVERIFY(writeJson(ConfigDefaults::configFilePath(), QJsonObject{{QStringLiteral("_version"), 8}}));
         const QByteArray before = readBytes(ConfigDefaults::configFilePath());
         QVERIFY(ConfigMigration::relocateOverlayShaderAssignments(ConfigDefaults::configFilePath()));
         // The config is not rewritten (no spurious empty-group write).
@@ -471,7 +586,7 @@ private Q_SLOTS:
         QVERIFY(ConfigMigration::ensureJsonConfig());
 
         const QJsonObject root = readJson(ConfigDefaults::configFilePath());
-        QVERIFY(root.value(QStringLiteral("_version")).toInt() >= 7);
+        QCOMPARE(root.value(QStringLiteral("_version")).toInt(), ConfigSchemaVersion);
         const QJsonObject overrides = treeFromConfig(root).value(QStringLiteral("overrides")).toObject();
         QCOMPARE(overrides.value(layoutA()).toObject().value(QStringLiteral("shaderId")).toString(),
                  QStringLiteral("cosmic-flow"));

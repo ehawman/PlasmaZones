@@ -887,20 +887,8 @@ void appendDisplaySchema(PhosphorConfig::Schema& schema)
     };
 }
 
-// ─── Snapping.OverlayShaders ────────────────────────────────────────────────
-// Zone-overlay shader assignments — one nested JSON blob (baseline +
-// per-layout overrides), persisted as a QVariantMap like the animation
-// ShaderProfileTree entry, with no sanitizer for the same reason.
-void appendOverlayShadersSchema(PhosphorConfig::Schema& schema)
-{
-    using CD = ConfigDefaults;
-    schema.groups[CD::snappingOverlayShadersGroup()] = {
-        {CD::overlayShaderTreeKey(), CD::overlayShaderTree(), QMetaType::QVariantMap,
-         QStringLiteral("Zone-overlay shader assignments (global baseline plus per-layout overrides). The "
-                        "settings app's Snapping Shaders page writes this, so it is not meant to be edited "
-                        "by hand.")},
-    };
-}
+// Overlays lives in settingsschema_overlayshaders.cpp, split
+// out for file size the way the scrolling and tiling domains were.
 
 // ─── PhosphorZones::Zone Selector ──────────────────────────────────────────────────────────
 // Pops up at the edge of the screen during drag to let users pick which zone

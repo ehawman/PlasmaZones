@@ -108,12 +108,10 @@ public:
     P_CONFIG_GROUP(snappingZonesLabelsGroup, "Snapping.Zones.Labels")
     P_CONFIG_GROUP(snappingEffectsGroup, "Snapping.Effects")
     P_CONFIG_GROUP(snappingZoneSelectorGroup, "Snapping.ZoneSelector")
-    // Snapping.OverlayShaders — zone-overlay shader assignments
-    // (OverlayShaderTree: global baseline + per-layout-UUID overrides).
-    // Its own group so the settings page and the per-page reset manifest
-    // address one subtree, mirroring how the animation/decoration trees
-    // each own a group.
-    P_CONFIG_GROUP(snappingOverlayShadersGroup, "Snapping.OverlayShaders")
+    // NOTE: zone-overlay shader assignments are NOT a Snapping.* group. They
+    // live in the top-level `overlaysGroup` below, beside Animations and
+    // Decorations, because the page that edits them sits under Appearance with
+    // those two rather than under Snapping.
     // Snapping.Gaps holds only the snapping-specific adjacency threshold. The
     // shared inner/outer gap values live in the top-level Gaps group (gapsGroup)
     // and are read through Settings' gap getters.
@@ -409,7 +407,7 @@ public:
     P_CONFIG_KEY(gridColumnsKey, "GridColumns")
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // Config Keys — Snapping.OverlayShaders
+    // Config Keys — Overlays
     // ═══════════════════════════════════════════════════════════════════════════
 
     // OverlayShaderTree JSON blob — zone-overlay shader assignments (global

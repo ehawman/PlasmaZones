@@ -39,7 +39,7 @@ const QHash<QString, QSet<QString>>& SettingsController::pageGroupChildren()
 {
     // Single source of truth: parent name → set of leaf child page
     // names. Used by `isPageDirty` to propagate dirty state from a
-    // leaf to any group it belongs to. Covers parents at every level, sixteen
+    // leaf to any group it belongs to. Covers parents at every level, seventeen
     // in all. Top-level categories: placement, appearance. Mid-level
     // virtual parents nested beneath them: snapping, tiling and scrolling under
     // placement; animations, decorations and overlays under appearance, each of
@@ -191,10 +191,10 @@ const QHash<QString, QSet<QString>>& SettingsController::pageGroupChildren()
         {QStringLiteral("decorations-surfaces"), kDecorationSurfacesChildren},
         {QStringLiteral("decorations-library"), kDecorationLibraryChildren},
         {QStringLiteral("animations-library"), kAnimationsLibraryChildren},
-        // "appearance" wraps the Animations and Decoration trees (the window-
-        // appearance page rides kDecorationAllLeaves as Decoration → General);
-        // its collapsed badge lights if any of them is dirty.
-        {QStringLiteral("appearance"), kAnimationsAllLeaves + kDecorationAllLeaves},
+        // "appearance" wraps the Animations, Decoration and Overlays trees (the
+        // window-appearance page rides kDecorationAllLeaves as Decoration →
+        // General); its collapsed badge lights if any of them is dirty.
+        {QStringLiteral("appearance"), kAnimationsAllLeaves + kDecorationAllLeaves + kOverlaysAllLeaves},
         {QStringLiteral("decorations"), kDecorationAllLeaves},
         {QStringLiteral("overlays"), kOverlaysAllLeaves},
         {QStringLiteral("overlays-library"), kOverlaysLibraryChildren},
