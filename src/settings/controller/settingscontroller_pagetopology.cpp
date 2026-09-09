@@ -99,6 +99,21 @@ const QHash<QString, QSet<QString>>& SettingsController::pageGroupChildren()
     static const QSet<QString> kDecorationDirectChildren{QStringLiteral("window-appearance")};
     static const QSet<QString> kDecorationAllLeaves =
         kDecorationDirectChildren + kDecorationSurfacesChildren + kDecorationLibraryChildren;
+    // Overlays drill-down — a Library sub-bucket holding the saved sets and the
+    // pack browser, mirroring decorations. The two direct children are the
+    // config pages: the overlay's look, and which shader each layout draws.
+    //
+    // overlays-sets is deliberately ABSENT from these sets, like the per-mode
+    // library pages below: its files are written immediately and it owns no
+    // config key, so it can never be dirty and listing it would only add a dead
+    // hop to the hot isPageDirty walk. Applying a set writes the assignments
+    // key, and overlays-assignments reports that. overlays-shaders is the pack
+    // browser and owns no config either, but it is listed because it is this
+    // category's regPage identity.
+    static const QSet<QString> kOverlaysLibraryChildren{QStringLiteral("overlays-shaders")};
+    static const QSet<QString> kOverlaysDirectChildren{QStringLiteral("overlays-appearance"),
+                                                       QStringLiteral("overlays-assignments")};
+    static const QSet<QString> kOverlaysAllLeaves = kOverlaysDirectChildren + kOverlaysLibraryChildren;
     // Mid-level *-cat collapsible category headers under the snapping /
     // tiling drill-down parents. Sidebar.qml renders these as collapsible
     // section headers; when COLLAPSED the `sidebar.trailingDelegate` in
@@ -175,10 +190,10 @@ const QHash<QString, QSet<QString>>& SettingsController::pageGroupChildren()
         {QStringLiteral("decorations-surfaces"), kDecorationSurfacesChildren},
         {QStringLiteral("decorations-library"), kDecorationLibraryChildren},
         {QStringLiteral("animations-library"), kAnimationsLibraryChildren},
-        // "appearance" wraps the Animations and Decoration trees (the
+        // "appearance" wraps the Animations, Decoration and Overlays trees (the
         // window-appearance page rides kDecorationAllLeaves as Decoration →
-        // General); its collapsed badge lights if either of them is dirty.
-        {QStringLiteral("appearance"), kAnimationsAllLeaves + kDecorationAllLeaves},
+        // General); its collapsed badge lights if any of them is dirty.
+        {QStringLiteral("appearance"), kAnimationsAllLeaves + kDecorationAllLeaves + kOverlaysAllLeaves},
         {QStringLiteral("decorations"), kDecorationAllLeaves},
         {QStringLiteral("overlays"), kOverlaysAllLeaves},
         {QStringLiteral("overlays-library"), kOverlaysLibraryChildren},

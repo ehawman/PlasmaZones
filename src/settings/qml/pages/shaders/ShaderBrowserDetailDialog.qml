@@ -114,6 +114,19 @@ Kirigami.Dialog {
     readonly property bool _decorationPreview: _livePreview && _previewKind === "decoration"
     readonly property bool _animationPreview: _livePreview && _previewKind === "animation"
     readonly property bool _pointerPreview: _livePreview && _previewKind === "pointer"
+
+    // The wallpaper the zone pane draws behind its zones, as a file:// URL.
+    // Resolved once per dialog rather than per frame — the path does not change
+    // while the dialog is open, and ShaderRegistry caches the decode anyway.
+    // Empty when the zone pane is not the active one or the path cannot be
+    // resolved, which leaves the pane on its black ground.
+    readonly property string _zoneWallpaperUrl: {
+        if (!_zonePreview || !previewController)
+            return "";
+        var p = previewController.wallpaperPath() || "";
+        return p.length > 0 ? "file://" + _encodeFilePath(p) : "";
+    }
+
     // Transient (non-persisted) state driving the preview.
     property var _liveParams: ({})
     property var _lockedParams: ({})

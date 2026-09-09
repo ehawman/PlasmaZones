@@ -3149,6 +3149,13 @@ private:
     QVariantMap m_motionProfileTree;
     PhosphorSurfaceShaders::DecorationProfileTree m_decorationProfileTree =
         static_cast<PhosphorSurfaceShaders::DecorationProfileTree>(ConfigDefaults::decorationProfileTree());
+    // Left default-constructed rather than seeded from
+    // ConfigDefaults::overlayShaderTree(), which is the empty tree — same
+    // situation as m_shaderProfileTree two lines up. The setter routes through
+    // the production validator, so what the stub STORES matches production
+    // even though the initial value is written here rather than read from
+    // ConfigDefaults.
+    OverlayShaderTree m_overlayShaderTree;
     QColor m_borderColor = ConfigDefaults::borderFallbackColor();
     QColor m_highlightColor = ConfigDefaults::highlightFallbackColor();
     QColor m_inactiveColor = ConfigDefaults::inactiveFallbackColor();
