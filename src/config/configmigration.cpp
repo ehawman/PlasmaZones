@@ -450,9 +450,14 @@ bool ConfigMigration::ensureJsonConfigImpl()
 
     const QString iniPath = ConfigDefaults::legacyConfigFilePath();
     if (!QFile::exists(iniPath)) {
-        // Fresh install — no old config. Still run the v4 finalizer so a
-        // stray assignments.json from a partial earlier conversion is folded
-        // into rules.json rather than left orphaned.
+        // Fresh install, or a config that was just removed as empty — no old
+        // config to migrate. Still run all three finalizers: the v4 one folds a
+        // stray assignments.json from a partial earlier conversion into
+        // rules.json rather than leaving it orphaned, the v8 motion one recovers
+        // per-event timing files the chain never got to look at, and the v8
+        // overlay one lifts a layout-settings sidecar left behind by a partial
+        // run.
+        finalizeV8MotionImport(jsonPath);
         return finalizeV4Conversion(jsonPath) && relocateOverlayShaderAssignments(jsonPath);
     }
 
