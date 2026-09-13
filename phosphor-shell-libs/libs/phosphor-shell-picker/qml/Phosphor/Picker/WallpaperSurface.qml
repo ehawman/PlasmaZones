@@ -157,6 +157,12 @@ PanelWindow {
         color: Appearance.recess
     }
 
+    Loader {
+        anchors.fill: parent
+        active: priv.frontPath === ""
+        sourceComponent: surface.fallbackWallpaper
+    }
+
     Image {
         id: slotA
 
