@@ -17,8 +17,8 @@ PanelWindow {
     // Reserve the floating band and its inset, keeping tiled windows clear.
     thickness: Tokens.bar_thickness
     alignment: PanelWindow.Fill
-    // Navigation keys work immediately, including when opened from a shortcut.
-    keyboardFocus: mapPaneOpen ? PanelWindow.Exclusive : PanelWindow.None
+    // Keyboard focus is available after a user clicks the placement pane.
+    keyboardFocus: PanelWindow.OnDemand
 
     // ─── Pane (the bar-anchored popout) ─────────────────────────────────
     //
@@ -263,14 +263,9 @@ PanelWindow {
 
     // Bar layout: each slot is a list of groups; each group is an array of
     // widget ids separated from its neighbours by a hairline.
-    // Compare the layout value before replacing delegate models. Theme or
-    // tray preference changes must not destroy the widgets anchoring popups.
-    readonly property string _leftGroupsJson: JSON.stringify(Appearance.settings.barLayout.left.map(group => group.filter(id => panel.width >= 1100 || (id !== "focusedapp" && id !== "media"))).filter(group => group.length))
-    readonly property string _centerGroupsJson: JSON.stringify(Appearance.settings.barLayout.center.map(group => group.filter(id => panel.width >= 1100 || (id !== "focusedapp" && id !== "media"))).filter(group => group.length))
-    readonly property string _rightGroupsJson: JSON.stringify(Appearance.settings.barLayout.right.map(group => group.filter(id => panel.width >= 1100 || (id !== "focusedapp" && id !== "media"))).filter(group => group.length))
-    property var leftGroups: JSON.parse(_leftGroupsJson)
-    property var centerGroups: JSON.parse(_centerGroupsJson)
-    property var rightGroups: JSON.parse(_rightGroupsJson)
+    property var leftGroups: panel.width >= 1100 ? [["placementmap"], ["focusedapp"]] : [["placementmap"]]
+    property var centerGroups: [["clock"]]
+    property var rightGroups: (panel.width >= 1100 ? [["media"]] : []).concat([["tray"], ["audio", "network", "bluetooth", "battery"], ["notification", "controlcenter", "power"]])
 
     // This screen's placement map, shared by the rail (which binds its
     // slice to the strip on a scrolling screen) and the map widget.
@@ -282,13 +277,11 @@ PanelWindow {
     ShellSurface {
         id: band
         property bool shaderAnchor: true
-        x: Appearance.barInset
-        y: Appearance.bottom ? panel.height - Appearance.barOffset - Appearance.barHeight : Appearance.barOffset
-        width: panel.width - 2 * Appearance.barInset
+        x: Appearance.gap
+        y: Appearance.bottom ? panel.height - Tokens.bar_thickness + Appearance.gap : Appearance.gap
+        width: panel.width - 2 * Appearance.gap
         height: Appearance.barHeight
-        accented: true
-        barSurface: true
-        radius: Appearance.stage ? Appearance.radius : Appearance.radius * 0.65
+        accented: false
     }
     inputRegion: {
         const areas = [panel.bandRect];
@@ -311,7 +304,7 @@ PanelWindow {
         visible: false
 
         x: band.x + band.radius
-        y: band.y
+        y: Appearance.bottom ? band.y : band.y + band.height - thickness
         width: band.width - 2 * band.radius
         gleam: Appearance.glow && Appearance.motion
         // Bound axis on a scrolling screen: the rail shows the same slice
@@ -331,7 +324,7 @@ PanelWindow {
             required property int index
             readonly property bool _left: index === 0
             readonly property int _count: panel.placementMap ? (_left ? panel.placementMap.overflowLeft : panel.placementMap.overflowRight) : 0
-            visible: false
+            visible: panel._scrolling && _count > 0
             x: _left ? band.x + band.radius : band.x + band.width - band.radius - width
             y: rail.y
             width: 48
@@ -437,7 +430,7 @@ PanelWindow {
         id: leftSlot
 
         anchors.left: parent.left
-        anchors.leftMargin: Appearance.barInset + 12
+        anchors.leftMargin: Appearance.gap + Tokens.spacing_m
         anchors.verticalCenter: band.verticalCenter
         maximumWidth: Math.max(0, (panel.width - centerSlot.width) / 2 - Appearance.barInset - 24)
         groups: panel.leftGroups
@@ -462,7 +455,7 @@ PanelWindow {
         id: rightSlot
 
         anchors.right: parent.right
-        anchors.rightMargin: Appearance.barInset + 12
+        anchors.rightMargin: Appearance.gap + Tokens.spacing_m
         anchors.verticalCenter: band.verticalCenter
         maximumWidth: Math.max(0, (panel.width - centerSlot.width) / 2 - Appearance.barInset - 24)
         groups: panel.rightGroups
@@ -564,6 +557,7 @@ PanelWindow {
     // and they hang from different chips.
     PaneTether {
         id: panelTether
+        visible: false
 
         anchors.fill: parent
         anchorX: BarRegistry.openPanelAnchorX
@@ -578,7 +572,7 @@ PanelWindow {
         id: pane
 
         x: panel._paneX
-        y: Appearance.bottom ? band.y - 14 - height : band.y + band.height + 14
+        y: Appearance.bottom ? band.y - Appearance.gap - height : Tokens.bar_thickness
         width: panel._paneW
         height: Math.max(0, panel._paneDepthEff * Math.max(0, Math.min(1, (panel._paneProgress - 0.2) / 0.8)))
         clip: false
@@ -590,8 +584,30 @@ PanelWindow {
 
         ShellSurface {
             anchors.fill: parent
-            railT: panel._paneT
-            accented: panel.mapPaneOpen
+            radius: Tokens.radius_tile
+            color: Appearance.surface
+            opacity: 0.96
+        }
+        SpectrumStroke {
+            anchors.fill: parent
+            radius: Tokens.radius_tile
+            t: panel._paneT
+            active: panel._paneOpenEff
+        }
+        // The pane's top edge carries the rail gradient over its own
+        // x-range, so it matches the bar above it in hue.
+        Item {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: Tokens.rail_thickness
+            clip: true
+            SpectrumRail {
+                x: -pane.x
+                width: panel.width
+                height: Tokens.rail_thickness
+                opacity: 1
+            }
         }
 
         // Latched by a plain flag rather than the Loader reading its own

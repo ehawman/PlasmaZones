@@ -40,18 +40,6 @@ if(NOT TARGET PhosphorAudio::PhosphorAudio)
     find_package(PhosphorAudio CONFIG REQUIRED)
 endif()
 
-# Sibling Phosphor libraries this one links. Each lookup is GUARDED rather than
-# unconditional: in-tree the parent add_subdirectory()s the sibling before this
-# directory, so its ALIAS target already exists and the find_package is skipped.
-# A STANDALONE configure (the project() guard above says this directory supports
-# one) has no such target, and without these it failed at target_link_libraries
-# with "links to X::X but the target was not found".
-
-# the animation and transition types
-if(NOT TARGET PhosphorAnimation::PhosphorAnimation)
-    find_package(PhosphorAnimation CONFIG REQUIRED)
-endif()
-
 # Qt 6.5+ resource-prefix policy. NEW = use `:/qt/qml/` as the QML module
 # resource prefix.
 if(COMMAND qt_policy)
@@ -71,11 +59,6 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(_phosphor_widgets_qml_files
     qml/Phosphor/Widgets/ShellSurface.qml
     qml/Phosphor/Widgets/ShellButton.qml
-    qml/Phosphor/Widgets/ShellComboBox.qml
-    qml/Phosphor/Widgets/ShellIcon.qml
-    qml/Phosphor/Widgets/PhosphorMark.qml
-    qml/Phosphor/Widgets/Keycap.qml
-    qml/Phosphor/Widgets/WindowMapCard.qml
     qml/Phosphor/Widgets/MediaCard.qml
     qml/Phosphor/Widgets/SpectrumVisualizer.qml
     qml/Phosphor/Widgets/PhosphorRipple.qml

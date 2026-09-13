@@ -46,22 +46,15 @@ BarWidget {
     signal expandRequested(bool menu)
     signal activated
 
-    readonly property int restHeight: Math.min(29, Appearance.barHeight - 20)
+    readonly property int restHeight: Appearance.compact ? 22 : 26
     readonly property int hoverHeight: root.restHeight
     readonly property real _aspect: root.map && root.map.aspect > 0 ? root.map.aspect : 16 / 9
     readonly property int _mapH: hover.hovered || root.expanded ? root.hoverHeight : root.restHeight
     readonly property int _mapW: Math.round(root._mapH * 66 / 29)
 
     available: root.map !== null
-    contentWidth: root._mapW + 13 + caption.width + 20
-    contentHeight: Appearance.barHeight - 12
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Appearance.compact ? 6 : 8
-        color: Appearance.recess
-        z: -1
-    }
+    contentWidth: root._mapW + 12 + caption.width
+    contentHeight: root.restHeight + 4
 
     Accessible.role: Accessible.PageTabList
     Accessible.name: qsTr("Placement map")
@@ -82,7 +75,6 @@ BarWidget {
         id: mini
 
         anchors.left: parent.left
-        anchors.leftMargin: 10
         // Grows out of the band, never into the exclusive zone.
         anchors.top: parent.top
         anchors.topMargin: (root.contentHeight - root._mapH) / 2
@@ -219,9 +211,33 @@ BarWidget {
 
     Column {
         id: caption
-        x: root._mapW + 23
+        x: root._mapW + 12
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(workspaceLabel.implicitWidth, modeLabel.implicitWidth)
+        width: 104
+        spacing: 2
+        Text {
+            text: qsTr("Workspace %1").arg(root.map ? root.map.currentDesktop + 1 : 1)
+            color: Appearance.text
+            font.family: Tokens.font_family_ui
+            font.pixelSize: 11
+        }
+        Text {
+            readonly property int offscreen: root.map ? root.map.overflowLeft + root.map.overflowRight : 0
+            text: root.map && root.map.mode === 2 ? qsTr("Scrolling") + (offscreen > 0 ? "  +" + offscreen : "") : root.map && root.map.mode === 1 ? qsTr("Tiling") : root.map && root.map.mode === 0 ? qsTr("Snapping") : qsTr("Placement off")
+            color: Appearance.muted
+            font.family: Tokens.font_family_ui
+            font.pixelSize: 10
+        }
+        TapHandler {
+            onTapped: root.expandRequested(false)
+        }
+    }
+
+    // Desktop ticks: the only trace of the old dots, demoted to a ruler.
+    Row {
+        x: (root._mapW - width) / 2
+        anchors.top: parent.top
+        anchors.topMargin: root.restHeight + 1
         spacing: 2
         Text {
             id: workspaceLabel
