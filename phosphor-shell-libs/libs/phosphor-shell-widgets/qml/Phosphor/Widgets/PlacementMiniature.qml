@@ -737,10 +737,10 @@ Item {
         model: root._scrolling ? Math.min(3, root._overflowRight) : 0
         delegate: Rectangle {
             required property int index
-            x: root.width - 2 - (Math.min(3, root._overflowRight) - 1 - index) * 2
-            y: 1
-            width: 1
-            height: root.height - 2
+            x: root.vertical ? 1 : root.width - 2 - (Math.min(3, root._overflowRight) - 1 - index) * 2
+            y: root.vertical ? root.height - 2 - (Math.min(3, root._overflowRight) - 1 - index) * 2 : 1
+            width: root.vertical ? root.width - 2 : 1
+            height: root.vertical ? 1 : root.height - 2
             color: Spectrum.at(root._gutterT(index, 1))
         }
     }
