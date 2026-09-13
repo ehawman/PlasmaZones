@@ -118,7 +118,7 @@ PanelWindow {
 
         function onExpandRequested(menu: bool): void {
             if (Appearance.stage && !menu) {
-                panel.requestOverview();
+                panel.overviewRequested();
                 return;
             }
             // One pane per screen: the host's pane wins while it is up.

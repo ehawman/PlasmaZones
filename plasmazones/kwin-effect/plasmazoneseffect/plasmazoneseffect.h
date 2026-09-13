@@ -34,9 +34,7 @@
 // KDE ones (own header → project → KDE → Qt).
 #include "dragpolicytransition.h"
 #include "effect_state.h"
-#include "pixelsizedecisions.h"
-#include "placementstatement.h"
-#include "kwincompat.h" // KWinCompat::PaintResult — the paint hooks' return type per KWin version
+#include "compositor/shelloverview.h"
 #include "shader_resolve.h"
 #include "types.h"
 #include "windowcontextedge.h"
@@ -3347,6 +3345,7 @@ private:
     void evictLruTextureIfOverBound(const ShaderTransition* pending);
 
     std::unique_ptr<DragTracker> m_dragTracker;
+    std::unique_ptr<ShellOverview> m_shellOverview;
     std::unique_ptr<ICompositorBridge> m_compositorBridge;
     /// The single owner of server-side decoration (title-bar) state. Every
     /// hide/restore goes through its owner model — handlers and the rule

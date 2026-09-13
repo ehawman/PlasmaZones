@@ -632,8 +632,9 @@ FocusScope {
         // width — which then fed the x binding above and put the frame
         // somewhere arbitrary. Measured at -32 px wide, at x 24 instead of
         // 1366, before snapping into place on the configure.
-        width: _visibleDelegate ? (root.width > 0 ? Math.min(_visibleDelegate.implicitWidth, root.width - 2 * Tokens.spacing_l) : _visibleDelegate.implicitWidth) : 0
-        height: _visibleDelegate ? (root.height > 0 ? Math.min(_visibleDelegate.implicitHeight, root.height - (root.placement.indexOf("bar") === 0 ? Math.max(root.reservedTop, root.reservedBottom) + Tokens.spacing_m + Tokens.spacing_l : 2 * Tokens.spacing_l)) : _visibleDelegate.implicitHeight) : 0
+        readonly property bool fullScreen: _visibleDelegate && _visibleDelegate.fullScreen === true
+        width: fullScreen ? root.width : _visibleDelegate ? (root.width > 0 ? Math.min(_visibleDelegate.implicitWidth, root.width - 2 * Tokens.spacing_l) : _visibleDelegate.implicitWidth) : 0
+        height: fullScreen ? root.height : _visibleDelegate ? (root.height > 0 ? Math.min(_visibleDelegate.implicitHeight, root.height - (root.placement.indexOf("bar") === 0 ? Math.max(root.reservedTop, root.reservedBottom) + Tokens.spacing_m + Tokens.spacing_l : 2 * Tokens.spacing_l)) : _visibleDelegate.implicitHeight) : 0
         // Nothing is painted until the frame has a real size on a surface
         // with a real size, so the first frame the user sees is already in
         // its final position.

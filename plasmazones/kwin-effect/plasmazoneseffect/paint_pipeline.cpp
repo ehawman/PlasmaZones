@@ -49,6 +49,8 @@ using ShaderInternal::shaderClockNowMs;
 
 bool PlasmaZonesEffect::blocksDirectScanout() const
 {
+    if (m_shellOverview->active())
+        return true;
     // Crop mode only: with scrollingCropStraddlers on, partial edge columns
     // keep their TRUE rects and the per-output cull in paintWindow is what
     // crops the overhang off the neighbouring monitor. That cull exists only
@@ -159,11 +161,31 @@ KWin::RenderDevice* PlasmaZonesEffect::currentPassRenderDevice() const
 
 void PlasmaZonesEffect::prePaintScreen(KWin::ScreenPrePaintData& data)
 {
-    // No presentTime is sampled or pushed to a clock here. KWin 6.7 stopped
-    // passing one, and CompositorClock now reads steady_clock in now() for
-    // every output, so there is nothing per-output to feed. See
-    // CompositorClock's class docblock for why the per-output latch was
-    // retired rather than fed from our own wall-clock sample.
+    if (m_shellOverview->onOutput(data.screen))
+        data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
+    // KWin 6.7 no longer passes a presentTime; sample the steady clock
+    // ourselves. CompositorClock's epoch is steady_clock by contract, so a
+    // current-time sample is the correct (and only available) source — KWin's
+    // own effects likewise read "now" rather than the target present time.
+    const auto presentTime =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+
+    // Feed presentTime to the clock for THIS output so animations
+    // bound to other outputs' clocks read stale `now` on their
+    // AnimatedValue::advance() calls this tick and step with dt=0
+    // (correct: they tick when their own output paints, not when any
+    // output paints).
+    //
+    // The fallback clock is intentionally NOT fed per-output presentTime
+    // here. It self-drives from std::chrono::steady_clock — on an
+    // N-output desktop, prePaintScreen fires N× per vsync, and pushing
+    // presentTime into the fallback every call would step fallback-bound
+    // animations N× per frame. Fallback's now() reads steady_clock
+    // directly so it advances once per wall-clock moment regardless of
+    // how many outputs painted. See CompositorClock::now()/updatePresentTime
+    // for the fallback branch; epoch identity is shared (both rooted at
+    // steady_clock) so rebinds between per-output and fallback remain
+    // compatible.
     m_currentPassOutput = data.screen;
     // Latched with the output, cleared with it: the view is this pass's route to
     // the RenderDevice its ItemRenderer belongs to (see m_currentPassView).
@@ -522,6 +544,10 @@ KWinCompat::PaintResult PlasmaZonesEffect::paintScreen(const KWin::RenderTarget&
 bool PlasmaZonesEffect::paintScreenImpl(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
                                         int mask, const KWin::Region& deviceRegion, KWin::LogicalOutput* screen)
 {
+    if (m_shellOverview->onOutput(screen)) {
+        KWin::effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
+        return;
+    }
     // GL-current point reached on every pass the effect takes part in,
     // including the transition-owned ones below: textures retired by a strip
     // that went away are deleted here. The clear sites drain too (under a
@@ -1271,6 +1297,11 @@ void PlasmaZonesEffect::postPaintScreen()
 
 void PlasmaZonesEffect::prePaintWindow(KWin::RenderView* view, KWin::EffectWindow* w, KWin::WindowPrePaintData& data)
 {
+    if (m_shellOverview->appliesTo(w)) {
+        data.setTransformed();
+        KWin::effects->prePaintWindow(view, w, data);
+        return;
+    }
     // Derived ONCE. This runs per window, per output, per frame, and the three
     // branches below (padded transform, SetOpacity, chain translucency) each used to
     // re-derive the id and re-look-up the same decoration entry.
@@ -1507,16 +1538,11 @@ KWinCompat::PaintResult PlasmaZonesEffect::paintWindow(const KWin::RenderTarget&
                                                        int mask, const KWin::Region& deviceRegion,
                                                        KWin::WindowPaintData& data)
 {
-    return KWinCompat::paintResult(paintWindowImpl(renderTarget, viewport, w, mask, deviceRegion, data));
-}
-
-bool PlasmaZonesEffect::paintWindowImpl(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
-                                        KWin::EffectWindow* w, int mask, const KWin::Region& fullDeviceRegion,
-                                        KWin::WindowPaintData& data)
-{
-    // A column on a virtual-screen strip draws inside that virtual screen only.
-    // The tab pills take the full region: the painter cuts each band at its strip.
-    const KWin::Region deviceRegion = scrollStripPaintRegion(w, viewport, fullDeviceRegion);
+    if (m_shellOverview->appliesTo(w)) {
+        m_shellOverview->transform(w, data);
+        KWin::effects->paintWindow(renderTarget, viewport, w, mask | PAINT_WINDOW_TRANSFORMED, deviceRegion, data);
+        return;
+    }
     // Scrolling-strip boundary clip. A strip column legitimately straddles
     // its screen's edge (centering the active column pushes both neighbours
     // across it). In default clamp mode the engine clamps BOTH edges
