@@ -429,7 +429,7 @@ public:
     QString getWindowAppId(KWin::EffectWindow* w) const;
 
 private:
-    // Window management
+    friend class ShellOverview;
     void setupWindowConnections(KWin::EffectWindow* w);
     /// Wire and seed the window's desktop and activity handling (window_desktop_connections.cpp); once per
     /// window, from setupWindowConnections inside its idempotency guard.

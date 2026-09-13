@@ -55,7 +55,8 @@ PanelWindow {
     }
     // Opened on its menu section (a right-click).
     property bool mapPaneMenuFocused: false
-    property int mapPaneWidth: 680
+    property int mapPaneWidth: 700
+    readonly property rect mapBlurRect: mapPaneOpen ? Qt.rect(pane.x, pane.y, pane.width, pane.height) : Qt.rect(0, 0, 0, 0)
 
     // What the pane machinery below actually shows: the host's pane, or
     // the map pane when that is the one open.
@@ -491,10 +492,10 @@ PanelWindow {
     readonly property real _paneW: Math.min(panel._paneWidthEff, panel.width - 2 * Appearance.gap)
     // The map pane is as deep as its content; the host's pane takes the
     // reserved depth.
-    readonly property int _paneDepthEff: panel.mapPaneOpen && mapContent.item && mapContent.item.implicitHeight > 0 ? Math.min(panel._usablePaneDepth, Math.round(mapContent.item.implicitHeight) + Tokens.rail_thickness) : panel._usablePaneDepth
+    readonly property int _paneDepthEff: panel.mapPaneOpen && mapContent.item && mapContent.item.implicitHeight > 0 ? Math.min(panel._usablePaneDepth, Math.round(mapContent.item.implicitHeight)) : panel._usablePaneDepth
     // Right-aligned under the chip, clamped to the screen: a trailing chip
     // gets a pane that ends where the chip ends.
-    readonly property real _paneX: Math.max(Appearance.gap, Math.min(panel.width - panel._paneW - Appearance.gap, panel._anchorCenterX + Tokens.spacing_l - panel._paneW))
+    readonly property real _paneX: panel.mapPaneOpen ? Math.round((panel.width - panel._paneW) / 2) : Math.max(Appearance.gap, Math.min(panel.width - panel._paneW - Appearance.gap, panel._anchorCenterX + Tokens.spacing_l - panel._paneW))
     readonly property real _paneT: Spectrum.tForX(panel._paneX + panel._paneW / 2, panel.width)
 
     // The tether: rail hue at the chip's x, dropping from the rail to the
@@ -531,12 +532,22 @@ PanelWindow {
         sliceEnd: rail.sliceEnd
     }
 
+    Rectangle {
+        x: Math.round(panel.width / 2) - 1
+        y: Appearance.bottom ? band.y - 14 : band.y + band.height + 2
+        width: 2
+        height: 12
+        color: Appearance.accent
+        visible: panel.mapPaneOpen
+        opacity: panel._paneProgress
+    }
+
     // The pane.
     Item {
         id: pane
 
         x: panel._paneX
-        y: Appearance.bottom ? band.y - Appearance.gap - height : Tokens.bar_thickness
+        y: Appearance.bottom ? band.y - 14 - height : band.y + band.height + 14
         width: panel._paneW
         height: Math.max(0, panel._paneDepthEff * Math.max(0, Math.min(1, (panel._paneProgress - 0.2) / 0.8)))
         clip: false
@@ -549,6 +560,7 @@ PanelWindow {
         ShellSurface {
             anchors.fill: parent
             railT: panel._paneT
+            accented: panel.mapPaneOpen
         }
 
         // Latched by a plain flag rather than the Loader reading its own

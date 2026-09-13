@@ -57,12 +57,6 @@ PlacementMapScreen::PlacementMapScreen(const QString& screenName, int desktopInd
     m_pinnedRefetch.setSingleShot(true);
     m_pinnedRefetch.setInterval(0);
     connect(&m_pinnedRefetch, &QTimer::timeout, this, &PlacementMapScreen::fetchDesktopWindows);
-    m_stripRefetch.setSingleShot(true);
-    m_stripRefetch.setInterval(kStripRefetchSettleMs);
-    connect(&m_stripRefetch, &QTimer::timeout, this, &PlacementMapScreen::fetchStrip);
-    m_modeRefetch.setSingleShot(true);
-    m_modeRefetch.setInterval(kStripRefetchSettleMs);
-    connect(&m_modeRefetch, &QTimer::timeout, this, &PlacementMapScreen::refreshMode);
     initializeNavigation();
 
     if (Workspaces* ws = m_map->workspaces()) {
@@ -623,6 +617,9 @@ void PlacementMapScreen::rebuildFromSource()
         }
     } else if (m_mode == Tiling) {
         applyFocusByWindowId(m_resolvedWindows, focused);
+    }
+    if (m_nativeAvailable) {
+        m_resolvedWindows = mergeNavigationWindows(m_resolvedWindows, m_nativeWindows);
     }
     applyMetadata(m_resolvedWindows, m_map->windowMetadata());
     applyUrgency(m_resolvedWindows, m_map->urgentWindows());

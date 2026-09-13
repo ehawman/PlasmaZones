@@ -254,15 +254,12 @@ PHOSPHORSHELL_EXPORT QVariantList toVariantList(const QList<Cell>& cells);
 
 /// Compositor window snapshots include floating and minimized windows.
 PHOSPHORSHELL_EXPORT QList<Cell> parseNativeWindows(const QString& json, const QRect& workArea);
-/// Inactive desktops retain native geometry in tiling mode. Scrolling windows
-/// can be parked by the compositor, so represent their count as bounded columns.
-PHOSPHORSHELL_EXPORT QList<Cell> inactiveDesktopCells(const QList<Cell>& live, bool scrolling);
 /// Keep engine ordering and scrolling coordinates, add unplaced windows,
 /// and remove windows no longer on this output and desktop.
 PHOSPHORSHELL_EXPORT QList<Cell> mergeNavigationWindows(const QList<Cell>& placed, const QList<Cell>& live);
 
-/// `{x, y, w, h, vertical}` for a lens band, or an empty map for a null rect.
-PHOSPHORSHELL_EXPORT QVariantMap lensToVariant(const QRectF& lens, bool vertical = false);
+/// `{x, w}` for a lens band, or an empty map for a null rect.
+PHOSPHORSHELL_EXPORT QVariantMap lensToVariant(const QRectF& lens);
 
 /// Look up one screen's `mode` in a `getScreenStates` JSON array.
 /// Returns -1 when the screen is not listed or the document is malformed.
