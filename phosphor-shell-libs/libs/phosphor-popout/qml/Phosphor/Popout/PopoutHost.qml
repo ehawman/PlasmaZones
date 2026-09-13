@@ -596,12 +596,12 @@ FocusScope {
                 return Math.max(Tokens.spacing_l, Math.min(_visibleDelegate.popoutTopInset, root.height - height - Tokens.spacing_l));
             switch (root.placement) {
             case "bottomCenter":
-                return Math.max(Tokens.spacing_l, root.height - root.reservedBottom - Tokens.spacing_l - height);
+                return Math.max(Tokens.spacing_l, root.height - (root.reservedBottom > 0 ? root.reservedBottom + 6 : 36) - height);
             case "barLeft":
             case "barCenter":
             case "barRight":
             case "barItem":
-                return root.reservedBottom > root.reservedTop ? Math.max(0, Math.round(root.height - root.reservedBottom - height - Tokens.spacing_m)) : Math.round(root.reservedTop + Tokens.spacing_m);
+                return root.reservedBottom > root.reservedTop ? Math.max(0, Math.round(root.height - root.reservedBottom - height - 2)) : Math.round(root.reservedTop + 2);
             case "custom":
                 return Math.round(root.customY);
             default:
