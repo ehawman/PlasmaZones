@@ -74,6 +74,11 @@ qt_add_qml_module(PhosphorShellNotificationsQml
         QtQuick.Shapes
         QtQuick.Layouts
         QtQuick.Controls
+    # DEPENDENCIES rather than IMPORTS: Phosphor.Shell's runtime types are
+    # registered imperatively and the qmldir only lists PerScreen, so the
+    # scanner just needs the module named, not its names injected.
+    DEPENDENCIES
+        Phosphor.Shell
     SOURCES
         src/phosphorshellnotifications_qml_plugin.cpp
     QML_FILES ${_phosphor_notifications_qml_files}
