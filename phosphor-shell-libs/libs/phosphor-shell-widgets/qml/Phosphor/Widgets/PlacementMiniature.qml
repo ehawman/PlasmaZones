@@ -416,7 +416,7 @@ Item {
             required property string title
             required property bool retiring
 
-            readonly property color _hue: root.separatedCells ? Appearance.windowColor(index) : Spectrum.at(t)
+            readonly property color _hue: root.separatedCells ? Appearance.windowColor(colorIndex >= 0 ? colorIndex : index) : Spectrum.at(t)
             readonly property bool _hovered: hover.hovered && root.interactive && !retiring
             readonly property bool _pressed: tap.pressed || drag.active
             readonly property bool _dropTarget: root.dropTargetId === cellId
