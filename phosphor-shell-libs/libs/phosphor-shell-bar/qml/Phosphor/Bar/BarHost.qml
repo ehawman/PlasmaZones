@@ -17,8 +17,8 @@ PanelWindow {
     // Reserve the floating band and its inset, keeping tiled windows clear.
     thickness: Tokens.bar_thickness
     alignment: PanelWindow.Fill
-    // Keyboard focus is available after a user clicks the placement pane.
-    keyboardFocus: PanelWindow.OnDemand
+    // Navigation keys work immediately, including when opened from a shortcut.
+    keyboardFocus: mapPaneOpen ? PanelWindow.Exclusive : PanelWindow.None
 
     // ─── Pane (the bar-anchored popout) ─────────────────────────────────
     //
@@ -639,7 +639,6 @@ PanelWindow {
                 mapFor: index => Shell.PlacementMap.forScreenDesktop(panel.screen ? panel.screen.name : "", index)
                 menuFocused: panel.mapPaneMenuFocused
                 onCloseRequested: restoreFocus => panel.closeMapPane(restoreFocus)
-                onOverviewRequested: panel.requestOverview()
             }
         }
     }

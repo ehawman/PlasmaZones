@@ -1108,25 +1108,15 @@ const SurfaceConfig& Surface::config() const noexcept
 void Surface::setKeyboardInteractivity(KeyboardInteractivity keyboard)
 {
     if (keyboard != KeyboardInteractivity::None && keyboard != KeyboardInteractivity::OnDemand
-        && keyboard != KeyboardInteractivity::Exclusive) {
-        qCWarning(lcPhosphorLayer) << "Surface" << m_impl->m_config.effectiveDebugName()
-                                   << "setKeyboardInteractivity: out-of-range value" << static_cast<int>(keyboard)
-                                   << "ignored";
+        && keyboard != KeyboardInteractivity::Exclusive)
         return;
-    }
-    if (m_impl->m_state == State::Failed) {
-        qCWarning(lcPhosphorLayer) << "Surface" << m_impl->m_config.effectiveDebugName()
-                                   << "setKeyboardInteractivity ignored: state is Failed";
+    if (m_impl->m_config.effectiveKeyboard() == keyboard)
         return;
-    }
     m_impl->m_config.keyboardOverride = keyboard;
-    // Forwarded unconditionally rather than compared against the config first:
-    // a consumer may also drive the handle directly through transport(), so the
-    // config is not proof of what the compositor holds. The handle dedupes an
-    // unchanged value itself, and the transport commits the change on its own.
-    if (m_impl->m_handle) {
+    if (m_impl->m_handle)
         m_impl->m_handle->setKeyboardInteractivity(keyboard);
-    }
+    if (m_impl->m_window)
+        m_impl->m_window->requestUpdate();
 }
 
 QQuickWindow* Surface::window() const noexcept
