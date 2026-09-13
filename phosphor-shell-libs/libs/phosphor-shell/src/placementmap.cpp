@@ -318,6 +318,157 @@ void PlacementMapScreen::setMode(int mode)
     schedulePublish();
 }
 
+void PlacementMapScreen::fetchModeData()
+{
+    switch (m_mode) {
+    case Snapping:
+        if (isPinned()) {
+            fetchPinnedSnappingLayout();
+        } else {
+            fetchSnappingLayout();
+        }
+        break;
+    case Tiling:
+    case Scrolling:
+        // A non-current desktop has no engine replay to read: its cells
+        // are the desktop's windows (placementmap_desktop.cpp).
+        if (isPinned()) {
+            fetchDesktopWindows();
+        } else if (m_mode == Tiling) {
+            fetchCurrentTiles();
+        } else {
+            fetchStrip();
+        }
+        break;
+    default:
+        m_source.clear();
+        m_sourceWindows.clear();
+        m_sourceLens = QRectF();
+        m_sourceStripExtentPx = 0;
+        rebuildFromSource();
+        break;
+    }
+}
+
+void PlacementMapScreen::fetchSnappingLayout()
+{
+    call<QString>(
+        Iface::LayoutRegistry, QStringLiteral("getLayoutForScreen"), {m_screenId}, [this](const QString& layoutId) {
+            if (layoutId.isEmpty() || layoutId == NoneLayout || layoutId.startsWith(AutotilePrefix)) {
+                m_source.clear();
+                m_sourceWindows.clear();
+                rebuildFromSource();
+                return;
+            }
+            call<QString>(Iface::LayoutRegistry, QStringLiteral("getLayout"), {layoutId}, [this](const QString& json) {
+                m_source = parseSnappingLayout(json, m_workArea.size());
+                m_sourceLens = QRectF();
+                rebuildFromSource();
+            });
+        });
+}
+
+void PlacementMapScreen::fetchStrip()
+{
+    // The strip model carries the structure axis, the lens and the overflow
+    // counts. A daemon without it answers UnknownMethod and the visible
+    // cut stands in (full lens, hue sampled inside the cut).
+    if (!m_map->m_caps.stripModel) {
+        fetchVisibleStrip();
+        return;
+    }
+    call<QString>(
+        Iface::Scrolling, QStringLiteral("stripModelJson"), {m_screenId},
+        [this](const QString& json) {
+            applyStrip(parseStripModel(json));
+        },
+        [this](const QDBusError& error) {
+            if (error.type() == QDBusError::UnknownMethod) {
+                m_map->m_caps.stripModel = false;
+            }
+            fetchVisibleStrip();
+        });
+}
+
+void PlacementMapScreen::fetchVisibleStrip()
+{
+    call<QString>(Iface::Scrolling, QStringLiteral("visibleStripJson"), {m_screenId}, [this](const QString& json) {
+        applyStrip(parseVisibleStrip(json));
+    });
+}
+
+void PlacementMapScreen::applyStrip(const StripParse& parse)
+{
+    m_source = parse.cells;
+    m_sourceWindows = parse.windows;
+    m_sourceLens = parse.lens;
+    m_sourceOverflowLeft = parse.overflowLeft;
+    m_sourceOverflowRight = parse.overflowRight;
+    m_sourceStripExtentPx = parse.stripExtentPx;
+    rebuildFromSource();
+}
+
+void PlacementMapScreen::fetchCurrentTiles()
+{
+    // Replay of the engine's current tiles, so the map is never blank
+    // after a reseed or a mode switch. Without it (older daemon) the last
+    // batch seen on the bus stands until the next retile.
+    if (!m_map->m_caps.currentTiles) {
+        applyTiles(m_lastBatch);
+        return;
+    }
+    call<QString>(
+        Iface::Tiling, QStringLiteral("currentTilesJson"), {m_screenId},
+        [this](const QString& json) {
+            m_lastBatch = tileRectsFromJson(json);
+            applyTiles(m_lastBatch);
+        },
+        [this](const QDBusError& error) {
+            if (error.type() == QDBusError::UnknownMethod) {
+                m_map->m_caps.currentTiles = false;
+            }
+            applyTiles(m_lastBatch);
+        });
+}
+
+void PlacementMapScreen::applyTiles(const QList<TileRect>& tiles)
+{
+    // A batch is the current desktop's; a pinned screen never draws one.
+    if (m_mode != Tiling || isPinned()) {
+        return;
+    }
+    m_source = parseTileBatch(tiles, m_screenId, m_workArea);
+    auto navigationTiles = tiles;
+    for (auto& tile : navigationTiles) {
+        tile.monocle = false;
+    }
+    m_sourceWindows = parseTileBatch(navigationTiles, m_screenId, m_workArea);
+    m_sourceLens = QRectF();
+    m_sourceStripExtentPx = 0;
+    rebuildFromSource();
+}
+
+void PlacementMapScreen::fetchFocus()
+{
+    // The engine's own focus for this screen; mode-agnostic. Without it
+    // (older daemon) the singleton's focus-request proxy stands in, which
+    // misses focus changes made with the pointer. Focus is the current
+    // desktop's; a pinned screen has none to read.
+    if (m_screenId.isEmpty() || !m_map->m_caps.focusQuery || isPinned()) {
+        return;
+    }
+    call<QString>(
+        Iface::Tiling, QStringLiteral("managedFocusedWindow"), {m_screenId},
+        [this](const QString& windowId) {
+            focusedWindowChanged(windowId);
+        },
+        [this](const QDBusError& error) {
+            if (error.type() == QDBusError::UnknownMethod) {
+                m_map->m_caps.focusQuery = false;
+            }
+        });
+}
+
 void PlacementMapScreen::focusedWindowChanged(const QString& windowId)
 {
     const bool changed = !m_focusFromDaemon || windowId != m_focusedWindowId;
@@ -473,14 +624,6 @@ void PlacementMapScreen::rebuildFromSource()
     } else if (m_mode == Tiling) {
         applyFocusByWindowId(m_resolvedWindows, focused);
     }
-    if (m_nativeAvailable) {
-        m_resolvedWindows = mergeNavigationWindows(m_resolvedWindows, m_nativeWindows);
-        QHash<QString, int> colors;
-        for (const auto& window : std::as_const(m_nativeWindows))
-            colors.insert(window.windowId, window.colorIndex);
-        for (auto& cell : m_resolved)
-            cell.colorIndex = colors.value(cell.windowId, -1);
-    }
     applyMetadata(m_resolvedWindows, m_map->windowMetadata());
     applyUrgency(m_resolvedWindows, m_map->urgentWindows());
     QSet<QString> referenced;
@@ -512,7 +655,7 @@ void PlacementMapScreen::publish()
         m_windows = windows;
         Q_EMIT windowsChanged();
     }
-    const QVariantMap lens = m_mode == Scrolling ? lensToVariant(m_sourceLens, m_sourceVertical) : QVariantMap();
+    const QVariantMap lens = m_mode == Scrolling ? lensToVariant(m_sourceLens) : QVariantMap();
     if (lens != m_lens) {
         m_lens = lens;
         Q_EMIT lensChanged();

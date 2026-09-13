@@ -487,7 +487,6 @@ QVariantList toVariantList(const QList<Cell>& cells)
         map.insert(QStringLiteral("urgent"), cell.urgent);
         map.insert(QStringLiteral("offscreen"), cell.offscreen);
         map.insert(QStringLiteral("minimized"), cell.minimized);
-        map.insert(QStringLiteral("colorIndex"), cell.colorIndex);
         list.append(map);
     }
     return list;
