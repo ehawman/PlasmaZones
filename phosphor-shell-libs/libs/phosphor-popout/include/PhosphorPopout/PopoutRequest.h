@@ -45,7 +45,6 @@ enum class Anchor {
     AtPointer,
     Custom,
     BottomCenter,
-    BarItemRight,
 };
 Q_ENUM_NS(Anchor)
 
