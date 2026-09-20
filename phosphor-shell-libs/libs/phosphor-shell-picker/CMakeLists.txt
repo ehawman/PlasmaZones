@@ -67,7 +67,6 @@ set(_phosphor_picker_qml_files
     qml/Phosphor/Picker/AppearanceWorkspace.qml
     qml/Phosphor/Picker/AppearanceWallpaper.qml
     qml/Phosphor/Picker/AppearanceStyle.qml
-    qml/Phosphor/Picker/AppearancePalettes.qml
     qml/Phosphor/Picker/AppearanceBar.qml
     qml/Phosphor/Picker/AppearancePresets.qml
     qml/Phosphor/Picker/AppearanceDialogs.qml
@@ -117,10 +116,15 @@ qt_add_qml_module(PhosphorShellPickerQml
 )
 
 # The collection is materialized once into the user's durable image library.
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/../../examples/phosphor-shell/wallpapers/wallpaper.png" PROPERTIES QT_RESOURCE_ALIAS "alpine.png")
 qt_add_resources(PhosphorShellPickerQml appearance_wallpapers
     PREFIX "/phosphor/appearance/wallpapers"
     BASE "wallpapers"
-    FILES wallpapers/spectrum.svg wallpapers/iris.svg wallpapers/dunes.svg wallpapers/tide.svg wallpapers/moss.svg wallpapers/graphite.svg wallpapers/linen.svg wallpapers/alpine.png
+    FILES wallpapers/spectrum.svg wallpapers/iris.svg wallpapers/dunes.svg wallpapers/tide.svg wallpapers/moss.svg wallpapers/graphite.svg wallpapers/linen.svg
+)
+qt_add_resources(PhosphorShellPickerQml appearance_violet
+    PREFIX "/phosphor/appearance/wallpapers"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../examples/phosphor-shell/wallpapers/wallpaper.png"
 )
 
 add_library(PhosphorShellPicker::PhosphorShellPickerQml ALIAS PhosphorShellPickerQml)
