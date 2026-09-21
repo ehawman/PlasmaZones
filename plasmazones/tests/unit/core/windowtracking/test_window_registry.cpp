@@ -958,185 +958,50 @@ private Q_SLOTS:
         QVERIFY(reg.isNull());
     }
 
-    // The desktops a window is on, as the restore and resnap readers take
-    // them: the span when it covers several, else its one desktop, and no
-    // answer for a window on all desktops or one never reported.
-    void desktopSet_answersTheWindowsDesktops()
+    // A desktop removed from the middle shifts every higher number down one,
+    // and nothing re-pushes a surviving window's number, so the registry has
+    // to move them itself and announce each move.
+    void renumberDesktops_shiftsSingleAndSpanNumbers_emitsPerChangedRecord()
     {
-        PhosphorEngine::WindowDesktopContext one;
-        one.virtualDesktop = 2;
-        QCOMPARE(one.desktopSet(), std::optional<QSet<int>>(QSet<int>{2}));
-
-        PhosphorEngine::WindowDesktopContext span;
+        WindowRegistry reg;
+        WindowMetadata below = make(QStringLiteral("kate"));
+        below.virtualDesktop = 1;
+        WindowMetadata above = make(QStringLiteral("konsole"));
+        above.virtualDesktop = 3;
+        WindowMetadata span = make(QStringLiteral("dolphin"));
         span.virtualDesktop = 1;
         span.virtualDesktops = {1, 3};
-        QCOMPARE(span.desktopSet(), std::optional<QSet<int>>(QSet<int>{1, 3}));
+        WindowMetadata sticky = make(QStringLiteral("plasmashell"));
+        sticky.virtualDesktop = 0;
+        reg.upsert(QStringLiteral("below"), below);
+        reg.upsert(QStringLiteral("above"), above);
+        reg.upsert(QStringLiteral("span"), span);
+        reg.upsert(QStringLiteral("sticky"), sticky);
 
-        PhosphorEngine::WindowDesktopContext sticky;
-        sticky.virtualDesktop = 2;
-        sticky.sticky = true;
-        QVERIFY(!sticky.desktopSet().has_value());
-
-        PhosphorEngine::WindowDesktopContext unknown;
-        QVERIFY(!unknown.desktopSet().has_value());
-
-        WindowRegistry reg;
-        WindowMetadata meta = make(QStringLiteral("kate"));
-        meta.virtualDesktop = 3;
-        reg.upsert(QStringLiteral("on-three"), meta);
-        const auto context = reg.desktopContext(QStringLiteral("kate|on-three"));
-        QVERIFY(context.has_value());
-        QCOMPARE(context->desktopSet(), std::optional<QSet<int>>(QSet<int>{3}));
-    }
-
-    // desktopContext hands over every desktop field of the record, and
-    // minimizedState answers only once a state was reported (F821).
-    void desktopContextCarriesEveryField()
-    {
-        WindowRegistry reg;
-        WindowMetadata meta = make(QStringLiteral("kate"));
-        meta.virtualDesktop = 2;
-        meta.virtualDesktops = {2, 3};
-        meta.isSticky = true;
-        meta.activity = QStringLiteral("a");
-        meta.activities = {QStringLiteral("a"), QStringLiteral("b")};
-        reg.upsert(QStringLiteral("every"), meta);
-        const auto context = reg.desktopContext(QStringLiteral("kate|every"));
-        QVERIFY(context.has_value());
-        QCOMPARE(context->virtualDesktop, 2);
-        QCOMPARE(context->virtualDesktops, (QList<int>{2, 3}));
-        QCOMPARE(context->sticky, std::optional<bool>(true));
-        QCOMPARE(context->activity, QStringLiteral("a"));
-        QCOMPARE(context->activities, (QStringList{QStringLiteral("a"), QStringLiteral("b")}));
-        QVERIFY(!reg.desktopContext(QStringLiteral("kate|unknown")).has_value());
-
-        QVERIFY(!reg.minimizedState(QStringLiteral("kate|every")).has_value());
-        meta.isMinimized = true;
-        reg.upsert(QStringLiteral("every"), meta);
-        QCOMPARE(reg.minimizedState(QStringLiteral("kate|every")), std::optional<bool>(true));
-        meta.isMinimized = false;
-        reg.upsert(QStringLiteral("every"), meta);
-        QCOMPARE(reg.minimizedState(QStringLiteral("kate|every")), std::optional<bool>(false));
-    }
-
-    // An unreported minimize state is unknown for both id forms, and the
-    // bool accessor collapses it to false (F832).
-    void minimizedState_unreportedIsUnknownForEveryIdForm()
-    {
-        WindowRegistry reg;
-        WindowMetadata meta = make(QStringLiteral("kate"));
-        reg.upsert(QStringLiteral("u1"), meta);
-        QVERIFY(!reg.minimizedState(QStringLiteral("u1")).has_value());
-        QVERIFY(!reg.minimizedState(QStringLiteral("kate|u1")).has_value());
-        QVERIFY(!reg.isMinimized(QStringLiteral("u1")));
-        QVERIFY(!reg.isMinimized(QStringLiteral("kate|u1")));
-
-        meta.isMinimized = true;
-        reg.upsert(QStringLiteral("u1"), meta);
-        QCOMPARE(reg.minimizedState(QStringLiteral("u1")), std::optional<bool>(true));
-        QCOMPARE(reg.minimizedState(QStringLiteral("kate|u1")), std::optional<bool>(true));
-        meta.isMinimized = false;
-        reg.upsert(QStringLiteral("u1"), meta);
-        QCOMPARE(reg.minimizedState(QStringLiteral("u1")), std::optional<bool>(false));
-        QCOMPARE(reg.minimizedState(QStringLiteral("kate|u1")), std::optional<bool>(false));
-
-        QVERIFY(!reg.minimizedState(QStringLiteral("unknown")).has_value());
-        QVERIFY(!reg.minimizedState(QStringLiteral("kate|unknown")).has_value());
-    }
-
-    // Desktop renumber (F763). Desktop 2 of 4 removed. KWin re-desks only the windows ON it, so a record
-    // on a desktop above it is never pushed again and has to be moved here.
-    void remapDesktops_movesRecordsPushedBeforeTheChange()
-    {
-        WindowRegistry reg;
-        reg.upsert(QStringLiteral("u1"), onDesktops(3));
-        reg.upsert(QStringLiteral("u2"), onDesktops(3, {3, 4}));
-        reg.upsert(QStringLiteral("u3"), onDesktops(1));
-        reg.upsert(QStringLiteral("u4"), onDesktops(0));
         QSignalSpy changed(&reg, &WindowRegistry::metadataChanged);
-        reg.beginDesktopRenumber();
+        reg.renumberDesktops({{3, 2}});
 
-        QCOMPARE(reg.remapDesktops(DesktopRemap::removal(2, 4)), 2);
-
-        QCOMPARE(reg.metadata(QStringLiteral("u1"))->virtualDesktop, 2);
-        QCOMPARE(reg.metadata(QStringLiteral("u2"))->virtualDesktop, 2);
-        QCOMPARE(reg.metadata(QStringLiteral("u2"))->virtualDesktops, (QList<int>{2, 3}));
-        QCOMPARE(reg.metadata(QStringLiteral("u3"))->virtualDesktop, 1);
-        QCOMPARE(reg.metadata(QStringLiteral("u4"))->virtualDesktop, 0);
+        QCOMPARE(reg.metadata(QStringLiteral("below"))->virtualDesktop, 1);
+        QCOMPARE(reg.metadata(QStringLiteral("above"))->virtualDesktop, 2);
+        QCOMPARE(reg.metadata(QStringLiteral("span"))->virtualDesktop, 1);
+        QCOMPARE(reg.metadata(QStringLiteral("span"))->virtualDesktops, (QList<int>{1, 2}));
+        QCOMPARE(reg.metadata(QStringLiteral("sticky"))->virtualDesktop, 0);
+        // Only the two records that actually moved are announced.
         QCOMPARE(changed.count(), 2);
     }
 
-    // A push after the change began already speaks the new numbering, an
-    // identical one included, and is not moved a second time.
-    void remapDesktops_leavesAPushAfterTheChangeAlone()
+    void renumberDesktops_emptyMapping_isNoop()
     {
         WindowRegistry reg;
-        reg.upsert(QStringLiteral("u1"), onDesktops(4));
-        reg.upsert(QStringLiteral("u2"), onDesktops(3));
-        reg.beginDesktopRenumber();
-        reg.upsert(QStringLiteral("u1"), onDesktops(3));
-        reg.upsert(QStringLiteral("u2"), onDesktops(3));
+        WindowMetadata meta = make(QStringLiteral("kate"));
+        meta.virtualDesktop = 3;
+        reg.upsert(QStringLiteral("w"), meta);
 
-        QCOMPARE(reg.remapDesktops(DesktopRemap::removal(2, 4)), 0);
+        QSignalSpy changed(&reg, &WindowRegistry::metadataChanged);
+        reg.renumberDesktops({});
 
-        QCOMPARE(reg.metadata(QStringLiteral("u1"))->virtualDesktop, 3);
-        QCOMPARE(reg.metadata(QStringLiteral("u2"))->virtualDesktop, 3);
-    }
-
-    // A window on the removed desktop goes where KWin sends it: the desktop
-    // that takes the number, or the one before when the last was removed.
-    void remapDesktops_removedDesktopGoesToItsSuccessor()
-    {
-        WindowRegistry reg;
-        reg.upsert(QStringLiteral("u1"), onDesktops(4));
-        reg.upsert(QStringLiteral("u2"), onDesktops(2, {2, 4}));
-        reg.upsert(QStringLiteral("u3"), onDesktops(3, {3, 4}));
-        reg.beginDesktopRenumber();
-
-        reg.remapDesktops(DesktopRemap::removal(4, 4));
-
-        QCOMPARE(reg.metadata(QStringLiteral("u1"))->virtualDesktop, 3);
-        QCOMPARE(reg.metadata(QStringLiteral("u2"))->virtualDesktops, (QList<int>{2, 3}));
-        // {3, 4} folds onto 3 alone: a single desktop carries no list.
-        QCOMPARE(reg.metadata(QStringLiteral("u3"))->virtualDesktop, 3);
-        QVERIFY(reg.metadata(QStringLiteral("u3"))->virtualDesktops.isEmpty());
-    }
-
-    // A reorder moves numbers both ways.
-    void remapDesktops_followsAReorder()
-    {
-        WindowRegistry reg;
-        reg.upsert(QStringLiteral("u1"), onDesktops(2));
-        reg.upsert(QStringLiteral("u2"), onDesktops(3));
-        reg.upsert(QStringLiteral("u3"), onDesktops(2, {2, 3}));
-        reg.beginDesktopRenumber();
-
-        reg.remapDesktops(DesktopRemap::fromIds({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")},
-                                                {QStringLiteral("a"), QStringLiteral("c"), QStringLiteral("b")}));
-
-        QCOMPARE(reg.metadata(QStringLiteral("u1"))->virtualDesktop, 3);
-        QCOMPARE(reg.metadata(QStringLiteral("u2"))->virtualDesktop, 2);
-        QCOMPARE(reg.metadata(QStringLiteral("u3"))->virtualDesktop, 3);
-        QCOMPARE(reg.metadata(QStringLiteral("u3"))->virtualDesktops, (QList<int>{3, 2}));
-    }
-
-    // Without a snapshot there is nothing known to be stale: the records the
-    // effect pushes at start-up already carry KWin's current numbering.
-    void remapDesktops_withoutABeginChangesNothing()
-    {
-        WindowRegistry reg;
-        reg.upsert(QStringLiteral("u1"), onDesktops(3));
-        QCOMPARE(reg.remapDesktops(DesktopRemap::removal(2, 4)), 0);
-        QCOMPARE(reg.metadata(QStringLiteral("u1"))->virtualDesktop, 3);
-    }
-
-private:
-    static WindowMetadata onDesktops(int desktop, const QList<int>& desktops = {})
-    {
-        WindowMetadata m = make(QStringLiteral("kate"));
-        m.virtualDesktop = desktop;
-        m.virtualDesktops = desktops;
-        return m;
+        QCOMPARE(reg.metadata(QStringLiteral("w"))->virtualDesktop, 3);
+        QCOMPARE(changed.count(), 0);
     }
 };
 

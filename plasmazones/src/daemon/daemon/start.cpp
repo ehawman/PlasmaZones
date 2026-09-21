@@ -687,6 +687,121 @@ void Daemon::connectDesktopActivity()
                 diffActiveAssignments();
             });
 
+    // A desktop was removed and we know WHICH position it held, so the engines'
+    // per-desktop state can be corrected properly rather than swept by count.
+    // Runs ahead of desktopCountChanged (see desktopRemovedAt's doc), and once
+    // it has, that handler's out-of-range sweep finds nothing left over.
+    connect(m_virtualDesktopManager.get(), &PhosphorWorkspaces::VirtualDesktopManager::desktopRemovedAt, this,
+            [this](int removedPosition) {
+                // Gated like every other sweep in this handler family: when
+                // the workspace identity pass owns desktops, workspaces.cpp
+                // renumbers the engines from the identity map KWin's settled
+                // id list gives it, and running this count-blind shift too
+                // would decrement the same state a SECOND time.
+                if (workspaceIdentityPassOwnsDesktops()) {
+                    return;
+                }
+                // Same ordering the count handler documents: a live preview
+                // resolves its state through a create-if-missing lookup, so a
+                // cancel arriving after the prune would resurrect a state for
+                // the desktop that just went away.
+                if (m_windowDragAdaptor) {
+                    m_windowDragAdaptor->cancelDragInsertPreviews();
+                }
+                // Prune the removed position, THEN shift everything above it
+                // down one. Both halves are needed and the order is not
+                // optional: the prune leaves the position vacant so the first
+                // migration has somewhere to land.
+                //
+                // Without the shift, every surviving higher state keeps the
+                // number it had before while the compositor reports the new
+                // one, and the desktop-membership reconcile then reads a
+                // window that never moved as having left its desktop.
+                for (PhosphorEngine::PlacementEngineBase* engine :
+                     {m_autotileEngine.get(), m_snapEngine.get(), m_scrollEngine.get()}) {
+                    if (!engine) {
+                        continue;
+                    }
+                    engine->pruneStatesForDesktop(removedPosition);
+                    engine->renumberDesktopsAfterRemoval(removedPosition);
+                }
+                // The window registry's desktop numbers shift with them, AFTER
+                // the engines: nothing re-pushes a survivor's number (see
+                // WindowRegistry::renumberDesktops), and a span still naming
+                // the old number reads as "left its desktop", so the membership
+                // reconcile released every window the shift had just kept. The
+                // count may or may not be committed yet, so the range runs one
+                // past it, which covers the old top either way.
+                if (m_windowRegistry && m_virtualDesktopManager) {
+                    QHash<int, int> oldToNew;
+                    for (int d = removedPosition + 1; d <= m_virtualDesktopManager->desktopCount() + 1; ++d) {
+                        oldToNew.insert(d, d - 1);
+                    }
+                    m_windowRegistry->renumberDesktops(oldToNew);
+                }
+                // The daemon's own desktop-keyed memo moves with them. It is
+                // the window order a mode toggle re-seeds from, so leaving it
+                // on the old numbering would hand the desktop that inherits a
+                // number the order belonging to the one before it — and the
+                // deleted desktop's own order would sit under the number its
+                // successor now uses. Built fresh so an entry shifting down
+                // cannot land on one not yet visited.
+                {
+                    QHash<TilingStateKey, QStringList> renumberedOrders;
+                    renumberedOrders.reserve(m_lastEngineOrders.size());
+                    for (auto it = m_lastEngineOrders.constBegin(); it != m_lastEngineOrders.constEnd(); ++it) {
+                        TilingStateKey key = it.key();
+                        if (key.desktop == removedPosition) {
+                            continue;
+                        }
+                        if (key.desktop > removedPosition) {
+                            --key.desktop;
+                        }
+                        renumberedOrders.insert(key, it.value());
+                    }
+                    m_lastEngineOrders = std::move(renumberedOrders);
+                }
+                // VirtualDesktopManager shifted its own per-screen desktop map for
+                // this removal, but SILENTLY — emitting screenDesktopChanged there
+                // would run the whole context-switch pass against engine state
+                // that had not been renumbered yet. Nothing else re-resolves, so
+                // the published active-layout map and the overlays would keep the
+                // pre-renumber answer for every screen whose number moved.
+                //
+                // Every screen's number is already correct when this runs:
+                // VirtualDesktopManager shifts the renumbered entries and pulls
+                // down the ones a last-desktop removal left out of range, both
+                // silently, before it emits. So this diff resolves against the
+                // post-removal numbering and the clamp that follows has nothing
+                // left to correct. Re-diff
+                // here, where the engines are already correct.
+                //
+                // The disabled-desktop gates are re-keyed FIRST, because both
+                // calls below read them: diffActiveAssignments resolves each
+                // context through isContextDisabled, and hideDisabledAndRefresh
+                // is named for it. Re-keying afterwards would publish one pass
+                // built from the pre-removal numbering.
+                if (m_settings) {
+                    bool gatesChanged = false;
+                    for (const auto mode : PhosphorZones::allModes()) {
+                        QStringList disabled = m_settings->disabledDesktops(mode);
+                        if (renumberDisabledDesktopEntries(disabled, removedPosition)) {
+                            m_settings->setDisabledDesktops(mode, disabled);
+                            gatesChanged = true;
+                        }
+                    }
+                    if (gatesChanged) {
+                        m_settings->save();
+                    }
+                }
+                diffActiveAssignments();
+                if (m_overlayService) {
+                    m_overlayService->hideDisabledAndRefresh();
+                }
+                qCInfo(lcDaemon) << "Virtual desktop at position" << removedPosition
+                                 << "was removed — pruned it and renumbered the states above it";
+            });
+
     // Prune stale PhosphorTiles::TilingState entries and disabled-desktop numbers when desktops are removed
     connect(m_virtualDesktopManager.get(), &PhosphorWorkspaces::VirtualDesktopManager::desktopCountChanged, this,
             [this](int newCount) {
