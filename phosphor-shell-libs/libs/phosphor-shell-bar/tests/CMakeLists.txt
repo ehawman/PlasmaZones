@@ -13,8 +13,8 @@
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickShapes QuickTest)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-# Same private-bus isolation as phosphor-shell-libs/libs/phosphor-shell/tests. The
-# tray tests register their own watcher and fixture apps on this private session bus.
+# Same private-bus isolation as libs/phosphor-shell/tests. The tray tests
+# register their own watcher and fixture apps on this private session bus.
 # EXISTS-guarded explicit path, not a bare `include(PhosphorTestIsolation)`:
 # a bare module name resolves only through the root project's
 # CMAKE_MODULE_PATH, so a standalone configure of this library (which the
@@ -35,8 +35,7 @@ add_executable(test_phosphor_shell_bar tst_bar.cpp)
 target_compile_features(test_phosphor_shell_bar PRIVATE cxx_std_20)
 target_compile_definitions(test_phosphor_shell_bar PRIVATE
     PHOSPHOR_TRAY_FIXTURE_PYTHON="${Python3_EXECUTABLE}"
-    # Real SNI/dbusmenu apps on the test's isolated session bus.
-    PHOSPHOR_TRAY_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tray-fixture.py"
+    PHOSPHOR_TRAY_FIXTURE_PATH="${CMAKE_CURRENT_LIST_DIR}/../../../scripts/nested-shell/tray-fixture.py"
 )
 
 target_link_libraries(test_phosphor_shell_bar

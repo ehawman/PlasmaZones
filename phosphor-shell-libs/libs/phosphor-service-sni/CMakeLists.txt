@@ -34,7 +34,7 @@ endif()
 
 include(GenerateExportHeader)
 
-find_package(Qt6 ${PHOSPHORSERVICESNI_QT_MIN} REQUIRED COMPONENTS Core Gui Qml DBus)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml DBus)
 if(CMAKE_PROJECT_NAME STREQUAL "PhosphorServiceSni")
     qt_standard_project_setup()
 endif()
