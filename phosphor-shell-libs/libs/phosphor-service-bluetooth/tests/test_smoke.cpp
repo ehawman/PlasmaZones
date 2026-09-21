@@ -400,7 +400,7 @@ private Q_SLOTS:
 
     void testHostsShareAgentAndReleaseExport()
     {
-        const auto service = QStringLiteral("org.phosphor_works.Test.SharedBluez");
+        const auto service = QStringLiteral("org.phosphor.test.SharedBluez");
         auto first = std::make_unique<BluetoothHost>(QDBusConnection::sessionBus(), service);
         auto second = std::make_unique<BluetoothHost>(QDBusConnection::sessionBus(), service);
         QVERIFY(first->agent());
