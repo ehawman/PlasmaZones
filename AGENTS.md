@@ -271,7 +271,7 @@ data/surface/    — Window/shell decoration packs
 data/curves/     — Animation easing curves
 data/schemas/    — JSON schemas for the bundled data assets
 ```
-Not exhaustive: `scripts/`, `packaging/`, `translations/`, `dbus/`, `icons/` and `extern/` also exist at the top level.
+Not exhaustive: `scripts/`, `packaging/` and `docs/` sit at the root; `plasmazones/translations/`, `plasmazones/dbus/`, `plasmazones/icons/`, `plasmazones/scripts/` (the installed support script) and `phosphor/extern/` live inside their tiers. `phosphor-shell/` also carries its own `icons/` and `scripts/`.
 
 ## Testing
 - Qt Test: `QTEST_MAIN`, `QCOMPARE`, `QVERIFY`
