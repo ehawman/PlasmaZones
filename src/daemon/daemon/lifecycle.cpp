@@ -866,6 +866,7 @@ void Daemon::stop()
         concreteScroll->setScrollingModeResolver({});
         concreteScroll->setAutotileModeResolver({});
         concreteScroll->setCrossSurfaceResolver(nullptr);
+        concreteScroll->setPersistenceDelegate({}, {});
     }
 
     // Sever the snap adaptor's cross-screen reclaim hook BEFORE the engines

@@ -245,10 +245,10 @@ public:
         m_savedPreTileForDesktopMove.remove(windowId);
     }
     void deferWindowRouting(KWin::EffectWindow* window);
-    /// An announce is in flight for the window (see SnapHandler::hasOpenResolveInFlight).
-    bool announceInFlight(const QString& windowId) const
+    /// An announce is in flight (see SnapHandler::hasOpenResolveInFlight).
+    bool announceInFlight(const QString& id) const
     {
-        return m_announceGen.contains(windowId);
+        return m_announceGen.contains(id);
     }
     /// Flags-settle eviction backstop: re-run the structural placement
     /// filters for an already-announced window whose keep-above /
@@ -1640,9 +1640,8 @@ private:
     /// an ERASED map entry reads back as 0 and can never match a captured stamp.
     quint64 m_announceSeq = 0;
     /// Per-window stamp of the newest in-flight announce. Both error arms roll
-    /// back only while their stamp still matches, so an error for announce N-1
-    /// cannot erase the tracking announce N established, and a corpse's error
-    /// arm (entry erased by cleanupAutotileTracking) reads 0 and no-ops.
+    /// back only while their stamp matches, so an error for announce N-1 cannot
+    /// erase announce N's tracking, and a corpse's arm reads 0 and re-inserts nothing.
     QHash<QString, quint64> m_announceGen;
     struct DeferredWindowRoute
     {
