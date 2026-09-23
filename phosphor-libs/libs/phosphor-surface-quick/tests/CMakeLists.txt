@@ -28,4 +28,9 @@ function(phosphorsurfacequick_add_test name)
     phosphor_append_test_environment(${name} "QT_QPA_PLATFORM=offscreen")
 endfunction()
 
-phosphorsurfacequick_add_test(test_surfaceshaderitem)
+phosphorsurface_add_test(test_surfaceuniformprofile)
+phosphorsurface_add_test(test_decorationprofiletree)
+phosphorsurface_add_test(test_surfaceshaderregistry)
+phosphorsurface_add_test(test_surfacechaincompose)
+
+phosphorsurface_add_test(test_surfacethemeresolve)

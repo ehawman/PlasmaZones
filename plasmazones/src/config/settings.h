@@ -1969,48 +1969,27 @@ public:
     PhosphorAnimationShaders::ShaderProfileTree shaderProfileTree() const override;
     void setShaderProfileTree(const PhosphorAnimationShaders::ShaderProfileTree& tree) override;
 
-    /// The committed-baseline shader tree. Reads the ShaderProfileTree key from
-    /// the same committed baseline `isKeyModified()` uses, and applies the
-    /// identical supported-path prune as `shaderProfileTree()` so a
-    /// per-surface Discard/dirty check compares live-vs-committed on equal
-    /// footing. See `committedDecorationProfileTree()` for the sibling rationale.
+    /// Reads the isKeyModified() baseline with shaderProfileTree()'s supported-path
+    /// prune, so per-surface Discard/dirty checks compare equivalent views.
     PhosphorAnimationShaders::ShaderProfileTree committedShaderProfileTree() const override;
 
-    /// String facade for the shaderProfileTreeJson Q_PROPERTY. Routes
-    /// through the existing tree accessors so persistence is identical;
-    /// the Q_PROPERTY entry is purely so the meta-object dirty-tracking
-    /// loop in SettingsController catches it.
+    /// JSON facade for Q_PROPERTY dirty tracking; shares the typed accessors'
+    /// persistence path.
     QString shaderProfileTreeJson() const;
     void setShaderProfileTreeJson(const QString& json);
 
-    // Per-event animation TIMING tree, persisted as one nested JSON entry
-    // under Animations/MotionProfileTree. The timing sibling of
-    // shaderProfileTree above; carried as a raw map because parsing a
-    // PhosphorAnimation::ProfileTree needs a CurveRegistry the config layer
-    // does not own. The JSON-string facade backs the Q_PROPERTY.
-    QVariantMap motionProfileTree() const override;
-    void setMotionProfileTree(const QVariantMap& tree) override;
-    QVariantMap committedMotionProfileTree() const override;
-    QString motionProfileTreeJson() const override;
-    void setMotionProfileTreeJson(const QString& json) override;
-
-    // Per-surface decoration tree (DecorationProfile: shader-pack chain + its
-    // per-pack parameters), persisted under the Decorations group. Typed accessors
-    // mirror shaderProfileTree; the JSON-string facade backs the Q_PROPERTY
-    // above.
+    // Per-surface pack chains and parameters. The Decorations group stores user
+    // edits; runtime seeds are read-side defaults. JSON backs Q_PROPERTY tracking.
+    PhosphorSurfaceShaders::DecorationProfileTree decorationSeedTree() const override;
+    void setDecorationSeedTree(const PhosphorSurfaceShaders::DecorationProfileTree& seeds);
     PhosphorSurfaceShaders::DecorationProfileTree decorationProfileTree() const override;
     void setDecorationProfileTree(const PhosphorSurfaceShaders::DecorationProfileTree& tree) override;
     QString decorationProfileTreeJson() const override;
     void setDecorationProfileTreeJson(const QString& json) override;
 
-    /// The committed-baseline decoration tree — the last-persisted value that
-    /// per-page Discard reverts to and the per-surface decoration dirty check
-    /// compares against. Reads the DecorationProfileTree key from the same
-    /// committed baseline `isKeyModified()` uses, with the identical
-    /// empty→ConfigDefaults fallback as `decorationProfileTree()`, so a
-    /// subtree-scoped Discard sees baseline-vs-current on equal footing. Not on
-    /// ISettings: the committed baseline is a Settings-internal dirty-tracking
-    /// concept, and only SettingsController's per-page kebab consumes it.
+    /// Reads the isKeyModified() baseline with decorationProfileTree()'s runtime
+    /// seeds, so Discard and dirty checks compare equivalent views. Kept off
+    /// ISettings: only SettingsController needs this internal committed snapshot.
     PhosphorSurfaceShaders::DecorationProfileTree committedDecorationProfileTree() const;
 
     // Zone-overlay shader tree (OverlayShaderTree: global baseline +
@@ -2524,14 +2503,10 @@ public:
         return m_announcingPaletteChange;
     }
 
-    /// True while reloadPreservingLocalEdits() (or a composite setter's
-    /// clean-backend refresh, which runs the same body) is announcing values
-    /// adopted from disk. Like a palette change they are not user edits, so
-    /// SettingsController::onSettingsPropertyChanged() must not mark a page
-    /// dirty for them.
-    bool isAnnouncingReload() const
+    /// True only during runtime-default NOTIFY fan-out; this is not a user edit.
+    bool isAnnouncingDecorationSeedChange() const
     {
-        return m_announcingReload;
+        return m_announcingDecorationSeedChange;
     }
 
 Q_SIGNALS:
@@ -2935,14 +2910,8 @@ private:
     // empty sentinel and resolve in their getters, so nothing is written.
     QHash<QString, QVariantMap> m_baseline;
 
-    // Which id-less Workspaces.Named entry of the baseline each id the
-    // settings page stamped replaced: stamped id → that entry's name.
-    // Recorded by setWorkspacesNamedEntries, which still sees the list from
-    // before the stamp, so a rename written together with the stamp cannot
-    // hide the pairing. Re-homed onto disk's names by every preserving
-    // reload's merge (reapplyLocalEdits), and cleared by a full reload and a
-    // successful save, after which no stamp is unsaved.
-    QHash<QString, QString> m_namedEntryStampOrigins;
+    PhosphorSurfaceShaders::DecorationProfileTree m_decorationSeeds = ConfigDefaults::decorationProfileTree();
+    bool m_announcingDecorationSeedChange = false;
 
     // Raised (RAII, via QScopedValueRollback) around eventFilter()'s
     // palette-change NOTIFY fan-out; surfaced through

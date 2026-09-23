@@ -2086,39 +2086,9 @@ public:
         Q_EMIT shaderProfileTreeChanged();
         Q_EMIT settingsChanged();
     }
-    QVariantMap motionProfileTree() const override
+    PhosphorSurfaceShaders::DecorationProfileTree decorationSeedTree() const override
     {
-        return m_motionProfileTree;
-    }
-    void setMotionProfileTree(const QVariantMap& value) override
-    {
-        if (m_motionProfileTree == value) {
-            return;
-        }
-        m_motionProfileTree = value;
-        Q_EMIT motionProfileTreeChanged();
-        Q_EMIT settingsChanged();
-    }
-    QString motionProfileTreeJson() const override
-    {
-        return QString::fromUtf8(
-            QJsonDocument(QJsonObject::fromVariantMap(m_motionProfileTree)).toJson(QJsonDocument::Compact));
-    }
-    void setMotionProfileTreeJson(const QString& json) override
-    {
-        // Guarded like the decoration and overlay facades below. Without the
-        // malformed check, ANY unparseable string silently reset the tree to
-        // empty rather than being ignored, which is neither what production
-        // does nor what a caller passing junk would expect a stub to do.
-        if (json.isEmpty()) {
-            setMotionProfileTree({});
-            return;
-        }
-        const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
-        if (doc.isNull() || !doc.isObject()) {
-            return;
-        }
-        setMotionProfileTree(doc.object().toVariantMap());
+        return ConfigDefaults::decorationProfileTree();
     }
     PhosphorSurfaceShaders::DecorationProfileTree decorationProfileTree() const override
     {
@@ -2143,23 +2113,12 @@ public:
     }
     QString decorationProfileTreeJson() const override
     {
-        // Serialize the SAME tree the typed accessor returns, so the two
-        // accessors stay coherent for any test that reads the JSON facade.
+        // JSON and typed accessors share one tree.
         return QString::fromUtf8(QJsonDocument(decorationProfileTree().toJson()).toJson(QJsonDocument::Compact));
     }
     void setDecorationProfileTreeJson(const QString& json) override
     {
-        // Parse into the SAME tree the typed accessor exposes, so set-then-get round-trips.
-        // Dropping the value made this the one key the effect fetches by SettingProperty
-        // that no stub-backed test could move — while the comment below boasted "real
-        // storage, not no-op setters".
-        // Empty string means "reset to the empty tree", matching the real
-        // Settings facade's handling of "" specifically. It does NOT claim
-        // parity beyond that: see the typed setter's omission note above.
-        if (json.isEmpty()) {
-            setDecorationProfileTree(PhosphorSurfaceShaders::DecorationProfileTree{});
-            return;
-        }
+        // Retain the parsed tree so D-Bus-style set-then-get tests round-trip.
         const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
         if (doc.isNull() || !doc.isObject()) {
             return;

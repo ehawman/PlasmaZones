@@ -227,55 +227,36 @@ public:
     // every other group: ConfigDefaults derives from ConfigKeys).
     // ═══════════════════════════════════════════════════════════════════════════
 
-    // Built-in DecorationProfileTree seed layer, described here because it is too long
-    // to sit on the accessor. `decorationProfileTree()` below is what returns it; the
-    // `///` doc on each accessor is its own. Demoted from `///` deliberately: attached to
-    // the next declaration it documented the wrong one.
-    //
-    // NOT persisted and NOT the
-    // schema default (that is the empty tree — the stored blob holds only
-    // user edits): `Settings::decorationProfileTree()` overlays this tree at
-    // LOWEST precedence on every read via
-    // `DecorationProfileTree::withSeedDefaults`, the same seed model as the
-    // animation motion defaults (PhosphorProfileRegistry's low-precedence
-    // owner tag). A user edit at a seeded path becomes a real override and
-    // wins; clearing that override (per-page Reset) reveals the seed again;
-    // an engaged-but-empty chain keeps the surface explicitly undecorated.
-    //
-    // The decoration tree is the user-applied surface-shader pack stack. Window
-    // border and title-bar appearance are owned by the window rules, not by this
-    // tree, so windows and popups start undecorated until the user engages a
-    // pack (e.g. glow) from the Decoration pages.
-    //
-    // The PopupFrame-based card surfaces are the exception: the OSD ("osd") and
-    // the three PopupFrame popups ("popup.layoutPicker", "popup.zoneSelector",
-    // "popup.cheatsheet") ship a default chain that chromes their cards through the
-    // surface-decoration pipeline rather than PopupFrame's built-in MultiEffect
-    // — a crisp neutral frame-contrast border plus a real, theme-tinted drop
-    // shadow. (Snap-assist is left undecorated: it carries its own anchor, not
-    // PopupFrame, so it has no equivalent card chrome to replace.) These flow
-    // through the same merged tree the Decoration pages edit, so a user can
-    // retune them (a parameters-only retune keeps the seed chain) or clear
-    // them (remove every pack, which persists an explicit empty chain). The border
-    // colour resolves from the theme in OverlayService::applyDecoration
-    // (useThemeNeutral, at frameContrast 0.2) so it tracks light and dark;
-    // edgeSoftness 0.5 keeps the 1px border a crisp hairline. The shadow pack is
-    // a proper drop shadow (offset, edge-feathered so it never cuts off in a
-    // hard rectangle), tinted with the theme background (useThemeTint,
-    // PopupFrame's original glow colour) so the halo tracks light and dark too.
-
-    /// The SCHEMA default for the stored decoration tree, which is the empty tree.
-    /// A fresh config stores nothing, because the seed tree below is overlaid on read
-    /// and never persisted. Here rather than inline in the KeyDef so the schema reads
-    /// through an accessor like every other key, and so the empty-tree spelling has
-    /// one home if the tree's JSON shape ever gains a field.
-    static QVariantMap decorationProfileTreeStoredDefault()
-    {
-        return ::PhosphorSurfaceShaders::DecorationProfileTree().toJson().toVariantMap();
-    }
-
-    /// The SEED tree: the baked-in decoration profiles described at length above,
-    /// overlaid at lowest precedence on every read of the stored tree.
+    /// Built-in DecorationProfileTree seed layer. NOT persisted and NOT the
+    /// schema default (that is the empty tree — the stored blob holds only
+    /// user edits): `Settings::decorationProfileTree()` overlays this tree at
+    /// LOWEST precedence on every read via
+    /// `DecorationProfileTree::withSeedDefaults`, the same seed model as the
+    /// animation motion defaults (PhosphorProfileRegistry's low-precedence
+    /// owner tag). A user edit at a seeded path becomes a real override and
+    /// wins; clearing that override (per-page Reset) reveals the seed again;
+    /// an engaged-but-empty chain keeps the surface explicitly undecorated.
+    ///
+    /// These defaults cover daemon-owned cards. The optional shell application
+    /// adapter adds appearance-derived window and shell defaults at runtime.
+    /// Explicit user profiles remain authoritative over either seed source.
+    ///
+    /// The PopupFrame-based card surfaces are the exception: the OSD ("osd") and
+    /// the three PopupFrame popups ("popup.layoutPicker", "popup.zoneSelector",
+    /// "popup.cheatsheet") ship a default chain that chromes their cards through the
+    /// surface-decoration pipeline rather than PopupFrame's built-in MultiEffect
+    /// — a crisp neutral frame-contrast border plus a real, theme-tinted drop
+    /// shadow. (Snap-assist is left undecorated: it carries its own anchor, not
+    /// PopupFrame, so it has no equivalent card chrome to replace.) These flow
+    /// through the same merged tree the Decoration pages edit, so a user can
+    /// retune them (a parameters-only retune keeps the seed chain) or clear
+    /// them (remove every pack, which persists an explicit empty chain). The border
+    /// colour resolves from the theme in OverlayService::applyDecoration
+    /// (useThemeNeutral, at frameContrast 0.2) so it tracks light and dark;
+    /// edgeSoftness 0.5 keeps the 1px border a crisp hairline. The shadow pack is
+    /// a proper drop shadow (offset, edge-feathered so it never cuts off in a
+    /// hard rectangle), tinted with the theme background (useThemeTint,
+    /// PopupFrame's original glow colour) so the halo tracks light and dark too.
     static ::PhosphorSurfaceShaders::DecorationProfileTree decorationProfileTree()
     {
         // One shared card decoration for every PopupFrame surface — the OSD and
@@ -308,7 +289,7 @@ public:
 
         ::PhosphorSurfaceShaders::DecorationProfileTree tree;
         const ::PhosphorSurfaceShaders::DecorationProfile card = cardDecoration();
-        // Through the accessors, like the shell.* seeds below: these paths are
+        // Through the accessors: these paths are
         // also spelled out in DecorationSupportedPaths.h, and a seed written
         // at a path the tree does not support decorates nothing and says so
         // nowhere.
@@ -317,57 +298,6 @@ public:
         tree.setOverride(::PhosphorSurfaceShaders::decorationPopupZoneSelectorPath(), card);
         tree.setOverride(::PhosphorSurfaceShaders::decorationPopupCheatsheetPath(), card);
 
-#ifdef PLASMAZONES_HAVE_PHOSPHOR_SHELL
-        // The Phosphor shell's chrome (docs/phosphor-shell-design/identity/A1
-        // §2.4): every surface is a decoration host like a window frame, and
-        // the same packs a focused window wears run on the chrome. The bar,
-        // the popouts, the toasts and the picker carry the flowing spectrum
-        // border at 1 px; the OSD band a cyan halo; the lock clock the motes.
-        // The shell.* subtree is baseline-isolated, so these are the only
-        // way a shell surface is decorated until the user edits it.
-        //
-        // Compiled out with the shell (BUILD_PHOSPHOR_SHELL): without it no
-        // surface reads these paths, and seeding them would put a Phosphor
-        // subtree into every config the plain build writes.
-        const auto phosphorBorder = [](int cornerRadius, double flowSpeed) {
-            ::PhosphorSurfaceShaders::DecorationProfile p;
-            p.chain = QStringList{QStringLiteral("border-phosphor")};
-            QVariantMap border;
-            border.insert(QStringLiteral("borderWidth"), 1);
-            border.insert(QStringLiteral("cornerRadius"), cornerRadius);
-            border.insert(QStringLiteral("flowSpeed"), flowSpeed);
-            border.insert(QStringLiteral("gleamStrength"), 0.5);
-            QVariantMap params;
-            params.insert(QStringLiteral("border-phosphor"), border);
-            p.parameters = params;
-            return p;
-        };
-        // Seeded in decorationShellPhosphorLeafPaths() order, which is the
-        // order the tree reports them in.
-        tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorBarPath(), phosphorBorder(0, 0.03));
-        tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorPopoutPath(), phosphorBorder(10, 0.06));
-        {
-            ::PhosphorSurfaceShaders::DecorationProfile osd;
-            osd.chain = QStringList{QStringLiteral("glow")};
-            QVariantMap glow;
-            glow.insert(QStringLiteral("glowStrength"), 0.7);
-            glow.insert(QStringLiteral("glowSize"), 24);
-            glow.insert(QStringLiteral("cornerRadius"), 3);
-            glow.insert(QStringLiteral("glowColor"), QStringLiteral("#ff22d3ee"));
-            glow.insert(QStringLiteral("useThemeTint"), false);
-            QVariantMap params;
-            params.insert(QStringLiteral("glow"), glow);
-            osd.parameters = params;
-            tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorOsdPath(), osd);
-        }
-        tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorNotificationPath(), phosphorBorder(8, 0.06));
-        tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorPickerPath(), phosphorBorder(0, 0.06));
-        {
-            ::PhosphorSurfaceShaders::DecorationProfile lock;
-            lock.chain = QStringList{QStringLiteral("phosphor-motes")};
-            tree.setOverride(::PhosphorSurfaceShaders::decorationShellPhosphorLockPath(), lock);
-        }
-#endif
         return tree;
     }
 
