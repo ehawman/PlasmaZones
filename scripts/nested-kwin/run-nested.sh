@@ -355,6 +355,19 @@ if [ -f "$NEST/daemon.pid" ]; then
         [ -d "/proc/$OLDPID" ] && kill -9 "$OLDPID" 2>/dev/null || true
     fi
 fi
+rm -f "$NEST/env.sh" "$NEST/daemon.pid" "$NEST/daemon.log"
+mkdir -p "$HOME_N/config" "$HOME_N/data" "$HOME_N/cache" "$HOME_N/state"
+# Seed the repository's data packs into the isolated user data home. Without
+# this, the branch binaries still run but registry-backed packs fall through
+# to /usr/share; newly added packs (for example surface/top-rail) then appear
+# as missing in Settings and the nested run is testing the installed data.
+if [ -d "$REPO/data" ]; then
+    mkdir -p "$HOME_N/data/plasmazones"
+    cp -a "$REPO/data/." "$HOME_N/data/plasmazones/"
+fi
+# env.sh carries the session bus address; keep the tree private even when
+# PZ_NESTED_DIR points somewhere world-traversable.
+chmod 700 "$NEST"
 
 # PZ_NESTED_KEEP_STATE keeps the previous run's XDG homes. Any non-empty
 # value, like every other toggle in this script (FORCE, XWAYLAND, VISIBLE):
@@ -485,17 +498,11 @@ export XDG_DATA_HOME="$HOME_N/data"
 export XDG_CACHE_HOME="$HOME_N/cache"
 export XDG_STATE_HOME="$HOME_N/state"
 export QT_QPA_PLATFORM=wayland
-# A nested client has to die with the nested compositor. With reconnection
-# allowed (a host environment that exports this keeps it on), a client whose
-# compositor went away waits for it instead, and a daemon or service from the
-# last session keeps running into the next one's wipe.
-unset QT_WAYLAND_RECONNECT
 # Put the worktree's executable directory first. The daemon launches the
 # settings app and editor by name (and D-Bus activation inherits this
 # environment), so leaving PATH untouched makes those actions silently start
-# the installed system binaries while the daemon and effect themselves run
-# from the build tree. Keep the host PATH after it for non-PlasmaZones
-# helpers.
+# the installed system binaries while the shell/effect themselves use the
+# build tree. Keep the host PATH after it for non-PlasmaZones helpers.
 export PATH="$REPO/$BUILD/bin:${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}"
 # build/bin carries the KWin effect (kwin/effects/plugins/...);
 # build/plugins carries the layer-shell QPA integration
@@ -674,7 +681,21 @@ exec dbus-run-session -- bash -c "
   set -e
   {
     echo \"export DBUS_SESSION_BUS_ADDRESS='\$DBUS_SESSION_BUS_ADDRESS'\"
-    cat '$NEST/env.sh.static'
+    echo \"export WAYLAND_DISPLAY='$PZ_NESTED_SOCKET'\"
+    echo \"export XDG_CONFIG_HOME='$XDG_CONFIG_HOME'\"
+    echo \"export XDG_DATA_HOME='$XDG_DATA_HOME'\"
+    echo \"export XDG_CACHE_HOME='$XDG_CACHE_HOME'\"
+    echo \"export XDG_STATE_HOME='$XDG_STATE_HOME'\"
+    echo \"export XDG_DATA_DIRS='$XDG_DATA_DIRS'\"
+    echo \"export QT_QPA_PLATFORM=wayland\"
+    echo \"export PATH='$PATH'\"
+    echo \"export QT_PLUGIN_PATH='$QT_PLUGIN_PATH'\"
+    echo \"export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1\"
+    echo \"export QT_LOGGING_RULES='$QT_LOGGING_RULES'\"
+    echo \"export QT_FORCE_STDERR_LOGGING=1\"
+    echo \"export PZ_NESTED_DIR='$NEST'\"
+    echo \"export PZ_NESTED_REPO='$REPO'\"
+    echo \"export PZ_NESTED_BUILD='$BUILD'\"
   } > '$NEST/env.sh.tmp'
   mv '$NEST/env.sh.tmp' '$NEST/env.sh'
   # Services this bus activates inherit dbus-daemon's environment, which is
