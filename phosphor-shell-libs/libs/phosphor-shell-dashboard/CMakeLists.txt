@@ -9,7 +9,7 @@
 #               cells in the same grammar; the shell's one scale transition.
 #   Cheatsheet  searchable shortcut reference with mode guides, grouped
 #               keycaps, alternatives, and shared shell appearance.
-#   ShortcutCatalog  the C++ reader behind the sheet: org.phosphor_works.Placement
+#   ShortcutCatalog  the C++ reader behind the sheet: org.plasmazones
 #               .Control.getShortcutsJson plus its shortcutsChanged relay.
 #
 # Themed through phosphor-theme, drawn with the phosphor-shell-widgets
@@ -31,7 +31,7 @@ endif()
 # Dependencies
 # ═══════════════════════════════════════════════════════════════════════════════
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickShapes DBus)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickShapes QuickControls2 DBus)
 
 # The surfaces import Phosphor.Theme (tokens) and Phosphor.Widgets (the
 # miniature and the text atoms). In-tree builds always have the sibling
@@ -111,6 +111,8 @@ qt_add_qml_module(PhosphorShellDashboardQml
         src/phosphorshelldashboard_qml_plugin.cpp
         src/shortcutcatalog.h
         src/shortcutcatalog.cpp
+        src/shortcutreferencemodel.h
+        src/shortcutreferencemodel.cpp
         src/desktopstage.h
         src/desktopstage.cpp
     QML_FILES ${_phosphor_dashboard_qml_files} ${_phosphor_dashboard_js_files}

@@ -118,6 +118,11 @@ Q_SIGNALS:
     void screenGeometryChanged(const QString& screenId);
 
 private Q_SLOTS:
+    void onSettingsChanged()
+    {
+        // Master switches can change capabilities without changing assignments.
+        Q_EMIT layoutChanged(QString());
+    }
     void onScreenGeometryChanged(const QString& screenId)
     {
         Q_EMIT geometryChanged(screenId);
