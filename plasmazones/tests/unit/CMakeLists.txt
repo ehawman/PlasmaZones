@@ -203,7 +203,7 @@ add_executable(test_placement_engine_base core/test_placement_engine_base.cpp)
 # The scroll engine's tracker stub (header-only over PhosphorEngine) drives the
 # shared free-size restore without any engine fixture; PhosphorIdentity for the
 # builders' probe helper.
-target_include_directories(test_placement_engine_base PRIVATE ${CMAKE_SOURCE_DIR}/libs/phosphor-scroll-engine/tests)
+target_include_directories(test_placement_engine_base PRIVATE ${CMAKE_SOURCE_DIR}/phosphor/libs/phosphor-scroll-engine/tests)
 target_link_libraries(test_placement_engine_base PRIVATE Qt6::Test Qt6::Core PhosphorEngine
                                                          PhosphorIdentity::PhosphorIdentity)
 add_test(NAME test_placement_engine_base COMMAND test_placement_engine_base)
@@ -1329,7 +1329,10 @@ add_test(NAME test_wta_rule_context COMMAND test_wta_rule_context)
 add_executable(test_wta_capture_guards dbus/test_wta_capture_guards.cpp
                ${CMAKE_SOURCE_DIR}/phosphor/libs/phosphor-screens/tests/FakePhysicalScreenSource.cpp)
 target_include_directories(test_wta_capture_guards PRIVATE ${CMAKE_SOURCE_DIR}/phosphor/libs/phosphor-screens/tests)
-target_link_libraries(test_wta_capture_guards PRIVATE Qt6::Test Qt6::Core Qt6::DBus plasmazones_core)
+# Links PhosphorScrollEngine directly for the same reason test_wta_routing does:
+# the close-during-hold case constructs a real ScrollEngine.
+target_link_libraries(test_wta_capture_guards PRIVATE Qt6::Test Qt6::Core Qt6::DBus plasmazones_core
+                                                      PhosphorScrollEngine::PhosphorScrollEngine)
 add_test(NAME test_wta_capture_guards COMMAND test_wta_capture_guards)
 
 # WindowTrackingAdaptor windowScreenChanged tests — the stored-screen
