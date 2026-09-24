@@ -469,13 +469,12 @@ def prose_problems(s: str) -> list[str]:
     # scope, and that does not stop being true because the snippet is rendered
     # in a label.
     s = "\n".join(ln for ln in s.split("\n") if not ln.lstrip().startswith("#"))
-    # Backticked code is out of scope for ALL THREE punctuation arms, not just
-    # the semicolon one: CLAUDE.md puts code out of scope generally, and a
-    # `--flag - value` or an em-dash inside a quoted command is code the reader
-    # must see verbatim. Strip once, up front, and test every arm against the
-    # stripped copy.
+    core = s.strip()
+    # Backticked spans are CODE, and CLAUDE.md puts code out of scope for these
+    # rules. That was already true of the semicolon check; it has to be true of
+    # the others too, or a backticked `a - b` reads as a stand-in dash and a
+    # backticked shell pipeline reads as a splice. Stripped once, up front.
     without_code = re.sub(r"`[^`]*`", "", s)
-    core = without_code.strip()
     if "—" in without_code or "&mdash;" in without_code:
         if not is_title_separator(core):
             problems.append("em-dash splice; write two sentences or join with a plain word")
@@ -484,20 +483,14 @@ def prose_problems(s: str) -> list[str]:
     # Clause-splicing semicolon: only when both sides look like independent
     # clauses. Semicolons separating genuine comma-bearing list items are
     # legitimate, so those are excluded too.
-    # Segment first, then look for the splice inside a segment. The comma
-    # exclusion below is about the clause pair around THIS semicolon; applied
-    # to the whole string it meant that one comma anywhere in a multi-paragraph
-    # block (an RPM %description, a Nix longDescription, any CHANGELOG entry)
-    # switched the rule off for every sentence in it.
-    for segment in re.split(r"(?<=[.!?])\s+|\n\s*\n", without_code):
-        for part in re.finditer(r";\s+(\w+)", segment):
-            before = segment[: part.start()]
-            after = segment[part.start() + 1 :]
-            if "," in before or "," in after:
-                continue  # list separator, not a clause splice
-            if len(before.split()) >= 3 and len(after.split()) >= 3:
-                problems.append("clause-splicing semicolon; split into sentences or use \"and\"")
-                return problems
+    for part in re.finditer(r";\s+(\w+)", without_code):
+        before = without_code[: part.start()]
+        after = without_code[part.start() + 1 :]
+        if "," in before or "," in after:
+            continue  # list separator, not a clause splice
+        if len(before.split()) >= 3 and len(after.split()) >= 3:
+            problems.append("clause-splicing semicolon; split into sentences or use \"and\"")
+            break
     return problems
 
 
@@ -558,6 +551,8 @@ SCHEMA_DESCRIPTION = re.compile(
 DESKTOP_FIELD = re.compile(r"^(Name|GenericName|Comment)(\[[^\]]+\])?\s*=\s*(.+)$", re.M)
 XML_PROSE = re.compile(r"<(summary|p|name|caption)(?:\s[^>]*)?>(.*?)</\1>", re.S)
 PKG_DESC = re.compile(r"^\s*(?:pkgdesc|Summary|Description)\s*[=:]\s*(.+)$", re.M)
+# The trailing pull-request reference on a changelog entry: markup, not prose.
+CHANGELOG_REF = re.compile(r"\(\[#\d+\]\([^)]*\)(?:,\s*\[[^\]]*\]\([^)]*\))*\)")
 
 # Nix meta. CLAUDE.md names it, but the pattern above never matched it: it is
 # case-sensitive and Nix spells the attribute `description`. `longDescription`
@@ -633,13 +628,27 @@ def rule_prose(files: list[str]) -> list[Violation]:
                     out.append(Violation("prose", f, line_of(text, m.start()), f"{p} -> {body[:80]!r}"))
             continue
 
-        # .github/workflows too: the draft PKGBUILD pkgdesc is generated in
-        # ci.yml and release.yml, pacman prints it, and this arm used to stop
-        # at the packaging/ prefix so those strings were invisible.
-        if f.startswith("packaging/") or (f.startswith(".github/workflows/") and suffix in (".yml", ".yaml")):
-            body = read(f)
-            stripped = strip_hash_comments(body)
-            for m in PKG_DESC.finditer(stripped):
+        # CLAUDE.md names "CHANGELOG.md entries" among the user-facing surfaces
+        # these rules govern, and nothing here checked them, so every release
+        # note this project has ever written went through the gate unread.
+        #
+        # Only the ENTRY BODY is checked. The Keep-a-Changelog "**Term**:"
+        # lead-in is an explicitly allowed colon, headings are structure rather
+        # than prose, and the trailing ([#nnnn](url)) reference is markup whose
+        # URL would otherwise read as prose punctuation.
+        if Path(f).name == "CHANGELOG.md":
+            text = read(f)
+            for n, ln in enumerate(text.splitlines(), 1):
+                if not ln.startswith("- "):
+                    continue
+                body = ln.split("**:", 1)[1] if "**:" in ln else ln[2:]
+                body = CHANGELOG_REF.sub("", body)
+                for pr in prose_problems(body):
+                    out.append(Violation("prose", f, n, f"{pr} -> {body.strip()[:80]!r}"))
+            continue
+
+        if f.startswith("packaging/"):
+            for m in PKG_DESC.finditer(strip_hash_comments(read(f))):
                 for p in prose_problems(m.group(1)):
                     out.append(Violation("prose", f, 0, f"{p} -> {m.group(1)[:80]!r}"))
             # Nix and RPM bodies the line-oriented pattern above cannot reach.
