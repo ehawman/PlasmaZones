@@ -28,7 +28,7 @@ Exit status is 1 if any violation was found, 0 otherwise.
 from __future__ import annotations
 
 import argparse
-import codecs
+import fnmatch
 import json
 import re
 import string
@@ -95,7 +95,7 @@ def strip_c_comments(text: str) -> str:
     """Blank out // and /* */ comments, preserving line structure and offsets.
 
     Rules that look for a construct in *code* must not fire on prose in a
-    comment. Three of the six rules here produced nothing but comment hits
+    comment. Three of the rules here produced nothing but comment hits
     before this was added, so it is load-bearing rather than defensive.
 
     String literals are preserved, because several rules need to inspect them;
@@ -682,96 +682,142 @@ def rule_prose(files: list[str]) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------
-# Rule: js-pragma
+# Rule: dep5
 # --------------------------------------------------------------------------
 
-# qt_add_qml_module writes a qmldir entry for every .js whose basename starts
-# uppercase, and for those it checks that the file declares itself a shared
-# library:
+# The Debian DEP-5 file tells every downstream redistributor what each shipped
+# file's license is. Nothing kept it honest, so it drifted: it declared 165
+# LGPL shader-pack files as GPL-3, which defeats the whole reason those trees
+# are LGPL. Reconciling it once fixes today and nothing else, because the next
+# pack added under data/ breaks it again silently. This rule is the ratchet.
 #
-#     file(STRINGS ${qml_file_src} pragma_library
-#          REGEX "^\.pragma library$" LIMIT_COUNT 1 LIMIT_INPUT 128)
-#
-# (Qt6QmlMacros.cmake). Only the first 128 BYTES are searched. Push
-# `.pragma library` past that and Qt emits an AUTHOR_WARNING saying the file
-# will be re-evaluated in every importing document. The file still behaves as
-# a library, so the warning is false, but it is indistinguishable from a real
-# one and there is no way to silence it short of moving the line back.
-#
-# This is worth a gate rather than a comment because the margin is thin and
-# shared: two SPDX lines plus a blank put the pragma at byte ~105 in most of
-# these files, leaving around twenty bytes. One more header line, or a longer
-# licence identifier applied tree-wide, would trip every one of them at once
-# and the failure would arrive as a wall of warnings from files nobody edited.
-JS_PRAGMA_WINDOW = 128
-JS_PRAGMA = b".pragma library"
+# It reads only the file HEAD, like the license rule, so SPDX text appearing in
+# a string literal or in a contributing guide's example is not mistaken for a
+# header.
+DEP5 = REPO / "packaging" / "debian" / "copyright"
+DEP5_HEAD_LINES = 8
 
 
-def rule_js_pragma(files: list[str]) -> list[Violation]:
+def dep5_head(rel: str) -> str | None:
+    """The first DEP5_HEAD_LINES lines, or None for anything without a readable
+    text head. This rule is the one that walks EVERY tracked path rather than a
+    suffix-filtered subset, so it meets what the others never see: the symlinked
+    skill directories under .agents/, and binary assets. Reading a bounded slice
+    also keeps a whole-tree run cheap."""
+    p = REPO / rel
+    try:
+        if not p.is_file():
+            return None
+        with p.open("rb") as fh:
+            raw = fh.read(4096)
+    except OSError:
+        return None
+    if b"\0" in raw:
+        return None
+    return "\n".join(raw.decode("utf-8", errors="replace").split("\n")[:DEP5_HEAD_LINES])
+
+
+def parse_dep5() -> list[dict]:
+    """The Files stanzas in declaration order. DEP-5 resolution is last-match-wins."""
+    stanzas: list[dict] = []
+    cur: dict | None = None
+    field: str | None = None
+    for raw in DEP5.read_text(encoding="utf-8").split("\n"):
+        line = raw.rstrip()
+        if line.startswith("#"):
+            continue
+        if not line.strip():
+            if cur and cur["files"]:
+                stanzas.append(cur)
+            cur, field = None, None
+            continue
+        m = re.match(r"^(\S+):\s*(.*)$", line)
+        if m:
+            key, val = m.group(1).lower(), m.group(2).strip()
+            if key == "files":
+                cur = {"files": [val] if val else [], "copyright": [], "license": ""}
+                field = "files"
+            elif cur is not None and key == "copyright":
+                if val:
+                    cur["copyright"].append(val)
+                field = "copyright"
+            elif cur is not None and key == "license":
+                cur["license"] = val
+                field = "license"
+            else:
+                field = None
+        elif line.startswith((" ", "\t")) and cur is not None and field in ("files", "copyright"):
+            cur[field].append(line.strip())
+    if cur and cur["files"]:
+        stanzas.append(cur)
+    return stanzas
+
+
+def dep5_stanza_for(rel: str, stanzas: list[dict]) -> tuple[dict, str] | tuple[None, None]:
+    """Last matching stanza wins. DEP-5 globs: * spans any run of characters,
+    including '/', which is why fnmatch is right here and Path.match is not.
+
+    Returns the pattern that matched alongside the stanza, not just the stanza's
+    first pattern: a stanza that lists eight paths would otherwise point the
+    reader at the wrong one."""
+    hit: tuple[dict, str] | tuple[None, None] = (None, None)
+    for s in stanzas:
+        for pat in s["files"]:
+            if fnmatch.fnmatchcase(rel, pat):
+                hit = (s, pat)
+                break
+    return hit
+
+
+def rule_dep5(files: list[str]) -> list[Violation]:
+    if not DEP5.exists():
+        return []
+    stanzas = parse_dep5()
+    if not stanzas:
+        return [Violation("dep5", str(DEP5.relative_to(REPO)), 0, "no Files stanza parsed")]
+
+    # Editing the DEP-5 file can break any file in the tree, not only the ones
+    # staged beside it, so that edit widens the check to everything.
+    targets = tracked_files() if str(DEP5.relative_to(REPO)) in files else files
+
     out = []
-    for f in files:
-        name = Path(f).name
-        # Mirrors Qt's own guards, which are narrower than they look:
-        #   - lowercase basenames get no qmldir entry, so Qt never checks them;
-        #   - the gate is `qml_file_ext STREQUAL ".js"`, and CMake's EXT for
-        #     Foo.bar.js is ".bar.js", so a multi-dot name is skipped there
-        #     while Path.suffix would still say ".js";
-        #   - Qt's MATCHES "^[A-Z]" is ASCII, while str.isupper() is Unicode,
-        #     so "Ärger.js" would be flagged here and skipped by Qt.
-        # Neither multi-dot nor non-ASCII-initial .js exists in the tree today;
-        # matching Qt exactly keeps it that way if one ever lands.
-        #
-        # NOT modelled: QT_QML_SKIP_QMLDIR_ENTRY. Qt runs the pragma check only
-        # when that source-file property is unset, and plasmazones/src/
-        # CMakeLists.txt sets it TRUE on editor/qml/ColorUtils.js, which Qt
-        # therefore never inspects. Parsing CMake to learn that is not worth it
-        # for one file, so the rule is stricter than Qt there by design.
-        if name.count(".") != 1 or not name.endswith(".js"):
+    for f in targets:
+        head = dep5_head(f)
+        if head is None:
             continue
-        if name[:1] not in string.ascii_uppercase:
+        m = re.search(r"SPDX-License-Identifier:\s*([A-Za-z0-9.+-]+)", head)
+        if not m:
             continue
-        try:
-            whole = (REPO / f).read_bytes()
-        except OSError:
+        got = m.group(1)
+        s, pat = dep5_stanza_for(f, stanzas)
+        if s is None:
+            out.append(Violation("dep5", f, 0, "no Files stanza in packaging/debian/copyright matches this path"))
             continue
-        # CMake's file(STRINGS) strips a UTF-8 BOM before matching, so a BOM'd
-        # file satisfies Qt. Strip it here too, and offset the byte figures
-        # back so they still describe the real file.
-        bom = len(codecs.BOM_UTF8) if whole.startswith(codecs.BOM_UTF8) else 0
-        body = whole[bom:]
-        # Anchored per line, like Qt's regex: a `.pragma library` sitting
-        # inside a comment or trailing another statement is not what CMake
-        # matches, so it must not satisfy this rule either.
-        # The window is measured from byte 0 of the FILE, and LIMIT_INPUT counts
-        # the BOM against it, so the usable budget shrinks by the BOM's length.
-        # Slicing body[:128] would hand back the three bytes the BOM already
-        # spent and pass a file CMake rejects.
-        head = body[: JS_PRAGMA_WINDOW - bom]
-        if any(ln.strip(b"\r") == JS_PRAGMA for ln in head.split(b"\n")):
-            continue
-        idx = body.find(JS_PRAGMA)
-        if idx < 0:
-            out.append(Violation("js-pragma", f, 0,
-                                 "no '.pragma library'; Qt will warn that this file is re-evaluated "
-                                 "per importing document (rename it lowercase if that is intended)"))
-            continue
-        # Count newlines in BYTES. line_of() counts characters, so handing it a
-        # byte offset misreports the line for any file with multibyte UTF-8
-        # above the pragma.
-        line = body.count(b"\n", 0, idx) + 1
-        end = bom + idx + len(JS_PRAGMA)
-        if end > JS_PRAGMA_WINDOW:
-            out.append(Violation("js-pragma", f, line,
-                                 f"'.pragma library' ends at byte {end}, past Qt's "
-                                 f"{JS_PRAGMA_WINDOW}-byte window; move it above the description"))
-        else:
-            # Inside the window, so the only way the line scan missed it is
-            # that it is not alone on its own line. Saying "past the window"
-            # here would send the reader to move a line already in the right
-            # place.
-            out.append(Violation("js-pragma", f, line,
-                                 "'.pragma library' is present but not alone on its own line; "
-                                 "Qt matches the anchored regex ^\\.pragma library$"))
+        if s["license"] != got:
+            out.append(
+                Violation(
+                    "dep5",
+                    f,
+                    line_of(head, m.start()),
+                    f"header says {got}, but packaging/debian/copyright declares {s['license']} "
+                    f"for it (matched by 'Files: {pat}')",
+                )
+            )
+        blob = " ".join(s["copyright"])
+        for holder in re.findall(r"SPDX-FileCopyrightText:\s*(.+)", head):
+            # Drop the comment syntax the header sits inside, then compare on
+            # the name alone: the stanza spells fuddlesworth with an address.
+            name = re.sub(r"\s*(-->|\*/|\",?)\s*$", "", holder.strip()).split("<")[0].strip()
+            if name and name not in blob:
+                out.append(
+                    Violation(
+                        "dep5",
+                        f,
+                        0,
+                        f"copyright holder {name!r} is not named in the matching "
+                        f"packaging/debian/copyright stanza ('Files: {pat}')",
+                    )
+                )
     return out
 
 
@@ -786,7 +832,7 @@ RULES = {
     "i18n-cpp": (rule_i18n_cpp, "C++ uses PhosphorI18n::tr(), never i18n()/KLocalizedString"),
     "config-keys": (rule_config_keys, "config group/key strings go through ConfigDefaults:: accessors"),
     "prose": (rule_prose, "user-facing strings carry no em-dash splice, clause semicolon or spaced hyphen"),
-    "js-pragma": (rule_js_pragma, f"QML .js libraries declare '.pragma library' in Qt's first {JS_PRAGMA_WINDOW} bytes"),
+    "dep5": (rule_dep5, "packaging/debian/copyright declares each file's real license and holders"),
 }
 
 
