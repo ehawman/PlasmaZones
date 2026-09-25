@@ -6,14 +6,11 @@
 // scoping the file already relies on.
 pragma ComponentBehavior: Bound
 
-// PlasmaZones 1.0 is registered IMPERATIVELY by each host process
-// (qmlRegisterType<SurfaceShaderItem>), not by a QML module, so a host that
-// instantiates this type must do that registration first or every stage
-// fails with "SurfaceShaderItem is not a type". The daemon and the settings
-// app both do, as does the shell (src/shell/main.cpp). The editor and the KCM
-// register NEITHER item type, so either would need this registration before
-// using this component. See src/settings/main.cpp for the shape of it.
-import PlasmaZones 1.0
+// SurfaceShaderItem comes from this file's own module (org.phosphor.surface),
+// so a host that links the module's plugin gets both this host and its stage
+// type together. The self-import is what makes the stage type resolve when
+// this file is loaded from the module.
+import org.phosphor.surface
 import QtQuick
 import QtQuick.Window
 
@@ -70,12 +67,9 @@ import QtQuick.Window
  *
  * ## Lifecycle
  *
- * The host slot passes the loaded content root as `contentItem` and the
- * C++-resolved decoration props. The slots that declare a decorationChain live in
- * PassiveOverlayShell.qml and PassiveOverlayModalSlots.qml, with two further hosts
- * outside the overlay shell: the settings app's DecorationChainPreview and the
- * example shell's chrome. No count is quoted, because it drifts. When
- * `decorationChain` is empty (no pack
+ * The host slot (an OSD, popup or chrome slot in whichever application mounts
+ * this component) passes the loaded content root as `contentItem` and the
+ * C++-resolved decoration props. When `decorationChain` is empty (no pack
  * resolves for this surface path) the component is inert: the capture/shader
  * items don't activate and the card draws normally with its native
  * square-cornered chrome.
@@ -462,8 +456,8 @@ Item {
         x: offscreenCoord
         y: offscreenCoord
         // MUST stay visible: SurfaceAnimator's rationale
-        // (surfaceanimator_shaderattach.cpp:389-393, not surfaceanimator.cpp,
-        // which is only 484 lines long) is that visible:false (and opacity:0)
+        // (phosphor-animation's
+        // surfaceanimator_shaderattach.cpp, NOT surfaceanimator.cpp) is that visible:false (and opacity:0)
         // suppress updatePaintNode
         // and therefore the FBO render — starving the shader's uTexture0. The
         // off-screen park above is what hides it; Qt keeps processing it there.

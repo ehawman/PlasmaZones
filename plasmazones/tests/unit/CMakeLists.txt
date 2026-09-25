@@ -818,7 +818,13 @@ target_compile_definitions(test_whatsnew_data PRIVATE "P_SOURCE_DIR=\"${CMAKE_SO
 # This target reads the committed schemas and compares each published bound to
 # its constant. Header-only contracts, so it links nothing.
 p_add_test(test_shader_schema_bounds data/test_shader_schema_bounds.cpp)
-target_compile_definitions(test_shader_schema_bounds PRIVATE "P_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\"")
+# The four shader-family metadata schemas live in the phosphor-libs tier, not
+# beside the plasmazones ones: phosphor-animation and phosphor-shaders compile
+# them into Qt resources, so they sit with the libraries that consume them. Its
+# own define, not a hop off P_SOURCE_DIR, so a later move fails the configure
+# instead of emptying every QJsonObject this test reads.
+target_compile_definitions(test_shader_schema_bounds PRIVATE
+    "P_SHADER_SCHEMA_DIR=\"${CMAKE_SOURCE_DIR}/phosphor-libs/data/schemas\"")
 
 p_add_test(test_layoutmanager_assignment core/layout/test_layoutmanager_assignment.cpp)
 # The AssignmentEntry-shape half of the suite above, split off at its P6 banner
@@ -2492,11 +2498,11 @@ add_test(NAME test_decoration_manager COMMAND test_decoration_manager)
 # gates, which fail instead: the gates are what must never silently lose
 # coverage, while these targets are also a developer's inner-loop tests.
 set(_pack_validator_arms
-    ${CMAKE_SOURCE_DIR}/src/shadervalidate/packvalidator_overlay.cpp
-    ${CMAKE_SOURCE_DIR}/src/shadervalidate/packvalidator_animation.cpp
-    ${CMAKE_SOURCE_DIR}/src/shadervalidate/packvalidator_surface.cpp
-    ${CMAKE_SOURCE_DIR}/src/shadervalidate/packvalidator_pointer.cpp
-    ${CMAKE_SOURCE_DIR}/src/shadervalidate/packvalidatorcommon.cpp)
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/shadervalidate/packvalidator_overlay.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/shadervalidate/packvalidator_animation.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/shadervalidate/packvalidator_surface.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/shadervalidate/packvalidator_pointer.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/shadervalidate/packvalidatorcommon.cpp)
 foreach(_pv_test IN ITEMS test_pack_validators test_pack_validator_presets test_pointer_pack_validator
                           test_surface_pack_validator test_surface_pack_lints test_animation_pack_bakes
                           test_pack_model_detection)

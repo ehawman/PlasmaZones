@@ -361,9 +361,9 @@ QStringList shaderIncludePaths()
     }
     // No explicit /usr/share entry: GenericDataLocation already ends with the
     // XDG_DATA_DIRS list, which includes it on a normal system.
-    // No libs/phosphor-*/shaders entry. There used to be one naming
-    // "libs/phosphor-rendering/shaders", which has never existed, so it
-    // resolved nothing in any invocation. libs/phosphor-shaders/shaders was
+    // No phosphor-libs/libs/phosphor-*/shaders entry. There used to be one naming
+    // "phosphor-rendering/shaders", which has never existed, so it resolved
+    // nothing in any invocation. phosphor-libs/libs/phosphor-shaders/shaders was
     // the only real candidate and it is gone: nothing could #include it, and
     // adding it here would have made the preview search a path the runtime
     // does not, against a BASE common.glsl that is a different file from the

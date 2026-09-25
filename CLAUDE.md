@@ -222,9 +222,16 @@ ctest --test-dir build --output-on-failure
 # inspection: SPDX headers, the GPL-3 app / LGPL-2.1 libs split, the file-size
 # ceiling (growth-only, baselined in scripts/oversize-baseline.json),
 # PhosphorI18n::tr() over i18n() in C++, ConfigDefaults:: accessors over inline
-# config paths, the plain-prose rules on user-facing strings, and that
-# packaging/debian/copyright still declares every file's real license and
-# copyright holders. Stdlib only.
+# config paths, `.pragma library` inside Qt's 128-byte window in QML .js
+# libraries (see QML Style), the plain-prose rules on the user-facing strings it
+# can reach, and that packaging/debian/copyright still declares every file's real
+# license and copyright holders. Stdlib only.
+#
+# The prose rule reaches data JSON, tr()/i18n(), settings-schema descriptions,
+# .desktop, AppStream, packaging, .github/workflows/*.yml (through the pkgdesc
+# arm) and algorithm .luau. It does NOT reach
+# CHANGELOG.md entries or icon SVG <desc>, which are in the rule below but
+# stay review-only.
 # Also runs on pre-commit (staged files) and in CI (whole tree).
 python3 scripts/check-conventions.py
 python3 scripts/check-conventions.py --list-rules
