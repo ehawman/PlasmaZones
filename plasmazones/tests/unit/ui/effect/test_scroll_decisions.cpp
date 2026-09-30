@@ -9,11 +9,8 @@
 // guards, how it puts a window back and where it re-seats one, the
 // compositor-claim release table (which claim answers to which exit scope,
 // the teardown ordering rule, and the retain-on-fullscreen-skip policy), the
-// size-continuity carry-forward table, the engine-flip screen set, the
-// wire screen-list filter, the maximize-membership and claimed-press answers,
-// the view-carried origin, the passive float scope, the user Monocle
-// unmaximize read, the restore-rect output check and the KWin move off a
-// strip. Same header-only reach as
+// size-continuity carry-forward table, and which commits are reported to the
+// engine as a client's answer to its column. Same header-only reach as
 // test_anchor_uniforms:
 // kwin-effect has no linkable test target, so the pure halves are extracted
 // into a header this test includes directly.
@@ -624,204 +621,49 @@ private Q_SLOTS:
         QCOMPARE(mayCarryCommittedSize(declaredRect, columnAnswered, committed, column), carries);
     }
 
-    // The engine flip inside the tiling union (F231, F286, F1004): only a
-    // screen that stays in the union while it changes engine is re-announced.
-    void engineFlip_autotileToScrolling()
+    // Which commits reach the engine as the client's answer to its column.
+    // The rows that matter most are the unsettled ones: a frame from a
+    // configure the client acked late must never be passed off as the answer
+    // to the newest offer, or the engine widens a column to a size the client
+    // is on its way out of.
+    void committedSizeReportTable_data()
     {
-        const QSet<QString> s{QStringLiteral("S")};
-        QCOMPARE(engineFlipScreens({}, s, s, false, {}), s);
-    }
-    void engineFlip_scrollingToAutotile()
-    {
-        const QSet<QString> s{QStringLiteral("S")};
-        QCOMPARE(engineFlipScreens(s, {}, s, false, s), s);
-    }
-    void engineFlip_scrollingToSnapping()
-    {
-        const QSet<QString> s{QStringLiteral("S")};
-        QVERIFY(engineFlipScreens(s, {}, s, false, {}).isEmpty());
-    }
-    void engineFlip_contextSwitchFlipsNothing()
-    {
-        const QSet<QString> s{QStringLiteral("S")};
-        QVERIFY(engineFlipScreens(s, {}, s, true, s).isEmpty());
-        QVERIFY(engineFlipScreens({}, s, s, true, {}).isEmpty());
-    }
-    void engineFlip_snappingToScrollingIsNotManaged()
-    {
-        const QSet<QString> s{QStringLiteral("S")};
-        QVERIFY(engineFlipScreens({}, s, {}, false, {}).isEmpty());
+        QTest::addColumn<bool>("settled");
+        QTest::addColumn<QSize>("offered");
+        QTest::addColumn<QSize>("committed");
+        QTest::addColumn<bool>("vertical");
+        QTest::addColumn<bool>("reports");
+
+        const QSize column(1908, 2052);
+        // The shape that prompted this: wider along a horizontal strip, a
+        // little short across it.
+        QTest::newRow("wider along the strip") << true << column << QSize(2880, 1948) << false << true;
+        QTest::newRow("narrower along the strip") << true << column << QSize(1500, 2052) << false << true;
+        QTest::newRow("unsettled wider") << false << column << QSize(2880, 1948) << false << false;
+        QTest::newRow("unsettled narrower") << false << column << QSize(1500, 2052) << false << false;
+        // Across the strip only: the commit path already centres it, and
+        // reporting would send the engine a no-op on every placement.
+        QTest::newRow("cross only, horizontal strip") << true << column << QSize(1908, 1948) << false << false;
+        QTest::newRow("matches the offer") << true << column << column << false << false;
+        // The axis decides which dimension is the main one. The same pair
+        // that is cross-only on a horizontal strip is a main-axis answer on a
+        // vertical one, and the other way round.
+        QTest::newRow("cross only, vertical strip") << true << column << QSize(2880, 2052) << true << false;
+        QTest::newRow("taller along a vertical strip") << true << column << QSize(1908, 2400) << true << true;
+        // Degenerate sizes carry no answer (a mid-unmap commit, a column not
+        // yet known).
+        QTest::newRow("empty commit") << true << column << QSize(0, 0) << false << false;
+        QTest::newRow("empty offer") << true << QSize() << QSize(2880, 1948) << false << false;
     }
 
-    // The scrolling-set boundary (F359): an empty wire id is dropped, and the
-    // rest collapse to a set.
-    void nonEmptyIdSet_dropsEmpty()
+    void committedSizeReportTable()
     {
-        const QStringList ids{QStringLiteral("A"), QString(), QStringLiteral("A"), QStringLiteral("B")};
-        QCOMPARE(nonEmptyIdSet(ids), (QSet<QString>{QStringLiteral("A"), QStringLiteral("B")}));
-    }
-    void nonEmptyIdSet_allEmpty()
-    {
-        QVERIFY(nonEmptyIdSet(QStringList{QString()}).isEmpty());
-    }
-
-    // A maximize Apply arm takes the claim only for a window KWin will
-    // maximize, or one already held at MaximizeFull (F680). The arms used to
-    // take it unconditionally.
-    void takesMaximizeMembership_refusedNotMaximized_false()
-    {
-        QVERIFY(!takesMaximizeMembership(/*maximizable=*/false, /*alreadyFull=*/false));
-    }
-    void takesMaximizeMembership_alreadyFull_true()
-    {
-        QVERIFY(takesMaximizeMembership(/*maximizable=*/false, /*alreadyFull=*/true));
-    }
-    void takesMaximizeMembership_maximizable_true()
-    {
-        QVERIFY(takesMaximizeMembership(/*maximizable=*/true, /*alreadyFull=*/false));
-    }
-
-    // The answer to a claimed titlebar maximize finds KWin already maximized
-    // and writes no bit; it still anchors at the press (F989).
-    void answersClaimedPress_maximizeAnswer()
-    {
-        QVERIFY(answersClaimedPress(MaximizeAction::Apply, /*kwinMaximized=*/true, /*markerLive=*/true));
-    }
-    // The answer to a claimed restore finds KWin already restored, and rides placeOut.
-    void answersClaimedPress_restoreAnswer()
-    {
-        QVERIFY(answersClaimedPress(MaximizeAction::Release, /*kwinMaximized=*/false, /*markerLive=*/true));
-    }
-    // An Apply that writes the bit itself (the shortcut path) or a Release that
-    // writes it back is not the answer to a claimed press, and leaves the marker.
-    void answersClaimedPress_armThatWritesIsNot()
-    {
-        QVERIFY(!answersClaimedPress(MaximizeAction::Apply, /*kwinMaximized=*/false, /*markerLive=*/true));
-        QVERIFY(!answersClaimedPress(MaximizeAction::Release, /*kwinMaximized=*/true, /*markerLive=*/true));
-        QVERIFY(!answersClaimedPress(MaximizeAction::None, /*kwinMaximized=*/true, /*markerLive=*/true));
-    }
-    // The answer to a claimed press owes its leg even when KWin's flip already
-    // commanded the batch's rect (F989): maximize from the column, restore from
-    // the maximize area.
-    void claimedPressOwesLeg_atTargetStillAnimates()
-    {
-        QVERIFY(claimedPressOwesLeg(true, QRectF(8, 8, 500, 752), QRect(0, 0, 1024, 768)));
-        QVERIFY(claimedPressOwesLeg(true, QRectF(0, 0, 1024, 768), QRect(8, 8, 500, 752)));
-    }
-    // Any other apply at its target stays a no-op, and so does one with no
-    // departure of its own.
-    void claimedPressOwesLeg_otherwiseNoOp()
-    {
-        QVERIFY(!claimedPressOwesLeg(false, QRectF(8, 8, 500, 752), QRect(0, 0, 1024, 768)));
-        QVERIFY(!claimedPressOwesLeg(true, QRectF(0, 0, 1024, 768), QRect(0, 0, 1024, 768)));
-        QVERIFY(!claimedPressOwesLeg(true, QRectF(), QRect(0, 0, 1024, 768)));
-    }
-    // A view-carried leg starts a view delta behind where it should first
-    // paint, along the strip's axis only: the X11 maximize of the second column
-    // (the view slides 508) departs from the column the press left, 516,8,
-    // and paints there on its first frame (F989).
-    void viewCarriedOrigin_horizontalBacksOutX()
-    {
-        QCOMPARE(viewCarriedOrigin(QRectF(516, 8, 500, 752), 508, /*vertical=*/false), QRect(8, 8, 500, 752));
-    }
-    void viewCarriedOrigin_verticalBacksOutY()
-    {
-        QCOMPARE(viewCarriedOrigin(QRectF(8, 516, 752, 500), 508, /*vertical=*/true), QRect(8, 8, 752, 500));
-    }
-    // Rounded, so sub-pixel residue makes no leg of a pure scroll.
-    void viewCarriedOrigin_roundsResidue()
-    {
-        QCOMPARE(viewCarriedOrigin(QRectF(516.4, 7.6, 499.6, 752.4), 0, false), QRect(516, 8, 500, 752));
-    }
-    // No live marker: the effect-restart adopt (Apply over a held bit) is no press.
-    void answersClaimedPress_noMarkerIsNot()
-    {
-        QVERIFY(!answersClaimedPress(MaximizeAction::Apply, /*kwinMaximized=*/true, /*markerLive=*/false));
-    }
-
-    // The passive float channel on a scrolling screen releases every claim,
-    // monocle included: no strip batch owns a monocle membership (F723).
-    void passiveFloatScope_scrollingReleasesMonocle()
-    {
-        const ClaimScope scope = passiveFloatScope(/*onScrollingScreen=*/true);
-        QCOMPARE(static_cast<int>(scope), static_cast<int>(ClaimScope::StripExit));
-        QVERIFY(claimReleasesOn(Claim::MonocleMaximize, scope));
-        QVERIFY(claimReleasesOn(Claim::WindowedFullscreen, scope));
-        QVERIFY(claimReleasesOn(Claim::MaximizedToEdges, scope));
-    }
-    // Off a strip the autotile monocle batch owns the membership, so the
-    // passive float leaves it (the PassiveFloat blank stays).
-    void passiveFloatScope_autotileKeepsMonocle()
-    {
-        const ClaimScope scope = passiveFloatScope(/*onScrollingScreen=*/false);
-        QCOMPARE(static_cast<int>(scope), static_cast<int>(ClaimScope::PassiveFloat));
-        QVERIFY(!claimReleasesOn(Claim::MonocleMaximize, scope));
-        QVERIFY(claimReleasesOn(Claim::WindowedFullscreen, scope));
-        QVERIFY(claimReleasesOn(Claim::MaximizedToEdges, scope));
-    }
-
-    // A Restore commit while KWin still holds the Full request is the late ack
-    // of a superseded configure, not the user (F1013).
-    void userMonocleUnmaximize_supersededRestoreAck_false()
-    {
-        QVERIFY(!isUserMonocleUnmaximize(/*committedH=*/false, /*committedV=*/false, /*requestedFull=*/true));
-    }
-    void userMonocleUnmaximize_restoreRequested_true()
-    {
-        QVERIFY(isUserMonocleUnmaximize(/*committedH=*/false, /*committedV=*/false, /*requestedFull=*/false));
-    }
-    void userMonocleUnmaximize_axisStillMaximized_false()
-    {
-        QVERIFY(!isUserMonocleUnmaximize(/*committedH=*/true, /*committedV=*/false, /*requestedFull=*/false));
-    }
-
-    // A monocle member's restore rect must lead back onto its stack's output
-    // (F1011): one left on the strip's monitor is re-seated.
-    void restoreRectOnOutput_onTheOutput_true()
-    {
-        QVERIFY(restoreRectOnOutput(QRectF(1928, 8, 500, 752), QRectF(1920, 0, 1920, 1080)));
-    }
-    void restoreRectOnOutput_otherOutput_false()
-    {
-        QVERIFY(!restoreRectOnOutput(QRectF(8, 8, 500, 752), QRectF(1920, 0, 1920, 1080)));
-    }
-    void restoreRectOnOutput_invalid_false()
-    {
-        QVERIFY(!restoreRectOnOutput(QRectF(), QRectF(0, 0, 1920, 1080)));
-    }
-
-    // KWin's own Move to Screen of a strip tile is a real move; the engine's
-    // handoffs, a parked column, a drag and a straddling column are not (F738).
-    void kwinMoveOffStrip_frameOnAnotherOutput_true()
-    {
-        QVERIFY(isKWinMoveOffStrip(QRectF(1928, 8, 500, 752), QRectF(0, 0, 1920, 1080), /*markerArmed=*/false,
-                                   /*parked=*/false, /*userMove=*/false));
-    }
-    void kwinMoveOffStrip_engineHandoff_false()
-    {
-        QVERIFY(!isKWinMoveOffStrip(QRectF(1928, 8, 500, 752), QRectF(0, 0, 1920, 1080), /*markerArmed=*/true,
-                                    /*parked=*/false, /*userMove=*/false));
-    }
-    void kwinMoveOffStrip_parkedColumn_false()
-    {
-        QVERIFY(!isKWinMoveOffStrip(QRectF(1928, 8, 500, 752), QRectF(0, 0, 1920, 1080), /*markerArmed=*/false,
-                                    /*parked=*/true, /*userMove=*/false));
-    }
-    void kwinMoveOffStrip_drag_false()
-    {
-        QVERIFY(!isKWinMoveOffStrip(QRectF(1928, 8, 500, 752), QRectF(0, 0, 1920, 1080), /*markerArmed=*/false,
-                                    /*parked=*/false, /*userMove=*/true));
-    }
-    void kwinMoveOffStrip_straddlingColumn_false()
-    {
-        // Centre on the neighbour, but still overlapping the commanded output.
-        QVERIFY(!isKWinMoveOffStrip(QRectF(1700, 8, 600, 752), QRectF(0, 0, 1920, 1080), /*markerArmed=*/false,
-                                    /*parked=*/false, /*userMove=*/false));
-    }
-    void kwinMoveOffStrip_noCommandedRect_false()
-    {
-        QVERIFY(!isKWinMoveOffStrip(QRectF(1928, 8, 500, 752), QRectF(), /*markerArmed=*/false, /*parked=*/false,
-                                    /*userMove=*/false));
+        QFETCH(bool, settled);
+        QFETCH(QSize, offered);
+        QFETCH(QSize, committed);
+        QFETCH(bool, vertical);
+        QFETCH(bool, reports);
+        QCOMPARE(shouldReportCommittedSize(settled, offered, committed, vertical), reports);
     }
 };
 

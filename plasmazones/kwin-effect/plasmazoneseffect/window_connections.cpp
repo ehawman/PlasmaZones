@@ -453,17 +453,13 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
     connect(w, &KWin::EffectWindow::windowFrameGeometryChanged, m_tilingHandler.get(),
             &TilingHandler::slotWindowFrameGeometryChanged);
 
-    // One windowFrameGeometryChanged lambda for the effect-side
-    // per-tick work, in the order the bodies run: the answer to a superseded
-    // configure's late ack (Body -1.5), a strip-animation retarget onto the
-    // rect the client actually committed, unless that is a park (Body -1), the offered-column
-    // centring for a client that would not take its column (Body -0.5),
-    // deferred maximize completion (Body 0), first-frame suppression release
-    // (Body 1), and the throttled daemon push (Body 2). Keeping the last two
-    // as separate connections (which they were originally) doubled the per-geometry-
-    // tick lambda dispatch cost without functional benefit; the bodies
-    // are independent so collapsing them just runs one capture+vtable
-    // hop per tick instead of two. The autotile-handler connection
+    // Single windowFrameGeometryChanged lambda combining the effect-side per-tick work, in the order the bodies
+    // run: a strip-animation retarget onto the rect the client actually committed (Body -1), the report to the
+    // engine and the offered-column centring for a client that would not take its column (Body -0.5), deferred
+    // maximize completion (Body 0), first-frame suppression release (Body 1), and the debounced daemon push
+    // (Body 2). Keeping the last two as separate connections (which they were originally) doubled the
+    // per-geometry-tick lambda dispatch cost without functional benefit; the bodies are independent so
+    // collapsing them just runs one capture+vtable hop per tick instead of two. The autotile-handler connection
     // immediately above is kept separate because it dispatches to a slot
     // on a different receiver (`m_tilingHandler.get()`). The virtual-screen
     // crossing detector is its own connection (window_output_connections.cpp).
@@ -695,23 +691,98 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
                         // exceeds its column stays anchored at the column's
                         // origin rather than shifting past its edge.
                         //
-                        // isEmpty rather than isValid: QSize::isValid()
-                        // admits 0x0, which would centre a degenerate
-                        // mid-unmap commit by the whole column.
-                        const QPoint centred(offered.x() + qMax(0, offered.width() - live.width()) / 2,
-                                             offered.y() + qMax(0, offered.height() - live.height()) / 2);
-                        if (live.topLeft() != centred && safeW->window()) {
-                            // Bracketed like the effect's other commits
-                            // (applies, centring). The move emits a synchronous
-                            // frameGeometryChanged, which re-enters this
-                            // signal's whole connection list from the top
-                            // — including the virtual-screen crossing
-                            // detector and the autotile reactive centring
-                            // pass, both connected ahead of this lambda.
-                            // Without the gate they treat a move the effect
-                            // itself made as a user-driven one.
-                            const auto restoreGate = geometryApplyScope();
-                            safeW->window()->move(QPointF(centred));
+                        // Result deliberately discarded, unlike the drag-snap
+                        // caller which starts a replacement leg on a
+                        // DegenerateReap. A reap here means the retarget landed
+                        // on the rect the window already occupies — the leg has
+                        // converged, which is the outcome this correction wants,
+                        // and reaping it runs the completion handler that ends
+                        // the leg cleanly. There is nothing to replace it with.
+                        static_cast<void>(m_windowAnimator->retargetWithResult(
+                            safeW.data(), committed, PhosphorAnimation::RetargetPolicy::PreservePosition));
+                    }
+                }
+                // Body -0.5 — a client answered its column with a different
+                // size: report the answer to the engine, then centre it.
+                //
+                // The strip offers the full column rect the first time it
+                // sees a column SIZE, because until the client has answered
+                // there is nothing else to offer. A client that will not take
+                // that size commits its own at the column's top-left, so a
+                // freshly inserted window — or one that just went full width —
+                // hugs the top (or the left) until the next batch, which is
+                // the first placement able to offer the settled size centred.
+                //
+                // Correct it here instead of waiting: the commit that just
+                // arrived IS the answer, so the centred position is known now.
+                // Measured rather than predicted, like every other placement
+                // decision on this path — the alternative would be modelling
+                // the client's own size rule, which is not knowable up front.
+                //
+                // A pure move(), so it cannot renegotiate the size it just
+                // settled on and cannot be re-anchored by a queued configure.
+                // Converges in one step: the guard compares against the
+                // position it is about to install, so the synchronous
+                // frameGeometryChanged this emits re-enters and does nothing.
+                //
+                // Cheapest test first, and the ordering is load-bearing for
+                // cost rather than correctness. scrollManagedOutputFor memoises
+                // only WITHIN a paint pass, and this lambda runs off the paint
+                // cycle, so once any screen is scrolling — its own first test
+                // is hasScrollingScreens, which costs nothing when none is —
+                // every call pays a tracked-screen resolve, a float probe and
+                // an output lookup uncached. Asking it before the
+                // offered-column probe made every window's every geometry tick
+                // pay that, including plain snap and autotile windows that miss
+                // the map. The hash probe answers the common case for one
+                // lookup. Body -1 above already orders it this way.
+                if (!m_daemonGate.inGeometryApply && !m_scrollOfferedColumn.isEmpty()) {
+                    const QString scrollId = getWindowId(safeW.data());
+                    // Copied out, not held as an iterator across the predicate
+                    // below. scrollManagedOutputFor does not touch this map
+                    // today, so the iterator would survive — but it resolves a
+                    // screen, a float verdict and an output, and a future
+                    // reader has no reason to expect an unrelated call to be
+                    // iterator-critical. The value is a QRect. The hit/miss
+                    // answer is kept as its own bool rather than inferred from
+                    // the copied rect, so the test stays exactly the one the
+                    // iterator comparison made.
+                    const auto colIt = m_scrollOfferedColumn.constFind(scrollId);
+                    const bool haveOffer = colIt != m_scrollOfferedColumn.constEnd();
+                    const QRect offered = haveOffer ? *colIt : QRect();
+                    if (haveOffer && scrollManagedOutputFor(safeW.data())) {
+                        const QRect live = safeW->frameGeometry().toRect();
+                        if (live.size() != offered.size() && !live.size().isEmpty()) {
+                            m_tilingHandler->reportStripCommit(safeW.data(), scrollId, offered, live);
+                            // Same centring as the strip apply and the paint
+                            // resolver: the same toRect() rounding, and the
+                            // same clamp at zero, so a frame whose minimum
+                            // exceeds its column stays anchored at the column's
+                            // origin rather than shifting past its edge.
+                            //
+                            // isEmpty rather than isValid: QSize::isValid()
+                            // admits 0x0, which would centre a degenerate
+                            // mid-unmap commit by the whole column.
+                            const QPoint centred(offered.x() + qMax(0, offered.width() - live.width()) / 2,
+                                                 offered.y() + qMax(0, offered.height() - live.height()) / 2);
+                            if (live.topLeft() != centred && safeW->window()) {
+                                // Bracketed like every other geometry commit
+                                // in the tree. The move emits a synchronous
+                                // frameGeometryChanged, which re-enters this
+                                // signal's whole connection list from the top
+                                // — including the virtual-screen crossing
+                                // detector and the autotile reactive centring
+                                // pass, both connected ahead of this lambda.
+                                // Without the gate they treat a move the effect
+                                // itself made as a user-driven one.
+                                // Save/restore, not set/clear (nesting-safe).
+                                const bool prevInApply = m_daemonGate.inGeometryApply;
+                                m_daemonGate.inGeometryApply = true;
+                                const auto restoreGate = qScopeGuard([this, prevInApply] {
+                                    m_daemonGate.inGeometryApply = prevInApply;
+                                });
+                                safeW->window()->move(QPointF(centred));
+                            }
                         }
                     }
                 }
