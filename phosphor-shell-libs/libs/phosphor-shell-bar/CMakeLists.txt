@@ -154,6 +154,11 @@ set(_phosphor_bar_qml_files
     qml/Phosphor/Bar/Panels/BluetoothPanel.qml
     qml/Phosphor/Bar/Panels/AudioPanel.qml
     qml/Phosphor/Bar/Panels/BatteryPanel.qml
+    qml/Phosphor/Bar/Panels/NightLightPanel.qml
+    qml/Phosphor/Bar/Panels/PowerProfilesPanel.qml
+    qml/Phosphor/Bar/Panels/AirplanePanel.qml
+    qml/Phosphor/Bar/Panels/DarkModePanel.qml
+    qml/Phosphor/Bar/Panels/WallpaperPanel.qml
     qml/Phosphor/Bar/Panels/MediaPanel.qml
     qml/Phosphor/Bar/Panels/NotificationPanel.qml
     qml/Phosphor/Bar/Panels/CalendarPanel.qml
