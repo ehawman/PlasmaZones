@@ -409,7 +409,7 @@ void TestRuleController::authoringMetadata()
                 || kind == QLatin1String("windowType") || kind == QLatin1String("virtualDesktop")
                 || kind == QLatin1String("mode") || kind == QLatin1String("orientation")
                 || kind == QLatin1String("layout") || kind == QLatin1String("colorScheme")
-                || kind == QLatin1String("aspectRatio"));
+                || kind == QLatin1String("aspectRatio") || kind == QLatin1String("zone"));
         if (kind == QLatin1String("screen")) {
             sawScreenKind = true;
         }
@@ -549,6 +549,9 @@ void TestRuleController::authoringMetadata()
                  QString(PhosphorRules::kAspectRatioTokens[0].token));
     }
     QCOMPARE(controller.operatorsForField(valueByWire.value(QStringLiteral("screenAspectRatio"), -1)).size(), 1);
+    // Zone drives the zone picker. Reverting it to a bare string would put the
+    // user back to hand-typing a braced UUID out of a layout file.
+    QCOMPARE(kindByWire.value(QStringLiteral("zone")), QStringLiteral("zone"));
 
     const auto opWires = [&](const QString& wire) {
         QSet<QString> s;

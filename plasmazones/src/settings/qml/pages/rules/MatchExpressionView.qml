@@ -89,7 +89,7 @@ ColumnLayout {
     /// Wire→valueKind helper for `_valueLabel`. Returns the field's controller-side
     /// kind string (any of the kinds MatchLeafEditor dispatches on: string, number,
     /// bool, screen, activity, windowType, virtualDesktop, mode, orientation, aspectRatio,
-    /// colorScheme, layout) or "string" for unknown fields — the safest default
+    /// colorScheme, layout, zone) or "string" for unknown fields — the safest default
     /// since `String(value)` is what a plain-string render would do anyway.
     function _valueKind(wire) {
         for (var i = 0; i < root.matchFieldOptions.length; ++i) {
@@ -106,6 +106,7 @@ ColumnLayout {
     ///   - activity → `appSettings.activities.name` for the matching id
     ///   - windowType → the enum option's label from the field entry
     ///   - layout → `appSettings.activeLayoutMatchOptions` displayName for the matching id
+    ///   - zone → `controller.zoneMatchOptions` displayName for the matching id
     ///   - mode / orientation / aspectRatio / colorScheme → the token's option label from the field entry
     ///   - number → the locale-grouped number, with a pixel unit on the screen size fields (a Pid stays plain)
     ///   - everything else (string) → `String(value)`
