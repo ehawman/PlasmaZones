@@ -256,7 +256,7 @@ PhosphorSnapEngine::PlacementDirective WindowTrackingAdaptor::placementZonesByRu
     return directive;
 }
 
-void WindowTrackingAdaptor::emitOpenRoutingIfMatched(const PhosphorRules::ResolvedActions& resolved,
+bool WindowTrackingAdaptor::emitOpenRoutingIfMatched(const PhosphorRules::ResolvedActions& resolved,
                                                      const QString& windowId)
 {
     const QString key = shadowWindowId(windowId);
@@ -406,7 +406,7 @@ bool WindowTrackingAdaptor::applyOpenDesktopRouting(const QString& windowId, con
     // screen-stamped query, and the float / restore predicates read that verdict later.
     stampScreenContext(*query, screenId);
     ensureRuleEvaluator();
-    emitOpenRoutingIfMatched(
+    return emitOpenRoutingIfMatched(
         m_ruleEvaluator->resolveCachedFiltered(windowId, *query, admitWith(&admitScreenStamped, *query)), windowId);
 }
 
@@ -504,7 +504,26 @@ QString WindowTrackingAdaptor::workspaceLandingScreen(const QString& windowId, c
     return subs.isEmpty() ? ownerScreenId : subs.constFirst();
 }
 
-bool WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, const QString& screenId)
+void WindowTrackingAdaptor::evictRuleVerdicts(const QString& windowId)
+{
+    if (m_ruleEvaluator) {
+        m_ruleEvaluator->evictCached(windowId);
+    }
+}
+
+void WindowTrackingAdaptor::setRoutedOpenDispatcher(
+    std::function<void(const PhosphorProtocol::WindowOpenedEntry&)> dispatcher)
+{
+    m_routedOpenDispatcher = std::move(dispatcher);
+}
+
+void WindowTrackingAdaptor::setWindowLeftScreenHook(std::function<void(const QString&, const QString&)> hook)
+{
+    m_windowLeftScreenHook = std::move(hook);
+}
+
+bool WindowTrackingAdaptor::applyOpenScreenRouting(const QString& windowId, const QString& screenId,
+                                                   PhosphorEngine::RestoreReason reason)
 {
     if (!m_ruleStore) {
         return false;

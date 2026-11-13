@@ -223,12 +223,6 @@ target_link_libraries(test_snap_engine_free_size PRIVATE Qt6::Test Qt6::Core Qt6
                                                          PhosphorPlacement::PhosphorPlacement)
 add_test(NAME test_snap_engine_free_size COMMAND test_snap_engine_free_size)
 
-# Dynamic-workspaces arms of the SnapEngine (identity reap / renumber of the
-# value-side desktop tags).
-add_executable(test_snap_engine_workspaces core/snap/test_snap_engine_workspaces.cpp helpers/SnapEngineTestFixture.h)
-target_link_libraries(test_snap_engine_workspaces PRIVATE Qt6::Test Qt6::Core Qt6::DBus plasmazones_core)
-add_test(NAME test_snap_engine_workspaces COMMAND test_snap_engine_workspaces)
-
 # Exclusion half of the SnapEngine suite (exclude wiring, size exclusion,
 # entry-zone crossing).
 add_executable(test_snap_engine_exclude core/snap/test_snap_engine_exclude.cpp helpers/SnapEngineTestFixture.h)
@@ -911,6 +905,7 @@ add_test(NAME test_snap_gap_tracker COMMAND test_snap_gap_tracker)
 add_library(pz_test_shortcut_manager OBJECT
     ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shortcutmanager.cpp
     ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shortcutmanager_adhoc.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shortcutmanager_table.cpp
 )
 target_link_libraries(pz_test_shortcut_manager
     PUBLIC Qt6::Core Qt6::Gui plasmazones_core PhosphorShortcuts::PhosphorShortcuts)
@@ -988,8 +983,6 @@ add_test(NAME test_unified_layout_controller_none COMMAND test_unified_layout_co
 # unregisters.
 add_executable(test_shortcutmanager_teardown
     daemon/test_shortcutmanager_teardown.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shortcutmanager_table.cpp
 )
 target_link_libraries(test_shortcutmanager_teardown PRIVATE pz_test_shortcut_manager)
 target_link_libraries(test_shortcutmanager_teardown

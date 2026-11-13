@@ -1469,25 +1469,6 @@ private:
     /// (see its head comment).
     bool m_updateEngineScreensInProgress = false;
     bool m_updateEngineScreensQueued = false;
-    /// Set while a DESKTOP REAP is being fanned out to the engines (identity
-    /// pass under dynamic workspaces, count sweep without it). A reap releases
-    /// the windows of one (screen, desktop, activity) state while the
-    /// releasing engine keeps running on that very screen, so it is a CONTEXT
-    /// prune and never a mode exit — but the screen-level question
-    /// handleEngineWindowsReleased asks (isActiveOnScreen, and the derived
-    /// sets) answers through the screen's CURRENT desktop, which for a reaped
-    /// desktop the screen is not showing says "not mine" and sent the windows
-    /// down the mode-exit path: float bit cleared, snap restore queued, for
-    /// windows that never left the releasing mode. The reaped context is the
-    /// authority here, not the screen's live one, so the fan-out states it
-    /// outright. Read by handleEngineWindowsReleased.
-    ///
-    /// A DEPTH, not a flag: the fan-out that raises it re-enters the engines,
-    /// so a nested reap that cleared a flag on its way out would switch the
-    /// latch off while the outer batch was still walking, and silently send
-    /// the rest of that batch's windows down the mode-exit path. Raised and
-    /// lowered through a scope guard so an early return cannot strand it.
-    int m_reapingDesktopStateDepth = 0;
     /// PhosphorContext::ContextResolver wiring.
     ///
     /// DECLARATION ORDER INVARIANT: the three adapter members must be
@@ -1626,19 +1607,12 @@ private:
      */
     void syncAutotileBatchFloatState(const QStringList& windowIds, const QString& screenId);
 
-    /**
-     * @brief Whether the dynamic-workspaces IDENTITY pass owns desktop
-     *        reap/renumber right now, so the count-based sweeps must stand
-     *        down.
-     *
-     * True only once the controller exists AND has adopted. Mere existence is
-     * not enough: nothing is emitted until adoption, and adoption waits up to
-     * three seconds for every screen's per-output desktop report — a desktop
-     * removed inside that window was cleaned by neither path.
-     */
-    bool workspaceIdentityPassOwnsDesktops() const;
-
-    /** @brief Prune m_lastEngineOrders for stale desktops */
+    // Desktop and activity edits (desktop_renumber.cpp): the handlers, the start-up
+    // sweep (connectDesktopActivity's last call), and the m_lastEngineOrders prunes.
+    void onDesktopsRenumbered(const PhosphorEngine::DesktopRemap& remap);
+    void onDesktopCountChanged(int newCount);
+    void onActivitiesChanged();
+    void reconcileDesktopsAtStartup();
     void pruneContextMapsForDesktop(int maxDesktop);
     void pruneContextMapsForActivities(const QSet<QString>& validActivities);
     /** @brief Prune m_lastEngineOrders for old virtual screen IDs that no longer exist */

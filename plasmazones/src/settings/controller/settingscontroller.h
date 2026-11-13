@@ -46,6 +46,14 @@ class SurfaceShaderRegistry;
 
 class QFileSystemWatcher;
 
+namespace PhosphorPointerShaders {
+class PointerShaderRegistry;
+}
+
+namespace PhosphorShaders {
+class ShaderPresetStore;
+}
+
 namespace PhosphorRules {
 // Forward-declared for the `std::unique_ptr<RuleStore>` member
 // below. The complete type is needed only in settingscontroller.cpp

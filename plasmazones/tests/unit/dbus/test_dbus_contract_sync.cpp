@@ -562,13 +562,10 @@ private Q_SLOTS:
 
     void testWindowTrackingContract()
     {
-        // windowClosedNotification, stalePruned and perOutputDesktopsModeReported
-        // are documented in-process Qt signals — bus-visible but deliberately
-        // off the published contract (see their doc comments in
-        // windowtrackingadaptor.h).
-        verifyContract(WindowTrackingAdaptor::staticMetaObject, QStringLiteral("org.plasmazones.WindowTracking"),
-                       {QStringLiteral("windowClosedNotification"), QStringLiteral("stalePruned"),
-                        QStringLiteral("perOutputDesktopsModeReported")});
+        // No allowlist: the in-process close and prune notices live on
+        // WindowLifecycleRelay, off the bus (F514).
+        verifyContract(WindowTrackingAdaptor::staticMetaObject,
+                       QStringLiteral("org.phosphor_works.Placement.WindowTracking"));
     }
 
     void testTilingContract()

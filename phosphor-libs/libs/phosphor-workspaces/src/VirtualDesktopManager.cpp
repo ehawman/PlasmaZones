@@ -254,6 +254,7 @@ bool VirtualDesktopManager::commitDesktopList(QList<DesktopEntry> desktops, cons
 
     QStringList newIds;
     QStringList newNames;
+    QStringList newRawNames;
     newIds.reserve(desktops.size());
     newNames.reserve(desktops.size());
     newRawNames.reserve(desktops.size());
@@ -317,6 +318,7 @@ bool VirtualDesktopManager::commitDesktopList(QList<DesktopEntry> desktops, cons
 
     m_desktopIds = newIds;
     m_desktopNames = newNames;
+    m_rawDesktopNames = newRawNames;
     m_desktopCount = newCount;
     m_desktopRows = qMax(1, rows);
     m_currentDesktop = newCurrent;
@@ -601,7 +603,7 @@ void VirtualDesktopManager::ingestDesktopCreated(const QString& desktopId, int p
     refreshFromKWin();
 }
 
-void VirtualDesktopManager::onKWinDesktopRemoved()
+void VirtualDesktopManager::onKWinDesktopRemoved(const QString& desktopId)
 {
     noteDesktopListChanging();
     m_liveIds.removeAll(desktopId);

@@ -868,12 +868,14 @@ QVariantList ShortcutManager::cheatsheetModel() const
     QStringList snapToZoneIds;
     QStringList workspaceMoveSlotIds;
     QStringList workspaceFocusSlotIds;
+    QStringList scrollFocusTabIds;
     for (int i = 0; i < kIndexedSlotCount; ++i) {
         digitTokens.append(QString::number(i + 1));
         quickLayoutIds.append(quickLayoutId(i));
         snapToZoneIds.append(snapToZoneId(i));
         workspaceMoveSlotIds.append(workspaceMoveSlotId(i));
         workspaceFocusSlotIds.append(workspaceFocusSlotId(i));
+        scrollFocusTabIds.append(scrollFocusTabId(i));
     }
     // One spelling of the digit range everywhere: the chip token and the row
     // labels used to disagree ("1…9" against "1-9") for no reason a reader

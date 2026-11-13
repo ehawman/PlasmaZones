@@ -655,22 +655,6 @@ void PlasmaZonesEffect::connectWindowAndScreenSignals()
                 }
             });
 
-    // Runtime desktop create / destroy (the dynamic-workspaces feature drives
-    // both). KWin's desktop NUMBERS are positional: adding or removing a
-    // desktop renumbers x11DesktopNumber() for every desktop after the
-    // insertion point, but desktopChanged fires only for outputs whose current
-    // VirtualDesktop OBJECT changed. Every unaffected screen therefore keeps a
-    // number that now names a different desktop, on both sides — the effect's
-    // own dedup cache and the daemon's per-screen map. The daemon names the
-    // effect as the fixer for exactly this
-    // (VirtualDesktopManager::reportScreenDesktop's contract), so re-push every
-    // screen's fresh number. Deferred and coalesced: see
-    // scheduleScreenDesktopResync for why the numbering cannot be read from
-    // inside the signal.
-    connect(KWin::effects, &KWin::EffectsHandler::desktopAdded, this, [this](KWin::VirtualDesktop*) {
-        scheduleScreenDesktopResync();
-    });
-
     // Live per-output-desktops mode. The bringup report samples this once, but
     // the compositor property is writable at runtime (System Settings, or the
     // daemon's own consented kwinrc write followed by a reconfigure). The

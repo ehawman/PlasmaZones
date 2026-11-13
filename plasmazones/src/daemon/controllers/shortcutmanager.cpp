@@ -410,35 +410,6 @@ void ShortcutManager::unregisterShortcuts()
     m_backend.reset();
 }
 
-namespace {
-/// Collision test shared by BOTH halves of the adhoc pair: an adhoc id
-/// colliding with the settings-driven table (or the indexed slot prefixes)
-/// would rebind the persistent entry as transient on register, and — the
-/// destructive half — unregisterAdhocShortcut on such an id purges the
-/// persistent binding's saved kglobalshortcutsrc record (Registry::unbind
-/// → KGlobalAccel removeAllShortcuts), the exact wipe unregisterShortcuts()
-/// exists to avoid (discussion #851). register returns void and only logs
-/// on rejection, so a caller whose register was refused still calls the
-/// matching unregister — the guard must therefore hold on BOTH sides and
-/// in drainPendingAdhocOps' direct-unbind arm.
-bool collidesWithSettingsDrivenId(const QString& id)
-{
-    // Hoisted once: staticShortcutIds() rebuilds the whole static-id list
-    // per call, and this guard runs per binding of every adhoc batch (six
-    // per layout-picker show). The table has internal linkage and never
-    // changes at runtime, so a function-local static set is sound.
-    static const QSet<QString> kStaticIdSet = [] {
-        const QStringList ids = ShortcutManager::staticShortcutIds();
-        return QSet<QString>(ids.cbegin(), ids.cend());
-    }();
-    return kStaticIdSet.contains(id) || id.startsWith(QLatin1String(kQuickLayoutPrefix))
-        || id.startsWith(QLatin1String(kSnapToZonePrefix)) || id.startsWith(QLatin1String(kWorkspaceMoveSlotPrefix))
-        || id.startsWith(QLatin1String(kWorkspaceFocusSlotPrefix))
-        || id.startsWith(QLatin1String(kWorkspaceNamedFocusPrefix))
-        || id.startsWith(QLatin1String(kWorkspaceNamedMovePrefix));
-}
-} // namespace
-
 bool ShortcutManager::setForeignShortcuts(const QString& componentName, const QString& actionName,
                                           const QList<QKeySequence>& sequences)
 {
@@ -541,7 +512,7 @@ void ShortcutManager::buildEntries()
     const StaticEntry* const staticTable = ShortcutTable::staticEntries();
 
     m_entries.clear();
-    m_entries.reserve(static_cast<int>(staticCount) + 4 * kIndexedSlotCount);
+    m_entries.reserve(static_cast<int>(staticCount) + 5 * kIndexedSlotCount);
 
     Settings* s = m_settings;
     ShortcutManager* sm = this;

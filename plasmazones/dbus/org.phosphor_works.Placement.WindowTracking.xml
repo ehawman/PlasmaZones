@@ -426,6 +426,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 <annotation name="org.gtk.GDBus.DocString" value="True when KWin runs with PerOutputVirtualDesktops on."/>
             </arg>
         </method>
+        <method name="seedScreenDesktop">
+            <annotation name="org.gtk.GDBus.DocString" value="Report the virtual desktop an output shows as it is connected or comes back. KWin picks it without a desktop change, so this is a seed, not a switch: the engines take the desktop and the managed screens are recomputed, with no desktop-switch OSD and no switch announce. Only the registered compositor bridge may call it, and any other caller is answered with AccessDenied."/>
+            <arg name="screenId" type="s" direction="in">
+                <annotation name="org.gtk.GDBus.DocString" value="Physical screen identifier of the output that was added."/>
+            </arg>
+            <arg name="desktop" type="i" direction="in">
+                <annotation name="org.gtk.GDBus.DocString" value="The desktop it shows, 1-based (x11DesktopNumber)."/>
+            </arg>
+        </method>
         <method name="setWindowMetadata">
             <annotation name="org.gtk.GDBus.DocString" value="Register or update metadata for a live window. Called by the compositor bridge on window-added and on every mutation of the window's app class, desktop file, caption, virtual desktop, activity or role, and on its minimize, urgency, maximize and fullscreen edges, a maximize on one axis included. Idempotent, so it is safe to call on every observation and a no-op if metadata is unchanged. Only the registered compositor bridge may call it, and any other caller is answered with AccessDenied."/>
             <arg name="instanceId" type="s" direction="in">

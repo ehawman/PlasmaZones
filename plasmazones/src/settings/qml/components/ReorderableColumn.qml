@@ -98,8 +98,18 @@ Item {
     // change) never steals focus from elsewhere in the page.
     property string pendingFocusId: ""
 
-    // Prune cache entries whose id no longer appears in `items`, so the map
-    // doesn't grow across deletions (every publish copies the whole map).
+    // Per-id expansion state, for consumers whose row content expands. Keyed by
+    // id and held HERE rather than on the row for the same reason the height
+    // cache is: an `items` reassignment is a full model reset, so per-delegate
+    // expansion state would be lost on every unrelated model change (another
+    // row toggled, renamed, reordered). A row seeds itself from this map on
+    // creation and writes back on toggle, so an expanded row stays expanded —
+    // and, because the recreated body re-reads its source data, it also comes
+    // back showing the post-edit content rather than a stale snapshot.
+    property var expandedIds: ({})
+
+    // Prune cache entries whose id no longer appears in `items`, so the maps
+    // don't grow across deletions (every publish copies the whole map).
     // Rebuilding here rather than deleting in Component.onDestruction is
     // deliberate: the Repeater treats an `items` reassignment as a full model
     // reset (destroy all, recreate all), so a destruction-time delete would
@@ -127,6 +137,8 @@ Item {
         }
         if (kept !== Object.keys(delegateHeights).length)
             delegateHeights = next;
+        if (keptExpanded !== Object.keys(expandedIds).length)
+            expandedIds = nextExpanded;
         // A pending focus restore whose row is gone from the model (removed
         // rather than moved) can never be claimed, so drop it here instead of
         // letting it sit and grab focus off a later unrelated rebuild.
@@ -141,6 +153,21 @@ Item {
                 return true;
         }
         return false;
+    }
+
+    function isRowExpanded(itemId) {
+        return !!itemId && expandedIds[itemId] === true;
+    }
+
+    function setRowExpanded(itemId, on) {
+        if (!itemId || root.isRowExpanded(itemId) === on)
+            return;
+        var copy = Object.assign({}, expandedIds);
+        if (on)
+            copy[itemId] = true;
+        else
+            delete copy[itemId];
+        expandedIds = copy;
     }
 
     function setDelegateHeight(itemId, h) {

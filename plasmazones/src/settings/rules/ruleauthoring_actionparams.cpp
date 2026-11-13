@@ -420,6 +420,11 @@ QString paramHint(const QString& type, const QString& key)
             "The rule follows this workspace when you rename it. If you remove the workspace, the "
             "rule does nothing until a workspace with the same name is declared again.");
     }
+    if (type == ActionType::OverrideOverlayShader && key == ActionParam::LayoutId) {
+        return PhosphorI18n::tr(
+            "Global default changes the shader for every layout in the matched context. "
+            "Pick a layout to change only that layout, and only while it is the active one there.");
+    }
     return {};
 }
 

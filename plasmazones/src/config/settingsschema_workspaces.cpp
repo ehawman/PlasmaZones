@@ -224,7 +224,9 @@ void appendWorkspacesSchema(PhosphorConfig::Schema& schema)
                         "list. Restored on disable.")},
     };
     schema.groups[CD::workspacesNamedGroup()] = {
-        {CD::entriesKey(), CD::workspacesNamedEntries(), QMetaType::QVariantList, {}, canonicalNamedEntries},
+        {CD::entriesKey(), CD::workspacesNamedEntries(), QMetaType::QVariantList,
+         QStringLiteral("The named workspaces, each of which persists while empty and may be pinned to a monitor."),
+         canonicalNamedEntries},
     };
     // Quick-slot targets: the named workspace each move slot sends the
     // active window to, stored as the entry's id plus the name it had when

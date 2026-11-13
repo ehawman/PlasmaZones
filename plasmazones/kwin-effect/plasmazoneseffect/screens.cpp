@@ -192,7 +192,7 @@ QString PlasmaZonesEffect::outputScreenId(const KWin::LogicalOutput* output, con
     return result;
 }
 
-void PlasmaZonesEffect::reportScreenDesktop(const QString& screenId, int desktop)
+void PlasmaZonesEffect::reportScreenDesktop(const QString& screenId, int desktop, bool force)
 {
     if (screenId.isEmpty() || desktop < 1) {
         return;

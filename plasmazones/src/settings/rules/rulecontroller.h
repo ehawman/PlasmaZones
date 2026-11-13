@@ -434,10 +434,10 @@ public:
     /// `{ key, kind, label, hint? }` (`hint` is the input hint shown under
     /// free-text editors, absent when the kind needs none). `kind` is one of
     /// the descriptor kinds the ActionRow editor dispatches on (enum, number,
-    /// percent, bool, color, zoneOrdinals, zoneNames, screenId, virtualDesktop,
-    /// workspaceName, snappingLayout, scrollingTemplate, tilingAlgorithm,
-    /// animationEvent, shaderEffect, overlayShader, decorationChain,
-    /// curveEditor). Optional
+    /// percent, bool, color, string, zoneOrdinals, zoneNames, screenId,
+    /// virtualDesktop, workspaceName, snappingLayout, scrollingTemplate,
+    /// tilingAlgorithm, animationEvent, shaderEffect, shaderPreset,
+    /// overlayShader, overlayLayout, decorationChain, curveEditor). Optional
     /// fields are carried whenever the schema declares them: `options` (a list
     /// of `{ value: QString (wire token), label }` maps, for `enum`),
     /// `min`/`max`/`scale`/`defaultDisplay` (display-unit bounds and seed; the
@@ -494,9 +494,8 @@ public:
     /// True iff the @p matchJson sub-tree references only context fields — i.e.
     /// it is compatible with every action's domain. "Context field" is whatever
     /// `PhosphorRules::fieldIsContext` reports, which is every
-    /// `FieldSource::Context` row of the field table: today ScreenId,
-    /// VirtualDesktop, Activity, Mode, TiledWindowCount, ScreenOrientation,
-    /// ActiveLayout and ColorScheme. The picker uses this to flag context-domain
+    /// `FieldSource::Context` row of the field table (ScreenId, VirtualDesktop,
+    /// Activity, Mode and the other context rows there). The picker uses this to flag context-domain
     /// action types as incompatible when the current match has a
     /// window-property leaf. An empty / catch-all match counts as
     /// context-only.

@@ -1382,7 +1382,7 @@ public:
      * @brief The compositor's last reported per-output-virtual-desktops mode,
      * or nullopt when the effect has not reported yet.
      *
-     * The replay half of perOutputDesktopsModeReported, which is change-gated
+     * The replay half of WindowLifecycleRelay::perOutputDesktopsModeReported, which is change-gated
      * and so tells a late subscriber (the workspace wiring rebuilt by a runtime
      * re-enable) nothing at all. Not a D-Bus method.
      */
@@ -1405,16 +1405,6 @@ Q_SIGNALS:
      * correction the effect carries out without its switch transition.
      */
     void setScreenDesktopRequested(const QString& screenId, const QString& desktopId, int purpose);
-
-    /**
-     * @brief In-process relay of reportPerOutputDesktopsMode (the effect's
-     * authoritative probe of KWin's per-output-desktops mode). CHANGE-GATED:
-     * it fires on the first report and on every later report that flips the
-     * value, never on a repeat of the same answer. A subscriber wired up after
-     * the effect already reported therefore gets nothing and must read
-     * perOutputDesktopsMode() to learn the current answer.
-     */
-    void perOutputDesktopsModeReported(bool enabled);
 
     void windowZoneChanged(const QString& windowId, const QString& zoneId);
 

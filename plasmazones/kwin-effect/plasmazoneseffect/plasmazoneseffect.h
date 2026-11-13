@@ -958,28 +958,14 @@ private:
 
     /// What this effect last told the daemon each screen's desktop is.
     ///
-    /// @param force skips the dedup. The daemon's reconciler treats the
-    /// resulting screenDesktopChanged as the ACK that retires a SetCurrent
-    /// ledger entry, so paths answering a daemon request (and the bringup
-    /// re-sync) must report even when the value did not change.
-    void reportScreenDesktop(const KWin::LogicalOutput* output, int desktop, bool force = false);
-    /// Push every live output's current virtual desktop. Runtime desktop
-    /// create/remove RENUMBERS x11DesktopNumber() for every desktop after the
-    /// insertion point while desktopChanged fires only for outputs whose
-    /// current VirtualDesktop OBJECT changed, so every unaffected screen keeps
-    /// a number that now names a different desktop on both sides.
-    void resyncAllScreenDesktops(bool force = false);
-    /// Coalesced, deferred resyncAllScreenDesktops(true) for the compositor
-    /// edges that invalidate the numbering or the output set.
-    ///
-    /// Deferred because neither edge can be read from inside its own signal:
-    /// desktopRemoved fires while the desktop "is about to be deleted", so the
-    /// survivors' renumbering has not necessarily happened; and screenRemoved
-    /// is delivered while effects->screens() still lists the dying output (see
-    /// onScreenRemoved), which is the set outputScreenId's duplicate detection
-    /// walks. Coalesced via m_screenDesktopResyncPending because one hotplug
-    /// fires several of these edges and the walk is a forced push.
-    void scheduleScreenDesktopResync();
+    /// The authority for rejecting a managedScreensChanged announce that the
+    /// compositor has already outrun: the announce carries the desktops it was
+    /// resolved against, and a disagreement with this map means a newer switch
+    /// happened while it was in flight.
+    const QHash<QString, int>& lastReportedScreenDesktops() const
+    {
+        return m_lastScreenDesktop;
+    }
     /// Push the compositor's live per-output-virtual-desktops mode. Sent at
     /// bringup and on every runtime change; the daemon change-gates it.
     void reportPerOutputDesktopsMode();
@@ -4062,6 +4048,10 @@ private Q_SLOTS:
     /// fetch and parse each). The restore cache refetches on the same trailing
     /// edge, since a saved rule can refuse the zone restore (refreshRestoreCache).
     void slotRulesChanged();
+
+    /// Refetch the instant-restore cache (getPendingRestoreGeometries): at bring-up, on the daemon's
+    /// pendingRestoresChanged, and on a settings or rules change, which can turn the zone restore off and empty it.
+    void refreshRestoreCache();
 };
 
 } // namespace PlasmaZones

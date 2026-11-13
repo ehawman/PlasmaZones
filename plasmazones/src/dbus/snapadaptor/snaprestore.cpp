@@ -15,6 +15,8 @@
 
 #include <utility>
 
+#include <QScopeGuard>
+
 namespace PlasmaZones {
 
 namespace {

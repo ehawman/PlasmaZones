@@ -143,13 +143,12 @@ KWin::VirtualDesktop* desktopById(const QString& desktopId)
 
 void PlasmaZonesEffect::slotWindowDesktopMoveRequested(const QString& windowId, int desktop)
 {
-    // No early bail on desktop < 1. It arrives over a D-Bus signal, and 0 is
-    // not hypothetical — it is WindowPlacement::virtualDesktop's own sentinel
-    // for "on all desktops / unknown". desktopByNumber() answers nullptr for
-    // it like any other unresolvable number, which routes it into the recovery
-    // below; returning here instead would skip that and leave the window
-    // unplaced for the rest of the session.
-    KWin::EffectWindow* w = findWindowById(windowId);
+    // Instance-exact: every producer names a live window it just resolved
+    // or navigated (the open-path RouteToDesktop, the directional and
+    // cross-mode moves). The app-id fallback would move a same-app SIBLING
+    // when the named window closed inside the round trip, and then park
+    // that sibling for a desktop-arrival restore nobody asked for.
+    KWin::EffectWindow* w = findWindowByInstanceId(windowId);
     if (!w) {
         qCDebug(lcEffect) << "slotWindowDesktopMoveRequested: window not found" << windowId;
         return;
@@ -218,8 +217,8 @@ void PlasmaZonesEffect::applyWorkspaceMove(KWin::EffectWindow* w, KWin::VirtualD
     }
     // A sticky (on-all-desktops) window is already present on the target; pinning
     // it to a single desktop here would silently un-sticky it. Directional
-    // cross-desktop move is meaningless for an everywhere window — leave it.
-    // Checked BEFORE the range arm below: a sticky window is present on every
+    // cross-desktop move is meaningless for an everywhere window, so leave it.
+    // Checked BEFORE the no-target arm below: a sticky window is present on every
     // desktop, so it was never displaced, and driving the recovery restore at
     // it (for a 0 "all desktops" sentinel, say) would re-place a window that
     // went nowhere.
