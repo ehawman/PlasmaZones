@@ -97,6 +97,80 @@ private Q_SLOTS:
         QCOMPARE(surface->window(), window);
     }
 
+    /// A consumer may drive the handle directly through transport() as well
+    /// (ShellHost does), so the setter cannot treat the config as proof of
+    /// what the compositor holds: setting the config's own value again must
+    /// still reach the handle.
+    void keyboardPolicyReachesTheHandleAfterADirectHandleWrite()
+    {
+        MockTransport transport;
+        MockScreenProvider screens;
+        SurfaceFactory factory(PhosphorLayer::Testing::makeDeps(&transport, &screens));
+        auto* surface = factory.create(buildConfig(screens.primary()));
+        surface->setKeyboardInteractivity(KeyboardInteractivity::None);
+        surface->show();
+        surface->transport()->setKeyboardInteractivity(KeyboardInteractivity::Exclusive);
+        QCOMPARE(transport.m_lastHandle->m_keyboard, KeyboardInteractivity::Exclusive);
+        surface->setKeyboardInteractivity(KeyboardInteractivity::None);
+        QCOMPARE(transport.m_lastHandle->m_keyboard, KeyboardInteractivity::None);
+    }
+
+    void keyboardPolicyRejectsAnOutOfRangeValue()
+    {
+        MockTransport transport;
+        MockScreenProvider screens;
+        SurfaceFactory factory(PhosphorLayer::Testing::makeDeps(&transport, &screens));
+        auto* surface = factory.create(buildConfig(screens.primary()));
+        surface->show();
+        surface->setKeyboardInteractivity(KeyboardInteractivity::OnDemand);
+        QCOMPARE(transport.m_lastHandle->m_keyboard, KeyboardInteractivity::OnDemand);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("out-of-range value")));
+        surface->setKeyboardInteractivity(static_cast<KeyboardInteractivity>(5));
+        QCOMPARE(transport.m_lastHandle->m_keyboard, KeyboardInteractivity::OnDemand);
+        QCOMPARE(surface->config().effectiveKeyboard(), KeyboardInteractivity::OnDemand);
+    }
+
+    /// A contentItem surface hosts an item its caller built in its own
+    /// engine, so it asks no provider for one (and builds none of its own).
+    void contentItemSurfaceTakesNoEngine()
+    {
+        struct CountingProvider : public IQmlEngineProvider
+        {
+            QQmlEngine* engineForSurface(const SurfaceConfig&) override
+            {
+                ++m_requests;
+                return &m_engine;
+            }
+            void releaseEngine(QQmlEngine*) override
+            {
+            }
+            QQmlEngine m_engine;
+            int m_requests = 0;
+        };
+        MockTransport t;
+        MockScreenProvider s;
+        CountingProvider p;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s, &p));
+        auto* surface = f.create(buildConfig(s.primary()));
+        surface->warmUp();
+        QCOMPARE(surface->state(), Surface::State::Hidden);
+        QCOMPARE(p.m_requests, 0);
+    }
+
+    /// contextProperties cannot reach a contentItem (it lives in its caller's
+    /// context), so the factory refuses the combination instead of dropping
+    /// them silently.
+    void contextPropertiesWithContentItemAreRefused()
+    {
+        MockTransport t;
+        MockScreenProvider s;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s));
+        auto cfg = buildConfig(s.primary());
+        cfg.contextProperties = {{QStringLiteral("tag"), 1}};
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("contentUrl content only")));
+        QCOMPARE(f.create(std::move(cfg)), nullptr);
+    }
+
     void warmUpStaysAtHidden()
     {
         MockTransport t;

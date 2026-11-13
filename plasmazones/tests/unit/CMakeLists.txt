@@ -13,6 +13,11 @@
 # unless each new subdirectory repeated it, which trades one long file for
 # several copies of the part that must not drift.
 
+# Include paths: plasmazones/src (source and build tree) and this directory
+# come from include_directories() in plasmazones/tests/CMakeLists.txt and apply
+# to every target here, so no target repeats them. A target names only the
+# extra roots it needs (the effect tree, a library's tests directory).
+
 # Simple tests get Qt6::Test, Qt6::Core, and plasmazones_core. Tests using other
 # components must declare them explicitly with target_link_libraries; transitive
 # core dependencies are not a contract. QTEST_MAIN tests needing QGuiApplication
@@ -543,6 +548,15 @@ add_executable(test_settings_decoration_tree config/settings/test_settings_decor
 target_link_libraries(test_settings_decoration_tree PRIVATE Qt6::Test Qt6::Core Qt6::Gui plasmazones_core)
 add_test(NAME test_settings_decoration_tree COMMAND test_settings_decoration_tree)
 
+# The shell appearance adapter's runtime decoration seeds. Built only with the
+# shell tier, which is the only configuration that declares the adapter.
+if(TARGET plasmazones_shellappearance)
+    add_executable(test_shell_decoration_seeds config/settings/test_shell_decoration_seeds.cpp)
+    target_link_libraries(test_shell_decoration_seeds PRIVATE
+        Qt6::Test Qt6::Core Qt6::Gui plasmazones_shellappearance PhosphorTheme::PhosphorTheme)
+    add_test(NAME test_shell_decoration_seeds COMMAND test_shell_decoration_seeds)
+endif()
+
 # Companion test executable: the Decorations.Performance/SuppressWhileFullscreen
 # persistence chain — absent-key default (the key is default-true, so a reader
 # that skips the fallback inverts it rather than disabling it), change-gated
@@ -912,9 +926,8 @@ add_test(NAME test_cheatsheet_compression COMMAND test_cheatsheet_compression)
 
 qt_add_executable(test_shell_cheatsheet_bridge
     daemon/test_shell_cheatsheet_bridge.cpp
-    ${CMAKE_SOURCE_DIR}/src/daemon/controllers/shellcheatsheetbridge.cpp
+    ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/shellcheatsheetbridge.cpp
 )
-target_include_directories(test_shell_cheatsheet_bridge PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_shell_cheatsheet_bridge PRIVATE Qt6::Test Qt6::Core Qt6::Network)
 add_test(NAME test_shell_cheatsheet_bridge COMMAND test_shell_cheatsheet_bridge)
 
@@ -3453,567 +3466,21 @@ target_include_directories(test_scroll_tab_layout PRIVATE ${CMAKE_SOURCE_DIR}/pl
 target_link_libraries(test_scroll_tab_layout PRIVATE Qt6::Test Qt6::Gui)
 add_test(NAME test_scroll_tab_layout COMMAND test_scroll_tab_layout)
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# shell/ - shell-process controllers, factories and popout transports
-# ═══════════════════════════════════════════════════════════════════════════════
-# Deliberately NOT gated on BUILD_PHOSPHOR_SHELL. These targets compile the
-# src/shell sources they need directly rather than linking the gated
-# phosphor-shell binary, and those sources are unconditional files on disk.
-# Gating would make these guard tests vanish from the default configuration,
-# where BUILD_PHOSPHOR_SHELL is OFF, which is precisely the build that most
-# needs them.
-#
-# That holds only while a target's non-Qt dependencies are themselves added
-# unconditionally at the top level (PhosphorRegistry, PhosphorProtocol,
-# PhosphorSurface, PhosphorAnimation all are). A target needing a shell-tier
-# library gets its own `if(TARGET ...)` guard instead, as test_shell_chrome
-# does for PhosphorTheme below. Check that before adding a target here: an
-# ungated link to a gated library fails the default configure at generate
-# time, which takes down the whole suite rather than one test.
-#
-# The classes live in the GPL shell binary, so they are tested here rather
-# than from the LGPL bar module's own QuickTest suite (which covers the QML
-# delegates). The headers are listed so AUTOMOC generates BarController's
-# moc: the Q_OBJECT vtable and factoryIdsChanged live there, not in the .cpp.
-add_executable(test_bar_controller
-    shell/test_bar_controller.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/BarController.h
-    ${CMAKE_SOURCE_DIR}/src/shell/barcontroller.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentBarWidgetFactory.h
-    ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponentbarwidgetfactory.cpp
-)
-target_link_libraries(test_bar_controller
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Qml
-        Qt6::Quick
-        PhosphorRegistry::PhosphorRegistry
-)
-# src-rooted includes, matching the other tests that compile src/ sources,
-# so the test survives a move of either tree.
-target_include_directories(test_bar_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test(NAME test_bar_controller COMMAND test_bar_controller)
-
-# The notification centre, same shape and same reasoning as
-# test_bar_controller: the class ships in the GPL shell binary, so it is
-# tested here rather than from the LGPL service library's own suite (which
-# covers the server and its live model). The server under it runs on a
-# private peer-to-peer bus, so this needs no session daemon.
-#
-# GUARDED, unlike the two above: phosphor-service-notifications is one of
-# the shell-tier libraries the root CMakeLists only adds under
-# BUILD_PHOSPHOR_SHELL, and this target links it rather than compiling its
-# sources. An ungated link to a gated library fails the DEFAULT configure at
-# generate time, which takes the whole suite down instead of one test.
-if(TARGET PhosphorServiceNotifications::PhosphorServiceNotifications)
-    add_executable(test_desktop_style_controller
-        shell/test_desktop_style_controller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/DesktopStyleController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/desktopstylecontroller.cpp
-    )
-    target_link_libraries(test_desktop_style_controller PRIVATE Qt6::Test Qt6::DBus KF6::CoreAddons plasmazones_core)
-    target_include_directories(test_desktop_style_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    add_test(NAME test_desktop_style_controller COMMAND test_desktop_style_controller)
-    add_executable(test_quick_settings_controller
-        shell/test_quick_settings_controller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QuickSettingsController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/quicksettingscontroller.cpp
-    )
-    target_link_libraries(test_quick_settings_controller PRIVATE Qt6::Test Qt6::Core Qt6::DBus)
-    target_include_directories(test_quick_settings_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    add_test(NAME test_quick_settings_controller COMMAND test_quick_settings_controller)
-    add_executable(test_notification_controller
-        shell/test_notification_controller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/NotificationController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/notificationcontroller.cpp
-    )
-    target_link_libraries(test_notification_controller
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::DBus
-            PhosphorServiceNotifications::PhosphorServiceNotifications
-            PhosphorServiceIconTheme::PhosphorServiceIconTheme
-    )
-    if(TARGET KF6::WindowSystem)
-        target_link_libraries(test_notification_controller PRIVATE KF6::WindowSystem)
-        target_compile_definitions(test_notification_controller PRIVATE PHOSPHOR_SHELL_HAVE_KWINDOWSYSTEM)
-    endif()
-    target_include_directories(test_notification_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    add_test(NAME test_notification_controller COMMAND test_notification_controller)
-endif()
-
-# The OSD registry owner, same shape and same reasoning as test_bar_controller.
-add_executable(test_osd_controller
-    shell/test_osd_controller.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/OsdController.h
-    ${CMAKE_SOURCE_DIR}/src/shell/osdcontroller.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentOSDFactory.h
-    ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponentosdfactory.cpp
-)
-target_link_libraries(test_osd_controller
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::Gui
-        Qt6::Qml
-        Qt6::Quick
-        PhosphorRegistry::PhosphorRegistry
-)
-target_include_directories(test_osd_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test(NAME test_osd_controller COMMAND test_osd_controller)
-
-# The shell's motion root: settle profile, QML default publication, and
-# the portal's reduced-motion decoding.
-add_executable(test_shell_motion
-    shell/test_shell_motion.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/ShellMotion.h
-    ${CMAKE_SOURCE_DIR}/src/shell/shellmotion.cpp
-)
-target_link_libraries(test_shell_motion
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::DBus
-        Qt6::Gui
-        Qt6::Qml
-        Qt6::Quick
-        PhosphorAnimation::PhosphorAnimation
-        PhosphorAnimation::PhosphorAnimationQml
-)
-target_include_directories(test_shell_motion PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test(NAME test_shell_motion COMMAND test_shell_motion)
-
-# The gesture relay: the daemon's gestureReported split into swiped /
-# pinched over a fake daemon on the private bus.
-add_executable(test_shell_gestures
-    shell/test_shell_gestures.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/ShellGestures.h
-    ${CMAKE_SOURCE_DIR}/src/shell/shellgestures.cpp
-)
-target_link_libraries(test_shell_gestures
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-        Qt6::DBus
-        PhosphorProtocol::PhosphorProtocol
-)
-target_include_directories(test_shell_gestures PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test(NAME test_shell_gestures COMMAND test_shell_gestures)
-
-if(BUILD_PHOSPHOR_SHELL AND TARGET PhosphorShellPicker::PhosphorShellPickerQml)
-    qt_add_executable(test_shell_appearance_entry
-        shell/test_shell_appearance_entry.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/PickerController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/pickercontroller.cpp
-    )
-    target_include_directories(test_shell_appearance_entry PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_shell_appearance_entry PRIVATE
-        Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
-        PhosphorLayer::PhosphorLayer PhosphorShell::PhosphorShell
-        PhosphorShellPickerQml PhosphorShellPickerQmlplugin
-        PhosphorShellWidgetsQml PhosphorShellWidgetsQmlplugin
-        PhosphorThemeQml PhosphorThemeQmlplugin
-        PhosphorShellQml PhosphorShellQmlplugin
-        phosphor_shell_example phosphor_shell_exampleplugin
-    )
-    add_test(NAME test_shell_appearance_entry COMMAND test_shell_appearance_entry)
-endif()
-
-if(TARGET plasmazones_shellappearance)
-    qt_add_executable(test_shell_decoration_seeds shell/test_shell_decoration_seeds.cpp)
-    target_link_libraries(test_shell_decoration_seeds PRIVATE
-        Qt6::Test Qt6::Core Qt6::Gui plasmazones_shellappearance PhosphorTheme::PhosphorTheme)
-    add_test(NAME test_shell_decoration_seeds COMMAND test_shell_decoration_seeds)
-endif()
-
-# ShellChrome resolves tree JSON and bundled packs into per-surface stages.
-# Its PaletteStore dependency exists only with BUILD_PHOSPHOR_SHELL, so guard
-# this target to keep shell-OFF test configurations valid.
-if(TARGET PhosphorTheme::PhosphorTheme)
-    add_executable(test_shell_chrome
-        shell/test_shell_chrome.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/ShellChrome.h
-        ${CMAKE_SOURCE_DIR}/src/shell/shellchrome.cpp
-    )
-    target_link_libraries(test_shell_chrome
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::DBus
-            Qt6::Gui
-            PhosphorProtocol::PhosphorProtocol
-            PhosphorSurface::PhosphorSurface
-            PhosphorTheme::PhosphorTheme
-    )
-    target_compile_definitions(test_shell_chrome PRIVATE PZ_BUNDLED_SURFACE_DIR="${CMAKE_SOURCE_DIR}/data/surface")
-    target_include_directories(test_shell_chrome PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    add_test(NAME test_shell_chrome COMMAND test_shell_chrome)
-endif()
-
-# What it costs to OPEN a bar panel: a fence against a blocking service
-# construction moving back onto the click path. Needs the Phosphor.Bar QML
-# module and every service the panels import, so it is guarded on the
-# shell-tier targets the way test_shell_chrome is.
-if(TARGET PhosphorShellBar::PhosphorShellBarQml AND TARGET PhosphorServiceNetwork::PhosphorServiceNetwork)
-    add_executable(test_panel_open_cost shell/test_panel_open_cost.cpp)
-    target_link_libraries(test_panel_open_cost
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorShell::PhosphorShell
-            PhosphorShellQml
-            PhosphorShellQmlplugin
-            PhosphorShellBar::PhosphorShellBarQml
-            PhosphorShellBarQmlplugin
-            PhosphorShellWidgetsQml
-            PhosphorShellWidgetsQmlplugin
-            PhosphorThemeQml
-            PhosphorThemeQmlplugin
-            PhosphorServiceNetwork::PhosphorServiceNetwork
-            PhosphorServiceBluetooth::PhosphorServiceBluetooth
-            PhosphorServiceUPower::PhosphorServiceUPower
-            PhosphorServiceMpris::PhosphorServiceMpris
-            PhosphorServicePipeWire::PhosphorServicePipeWire
-            PhosphorServiceSni::PhosphorServiceSni
-            # The popout host is built per open by the transport, so it is
-            # on the click path too and is measured alongside the panels.
-            PhosphorPopout::PhosphorPopoutQml
-            PhosphorPopoutQmlplugin
-    )
-    target_compile_definitions(test_panel_open_cost PRIVATE PZ_QML_IMPORT_DIR="${CMAKE_BINARY_DIR}/qml")
-    add_test(NAME test_panel_open_cost COMMAND test_panel_open_cost)
-endif()
-
-# The toast broker behind the `notify` IpcTarget.
-add_executable(test_toast_controller
-    shell/test_toast_controller.cpp
-    ${CMAKE_SOURCE_DIR}/src/shell/ToastController.h
-    ${CMAKE_SOURCE_DIR}/src/shell/toastcontroller.cpp
-)
-target_link_libraries(test_toast_controller
-    PRIVATE
-        Qt6::Test
-        Qt6::Core
-)
-target_include_directories(test_toast_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test(NAME test_toast_controller COMMAND test_toast_controller)
-
-# Ties BarController's registered type names to the QML the Phosphor.Bar
-# module actually ships. Gated on the bar module target, since it links that
-# module and its plugin registrar to resolve the types.
-if(TARGET PhosphorShellBar::PhosphorShellBarQml)
-    add_executable(test_bar_widget_types
-        shell/test_bar_widget_types.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/BarController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/barcontroller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentBarWidgetFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponentbarwidgetfactory.cpp
-    )
-    target_include_directories(test_bar_widget_types PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_bar_widget_types
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorRegistry::PhosphorRegistry
-            # The module AND its plugin registrar: without the registrar the
-            # static module registers no types and every lookup would "fail"
-            # for the wrong reason.
-            PhosphorShellBar::PhosphorShellBarQml
-            PhosphorShellBarQmlplugin
-    )
-    add_test(NAME test_bar_widget_types COMMAND test_bar_widget_types)
-endif()
-
-# Compile linked shell modules using their actual service type registrations.
-# Each static module needs its plugin registrar to resolve imports. Also create
-# QuickSettings in a foreign context to exercise its controller bridge.
-if(TARGET PhosphorShellBar::PhosphorShellBarQml AND TARGET PhosphorServiceNetwork::PhosphorServiceNetwork)
-    add_executable(test_shell_qml_compiles
-        shell/test_shell_qml_compiles.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/ControlCenterController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/controlcentercontroller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentTileFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponenttilefactory.cpp
-    )
-    target_include_directories(test_shell_qml_compiles PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_shell_qml_compiles
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorRegistry::PhosphorRegistry
-            PhosphorShellBar::PhosphorShellBarQml
-            PhosphorShellBarQmlplugin
-            PhosphorShellControlCenterQml
-            PhosphorShellControlCenterQmlplugin
-            PhosphorShellOsdQml
-            PhosphorShellOsdQmlplugin
-            PhosphorShellNotificationsQml
-            PhosphorShellNotificationsQmlplugin
-            PhosphorShellDashboardQml
-            PhosphorShellDashboardQmlplugin
-            PhosphorShellLauncherQml
-            PhosphorShellLauncherQmlplugin
-            PhosphorShellPowerQml
-            PhosphorShellPowerQmlplugin
-            PhosphorShellPickerQml
-            PhosphorShellPickerQmlplugin
-            PhosphorShellPolkitQml
-            PhosphorShellPolkitQmlplugin
-            PhosphorShellLockQml
-            PhosphorShellLockQmlplugin
-            PhosphorShellWidgetsQml
-            PhosphorShellWidgetsQmlplugin
-            PhosphorShellQml
-            PhosphorShellQmlplugin
-            PhosphorPopout::PhosphorPopoutQml
-            PhosphorPopoutQmlplugin
-            PhosphorThemeQml
-            PhosphorThemeQmlplugin
-            PhosphorServiceSni::PhosphorServiceSni
-            PhosphorServiceIconTheme::PhosphorServiceIconTheme
-            PhosphorServiceUPower::PhosphorServiceUPower
-            PhosphorServiceMpris::PhosphorServiceMpris
-            PhosphorServicePipeWire::PhosphorServicePipeWire
-            PhosphorServiceNetwork::PhosphorServiceNetwork
-            PhosphorServiceBluetooth::PhosphorServiceBluetooth
-            PhosphorServiceBrightness::PhosphorServiceBrightness
-            PhosphorServiceNotifications::PhosphorServiceNotifications
-            PhosphorServicePolkit::PhosphorServicePolkit
-            PhosphorServiceIdle::PhosphorServiceIdle
-            PhosphorServiceSession::PhosphorServiceSession
-            # Not for a QML module: PanelWindow, SystemClock and SystemUsage
-            # are C++ types this library registers into Phosphor.Shell.
-            PhosphorShell::PhosphorShell
-    )
-    add_test(NAME test_shell_qml_compiles COMMAND test_shell_qml_compiles)
-endif()
-
-# LayerPopoutTransport, the shell's real popout transport (Phase 4.6),
-# driven headless through phosphor-layer's mock transport + screen provider.
-# Gated on the popout QML module because building PopoutHost in-test needs
-# the module and its plugin registrar (the same reason test_popout_qml_enums
-# links them); Phosphor.Theme comes along for the Motion tokens PopoutHost
-# animates with.
-if(TARGET PhosphorPopout::PhosphorPopoutQml AND TARGET PhosphorLayer::PhosphorLayer)
-    add_executable(test_layer_popout_transport
-        shell/test_layer_popout_transport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/LayerPopoutTransport.h
-        ${CMAKE_SOURCE_DIR}/src/shell/layerpopouttransport.cpp
-    )
-    target_include_directories(test_layer_popout_transport
-        PRIVATE
-            ${CMAKE_SOURCE_DIR}/src
-            # The reusable phosphor-layer test mocks (mocks/mocktransport.h,
-            # mocks/mockscreenprovider.h).
-            ${CMAKE_SOURCE_DIR}/libs/phosphor-layer/tests
-    )
-    target_link_libraries(test_layer_popout_transport
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorLayer::PhosphorLayer
-            PhosphorPopout::PhosphorPopout
-            PhosphorPopout::PhosphorPopoutQml
-            PhosphorPopoutQmlplugin
-            PhosphorThemeQml
-            PhosphorThemeQmlplugin
-            # PopoutHost imports Phosphor.Widgets for the DecorationSlot it
-            # wraps its content frame in. Without the module the host does
-            # not load and every open in this file is refused.
-            PhosphorShellWidgetsQml
-            PhosphorShellWidgetsQmlplugin
-    )
-    add_test(NAME test_layer_popout_transport COMMAND test_layer_popout_transport)
-endif()
-
-# SystemUsage's /proc arithmetic. Gated on the shell tier because it links
-# the PhosphorShell library, which only exists when that tier is built.
-if(TARGET PhosphorShell::PhosphorShell)
-    add_executable(test_system_usage shell/test_system_usage.cpp)
-    target_link_libraries(test_system_usage
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            PhosphorShell::PhosphorShell
-    )
-    add_test(NAME test_system_usage COMMAND test_system_usage)
-endif()
-
-# RoutingPopoutTransport: one IPopoutTransport in front of the layer and
-# bar-socket transports, routed by popout id. Pure C++ over two in-test
-# fakes, so it needs only the popout contract library — no layer stack, no
-# QML engine, no Wayland.
-if(TARGET PhosphorPopout::PhosphorPopout)
-    add_executable(test_routing_popout_transport
-        shell/test_routing_popout_transport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/RoutingPopoutTransport.h
-        ${CMAKE_SOURCE_DIR}/src/shell/routingpopouttransport.cpp
-    )
-    target_include_directories(test_routing_popout_transport PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_routing_popout_transport
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            PhosphorPopout::PhosphorPopout
-    )
-    add_test(NAME test_routing_popout_transport COMMAND test_routing_popout_transport)
-endif()
-
-# PanePopoutTransport: the engine-placed pane (A2 §4), a real toplevel
-# built from FloatingWindow with the pane app id, hosted in
-# Phosphor.Popout's PaneHost. Needs the shell library for FloatingWindow,
-# the popout QML module + plugin for PaneHost, and Theme + Widgets for the
-# band and stroke PaneHost draws. The controller it drives brings the
-# registry and idle service along, as test_control_center_controller does.
-if(TARGET PhosphorShell::PhosphorShell AND TARGET PhosphorPopout::PhosphorPopoutQml
-   AND TARGET PhosphorShellWidgets::PhosphorShellWidgetsQml AND TARGET PhosphorServiceIdle::PhosphorServiceIdle)
-    add_executable(test_pane_popout_transport
-        shell/test_pane_popout_transport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/PanePopoutTransport.h
-        ${CMAKE_SOURCE_DIR}/src/shell/panepopouttransport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/ControlCenterController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/controlcentercontroller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentTileFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponenttilefactory.cpp
-        # The transport rewrites the pane rule's zone before an open.
-        ${CMAKE_SOURCE_DIR}/src/shell/PaneRules.h
-        ${CMAKE_SOURCE_DIR}/src/shell/panerules.cpp
-    )
-    target_include_directories(test_pane_popout_transport PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_pane_popout_transport
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorShell::PhosphorShell
-            PhosphorPopout::PhosphorPopout
-            PhosphorPopout::PhosphorPopoutQml
-            PhosphorPopoutQmlplugin
-            PhosphorShellWidgets::PhosphorShellWidgetsQml
-            PhosphorShellWidgetsQmlplugin
-            PhosphorThemeQml
-            PhosphorThemeQmlplugin
-            PhosphorRegistry::PhosphorRegistry
-            PhosphorServiceIdle::PhosphorServiceIdle
-            PhosphorRules::PhosphorRules
-            PhosphorProtocol::PhosphorProtocol
-    )
-    add_test(NAME test_pane_popout_transport COMMAND test_pane_popout_transport)
-endif()
-
-# PaneRules: the shell's bundled window rule for the control-center pane.
-# Validates against the real action registry, so it links phosphor-rules;
-# the seeding path is D-Bus and not exercised here.
-if(TARGET PhosphorRules::PhosphorRules AND TARGET PhosphorProtocol::PhosphorProtocol)
-    add_executable(test_pane_rules
-        shell/test_pane_rules.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/PaneRules.h
-        ${CMAKE_SOURCE_DIR}/src/shell/panerules.cpp
-    )
-    target_include_directories(test_pane_rules PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_pane_rules
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::DBus
-            PhosphorRules::PhosphorRules
-            PhosphorProtocol::PhosphorProtocol
-    )
-    add_test(NAME test_pane_rules COMMAND test_pane_rules)
-endif()
-
-# ControlCenterController: the shell's tile registry owner and the
-# target-screen resolver behind the bar socket. Needs a QGuiApplication
-# (a real QScreen to resolve) and the QML engine's ownership API, hence
-# Gui + Qml; runs offscreen. Links the registry (the controller owns a
-# Registry<IControlCenterTileFactory>) and the idle service (the controller
-# hands an IdleService* to IdleTile's initial properties).
-if(TARGET PhosphorRegistry::PhosphorRegistry AND TARGET PhosphorServiceIdle::PhosphorServiceIdle)
-    add_executable(test_control_center_controller
-        shell/test_control_center_controller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/ControlCenterController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/controlcentercontroller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentTileFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponenttilefactory.cpp
-    )
-    target_include_directories(test_control_center_controller PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_control_center_controller
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorRegistry::PhosphorRegistry
-            PhosphorServiceIdle::PhosphorServiceIdle
-    )
-    add_test(NAME test_control_center_controller COMMAND test_control_center_controller)
-
-    # The tile factory on its own. Pure engine-testable logic that had no
-    # test, including the JavaScriptOwnership hand-off the control-center
-    # surface depends on to destroy the tiles it built.
-    add_executable(test_qml_component_tile_factory
-        shell/test_qml_component_tile_factory.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentTileFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponenttilefactory.cpp
-    )
-    target_include_directories(test_qml_component_tile_factory PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_qml_component_tile_factory
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorRegistry::PhosphorRegistry
-    )
-    add_test(NAME test_qml_component_tile_factory COMMAND test_qml_component_tile_factory)
-endif()
-
-# SocketPopoutTransport, the bar-pocket popout transport.
-# Needs the popout library for IPopoutTransport, and the control-center
-# controller because the transport is the sole writer of its openScreen.
-if(TARGET PhosphorPopout::PhosphorPopout AND TARGET PhosphorRegistry::PhosphorRegistry
-   AND TARGET PhosphorServiceIdle::PhosphorServiceIdle)
-    add_executable(test_socket_popout_transport
-        shell/test_socket_popout_transport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/SocketPopoutTransport.h
-        ${CMAKE_SOURCE_DIR}/src/shell/socketpopouttransport.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/ControlCenterController.h
-        ${CMAKE_SOURCE_DIR}/src/shell/controlcentercontroller.cpp
-        ${CMAKE_SOURCE_DIR}/src/shell/QmlComponentTileFactory.h
-        ${CMAKE_SOURCE_DIR}/src/shell/qmlcomponenttilefactory.cpp
-    )
-    target_include_directories(test_socket_popout_transport PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_link_libraries(test_socket_popout_transport
-        PRIVATE
-            Qt6::Test
-            Qt6::Core
-            Qt6::Gui
-            Qt6::Qml
-            Qt6::Quick
-            PhosphorPopout::PhosphorPopout
-            PhosphorRegistry::PhosphorRegistry
-            PhosphorServiceIdle::PhosphorServiceIdle
-    )
-    add_test(NAME test_socket_popout_transport COMMAND test_socket_popout_transport)
+# WorkspaceController against a real reconciler, window registry and
+# ScreenManager (FakePhysicalScreenSource), with desktop lists fed straight into
+# the VirtualDesktopManager. Compiles the controller's two daemon sources
+# directly. Dynamic workspaces compile out without KDE Frameworks, so the test
+# does too.
+if(USE_KDE_FRAMEWORKS)
+    add_executable(test_workspace_controller
+        daemon/test_workspace_controller.cpp
+        ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/workspacecontroller.cpp
+        ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/workspacecontroller_verbs.cpp
+        ${CMAKE_SOURCE_DIR}/plasmazones/src/daemon/controllers/workspacecontroller.h)
+    target_link_libraries(test_workspace_controller PRIVATE pz_test_fake_screens Qt6::Test Qt6::Core Qt6::Gui
+        plasmazones_core PhosphorWorkspaces::PhosphorWorkspaces PhosphorEngine::PhosphorEngine
+        PhosphorScreens::PhosphorScreens PhosphorProtocol::PhosphorProtocol PhosphorShortcuts::PhosphorShortcuts)
+    add_test(NAME test_workspace_controller COMMAND test_workspace_controller)
 endif()
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -4036,36 +3503,58 @@ endif()
 # ═══════════════════════════════════════════════════════════════════════════════
 include(${CMAKE_SOURCE_DIR}/cmake/PhosphorTestIsolation.cmake)
 
-get_property(_all_tests DIRECTORY . PROPERTY TESTS)
-foreach(_pz_test IN LISTS _all_tests)
-    # Every add_test in this directory uses NAME == target; the guard keeps a
-    # future non-target test entry from breaking the configure.
-    if(TARGET ${_pz_test})
-        # Isolate XDG state per target and disable D-Bus service activation.
-        # A stock private bus can still start the installed daemon, whose
-        # inherited stdout keeps ctest hanging after the test exits.
-        phosphor_apply_test_isolation(${_pz_test})
-        # APPEND, never PROPERTIES ENVIRONMENT: a plain set would replace the
-        # sandbox the helper just installed.
-        phosphor_append_test_environment(${_pz_test} "QT_QPA_PLATFORM=offscreen")
-    endif()
+# The shared sweep, not a hand-rolled copy. It supplies the private-bus
+# TEST_LAUNCHER and a per-target XDG sandbox. The bus config declares no service
+# directories, which is the essential part: a stock dbus-run-session bus still
+# reads /usr/share/dbus-1/services, so the installed daemon would be activated
+# on the private bus too — as a child of the private dbus-daemon, which then
+# holds the test's stdout pipe open and hangs ctest AFTER the test itself
+# passed. Several tests here compile client sources whose async calls target
+# org.phosphor_works.Placement with QDBus's default auto-start flag.
+phosphor_apply_directory_test_isolation()
+
+# The shader-pack validator tests run glslang out of process, as the
+# shader_validate_* gates do. Every test here gets the pinned glslang on PATH
+# (cmake/PhosphorDependencies.cmake), not a hand-kept list of the ones that
+# reach it today, so a new shader test cannot silently fall back to whatever
+# glslang the host has, or to none.
+get_property(_pz_unit_tests DIRECTORY . PROPERTY TESTS)
+phosphor_put_glslang_on_test_path(${_pz_unit_tests})
+
+# Every stage-compile assertion in this directory can be answered from the
+# PERSISTENT shader cache instead of a fresh bake: a hit deserializes a QShader
+# from disk and skips QShaderBaker entirely. Its key is SHA-256 over the stage
+# byte plus the expanded source and NOTHING ELSE, so the baker configuration
+# (bakeTargets(), the generated variant set) is not in it. Change either without
+# moving the cache directory's "-v1" tag and a warm tree validates the PREVIOUS
+# bake while a cold one bakes fresh. That reaches the pack-validator targets and
+# the bake tests alike (the animation, zone and pointer bakes and their entry
+# scaffolds), so it is set for every test here, not a hand-kept list.
+#
+# The isolation sweep above is not enough on its own, though it is closer than
+# it looks: it DOES set XDG_CACHE_HOME, per target, so the developer's own
+# ~/.cache copy is already out of reach. What it cannot do is make the cache
+# cold, because that per-target directory lives under the build tree and
+# survives every ctest run in it. So the stale-hit window is a rebuilt baker
+# against a build tree that was not wiped, which is exactly the configuration a
+# developer has and CI never does.
+foreach(_pz_unit_test IN LISTS _pz_unit_tests)
+    phosphor_append_test_environment(${_pz_unit_test} "PHOSPHOR_DISABLE_SHADER_DISK_CACHE=1")
 endforeach()
 
 # ─── ABOVE THIS LINE: ADD NEW TESTS — BELOW THIS LINE: env wiring only ───
 
-# Two outputs exercise screen resolution and fallback separately. Appending
-# after the sweep overrides its single-screen offscreen QPA (last value wins).
-if(TARGET test_control_center_controller)
-    phosphor_append_test_environment(test_control_center_controller
-        "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/shell/two-screens.json")
-endif()
-# The drop proxy requires named screens; the default offscreen empty id is rejected.
-if(TARGET test_windowdrag_drop_proxy)
-    phosphor_append_test_environment(test_windowdrag_drop_proxy
-        "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/shell/two-screens.json")
-endif()
+# The drop-proxy drag test resolves the cursor's screen through the QScreen
+# under it and registers its proxy under that screen's identifier. The sweep's
+# unnamed single offscreen screen identifies as the empty string, which the
+# registration refuses; the named config gives it a real id.
+# No if(TARGET ...) guard: test_windowdrag_drop_proxy is declared
+# unconditionally above, and set_property(TEST <missing>) is a hard CMake
+# error, so the guard could only ever hide a rename.
+phosphor_append_test_environment(test_windowdrag_drop_proxy
+    "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/helpers/two-screens.json")
 
-if(TARGET test_shell_appearance_entry)
-    phosphor_append_test_environment(test_shell_appearance_entry
-        "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/shell/two-screens.json")
-endif()
+# The F724 batch row writes the primary screen's assignment by its identifier,
+# which the unnamed offscreen screen does not have. Same named config.
+phosphor_append_test_environment(test_layout_adaptor_signals
+    "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/helpers/two-screens.json")

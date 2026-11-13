@@ -195,7 +195,7 @@ public:
     void serviceLost();
     /// Re-read the mode for the current (screen, desktop, activity).
     void refreshMode();
-    /// Re-read the work area.
+    /// Re-read the work area, the screen origin and the output's scale.
     Q_INVOKABLE void refreshGeometry();
     /// Occupancy (snapping) or focus (any mode) changed upstream.
     void occupancyChanged();
@@ -234,6 +234,7 @@ Q_SIGNALS:
 
 private:
     void resolveScreenId();
+    void fetchDeviceScale();
     void initializeNavigation();
     void fetchNavigation();
 private Q_SLOTS:

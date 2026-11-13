@@ -130,11 +130,17 @@ target_link_libraries(test_phosphorshell_placementmapparser
 )
 add_test(NAME test_phosphorshell_placementmapparser COMMAND test_phosphorshell_placementmapparser)
 phosphorshell_isolate_test(test_phosphorshell_placementmapparser "QT_QPA_PLATFORM=offscreen")
+set_tests_properties(test_phosphorshell_placementmapparser PROPERTIES LABELS "phosphorshell")
+
 add_executable(test_phosphorshell_placementmap_live test_placementmap_live.cpp)
 target_link_libraries(test_phosphorshell_placementmap_live PRIVATE
     Qt6::Test Qt6::DBus PhosphorShell::PhosphorShell)
 add_test(NAME test_phosphorshell_placementmap_live COMMAND test_phosphorshell_placementmap_live)
 phosphorshell_isolate_test(test_phosphorshell_placementmap_live "QT_QPA_PLATFORM=offscreen")
+set_tests_properties(test_phosphorshell_placementmap_live PROPERTIES LABELS "phosphorshell")
+
+# Workspaces isolation, deliberately here rather than beside its add_test
+# above: interleaving the two is what left placementmapparser unlabelled.
 phosphorshell_isolate_test(test_phosphorshell_workspaces "QT_QPA_PLATFORM=offscreen")
 # TIMEOUT set AFTER the isolation call, which only supplies its 120s default
 # when no TIMEOUT is set yet — last write wins.
@@ -266,3 +272,17 @@ target_link_libraries(test_phosphorshell_systemstats PRIVATE Qt6::Test PhosphorS
 add_test(NAME test_phosphorshell_systemstats COMMAND test_phosphorshell_systemstats)
 phosphorshell_isolate_test(test_phosphorshell_systemstats "QT_QPA_PLATFORM=offscreen")
 set_tests_properties(test_phosphorshell_systemstats PROPERTIES LABELS "phosphorshell" TIMEOUT 30)
+
+# The mock layer-shell transport lives in phosphor-layer's own test tree, which
+# is not an exported interface. Name the directory explicitly so the include
+# reads `mocks/mocktransport.h`, the same spelling phosphor-layer's tests use.
+# The previous `../../phosphor-layer/tests/mocks/...` form resolved only by
+# accident, through an -I that the PhosphorLayer link happens to contribute,
+# and would have broken silently the moment that link changed.
+foreach(_mock_consumer test_phosphorshell_persistentproperties_scan
+                       test_phosphorshell_inputregion_rearm)
+    if(TARGET ${_mock_consumer})
+        target_include_directories(${_mock_consumer}
+            PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../../phosphor-libs/libs/phosphor-layer/tests)
+    endif()
+endforeach()

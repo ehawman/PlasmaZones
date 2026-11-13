@@ -9,7 +9,7 @@
 #               cells in the same grammar; the shell's one scale transition.
 #   Cheatsheet  searchable shortcut reference with mode guides, grouped
 #               keycaps, alternatives, and shared shell appearance.
-#   ShortcutCatalog  the C++ reader behind the sheet: org.plasmazones
+#   ShortcutCatalog  the C++ reader behind the sheet: org.phosphor_works.Placement
 #               .Control.getShortcutsJson plus its shortcutsChanged relay.
 #
 # Themed through phosphor-theme, drawn with the phosphor-shell-widgets
@@ -31,6 +31,11 @@ endif()
 # Dependencies
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# QuickShapes is not imported by this module's own QML; it is found here in
+# THIS directory scope so the static plugin's dependency walk resolves the
+# Qt6::QuickShapes target that Phosphor.Widgets links (its PhosphorRipple
+# Shape) without a configure warning. Same reason the lock, power, launcher
+# and control-center modules find it.
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickShapes QuickControls2 DBus)
 
 # The surfaces import Phosphor.Theme (tokens) and Phosphor.Widgets (the
@@ -123,6 +128,15 @@ add_library(PhosphorShellDashboard::PhosphorShellDashboardQml ALIAS PhosphorShel
 
 target_compile_features(PhosphorShellDashboardQml PUBLIC cxx_std_20)
 target_include_directories(PhosphorShellDashboardQml PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_include_directories(PhosphorShellDashboardQml
+    PRIVATE
+        # Qt 6.10+ qmltyperegistrar emits basename #includes in the generated
+        # *_qmltyperegistrations.cpp; the header directory must be on the
+        # path. Unity builds masked this by batching the generated TU with
+        # sources that already include the header.
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+)
 
 target_link_libraries(PhosphorShellDashboardQml
     PUBLIC

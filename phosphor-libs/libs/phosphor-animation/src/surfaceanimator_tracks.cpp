@@ -9,7 +9,6 @@
 // or a -DCMAKE_UNITY_BUILD=OFF developer build uses.
 #include <PhosphorAnimation/AnimationShaderItemConfig.h>
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
-#include <PhosphorAnimation/AnimationShaderItemConfig.h>
 #include <PhosphorAnimation/MotionSpec.h>
 #include <PhosphorAnimation/PhosphorProfileRegistry.h>
 #include <PhosphorAnimation/Profile.h>

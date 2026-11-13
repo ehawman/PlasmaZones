@@ -50,7 +50,7 @@
 #include <PhosphorTiles/TilingParams.h>
 #include <PhosphorLayoutApi/LayoutId.h>
 #include <PhosphorScreens/Manager.h>
-#include <PhosphorScreens/IScreenProvider.h>
+#include <PhosphorScreens/IPhysicalScreenSource.h>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -63,7 +63,7 @@ using namespace PlasmaZones;
 using PlasmaZones::TestHelpers::IsolatedConfigGuard;
 
 namespace {
-class ReferenceScreens final : public PhosphorScreens::IScreenProvider
+class ReferenceScreens final : public PhosphorScreens::IPhysicalScreenSource
 {
 public:
     QVector<PhosphorScreens::PhysicalScreen> screens() const override
@@ -136,7 +136,7 @@ private Q_SLOTS:
     void testScreenStatesCarryLiveLayoutCapabilities()
     {
         ReferenceScreens provider;
-        PhosphorScreens::ScreenManager screens({.screenProvider = &provider, .useGeometrySensors = false});
+        PhosphorScreens::ScreenManager screens({.physicalScreenSource = &provider, .useGeometrySensors = false});
         screens.start();
         QCOMPARE(screens.effectiveScreenIds().size(), 2);
         QObject owner;

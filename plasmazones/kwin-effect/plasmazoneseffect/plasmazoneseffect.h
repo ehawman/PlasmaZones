@@ -34,7 +34,10 @@
 // KDE ones (own header → project → KDE → Qt).
 #include "dragpolicytransition.h"
 #include "effect_state.h"
+#include "pixelsizedecisions.h"
+#include "placementstatement.h"
 #include "compositor/shelloverview.h"
+#include "kwincompat.h" // KWinCompat::PaintResult — the paint hooks' return type per KWin version
 #include "shader_resolve.h"
 #include "types.h"
 #include "windowcontextedge.h"
@@ -197,17 +200,34 @@ public:
     // a desktop blend replaces the scene wholesale, so a strip pass under it
     // would decorate a frame nobody sees. Otherwise this chains straight
     // through.
-    void paintScreen(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport, int mask,
-                     const KWin::Region& deviceRegion, KWin::LogicalOutput* screen) override;
-    void paintWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
-                     KWin::EffectWindow* w, int mask, const KWin::Region& deviceRegion,
-                     KWin::WindowPaintData& data) override;
+    //
+    // KWin 6.8 turned the three paint hooks into bool: false means the paint
+    // FAILED (a GPU reset, typically) and upstream's contract is that the effect
+    // stops rendering immediately. 6.7 returns void and cannot report failure.
+    //
+    // So the overrides are ADAPTERS of KWinCompat::PaintResult (bool or void),
+    // and all the logic lives in the *Impl methods below, which always return
+    // bool and are compiled once for both versions. Each Impl returns the result
+    // of the call it chains into, and a false from that chain skips whatever this
+    // effect would otherwise have drawn afterwards — every one of those trailing
+    // steps issues raw GL against a context that may already be gone. A frame
+    // this effect deliberately replaces (a desktop or strip transition) is a
+    // SUCCESS and returns true. On 6.7 the chained calls always report success,
+    // so the failure arms are simply never taken there.
+    KWinCompat::PaintResult paintScreen(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
+                                        int mask, const KWin::Region& deviceRegion,
+                                        KWin::LogicalOutput* screen) override;
+    KWinCompat::PaintResult paintWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
+                                        KWin::EffectWindow* w, int mask, const KWin::Region& deviceRegion,
+                                        KWin::WindowPaintData& data) override;
     // Composite render path (implemented in decorations.cpp). A static
     // decorated window keeps its redirected surface chain here and is drawn
     // through the retained composite on every frame; paintWindow does not
     // own decoration rendering.
-    void drawWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport, KWin::EffectWindow* w,
-                    int mask, const KWin::Region& deviceRegion, KWin::WindowPaintData& data) override;
+    KWinCompat::PaintResult drawWindow(const KWin::RenderTarget& renderTarget, const KWin::RenderViewport& viewport,
+                                       KWin::EffectWindow* w, int mask, const KWin::Region& deviceRegion,
+                                       KWin::WindowPaintData& data) override;
+
     void grabbedKeyboardEvent(QKeyEvent* e) override;
     /// Pointer events delivered while this effect holds the mouse
     /// interception — which it does for exactly the span the pointer is over

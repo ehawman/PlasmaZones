@@ -117,15 +117,10 @@ qt_add_qml_module(PhosphorShellPickerQml
 )
 
 # The collection is materialized once into the user's durable image library.
-set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/../../examples/phosphor-shell/wallpapers/wallpaper.png" PROPERTIES QT_RESOURCE_ALIAS "alpine.png")
 qt_add_resources(PhosphorShellPickerQml appearance_wallpapers
     PREFIX "/phosphor/appearance/wallpapers"
     BASE "wallpapers"
-    FILES wallpapers/spectrum.svg wallpapers/iris.svg wallpapers/dunes.svg wallpapers/tide.svg wallpapers/moss.svg wallpapers/graphite.svg wallpapers/linen.svg
-)
-qt_add_resources(PhosphorShellPickerQml appearance_violet
-    PREFIX "/phosphor/appearance/wallpapers"
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../examples/phosphor-shell/wallpapers/wallpaper.png"
+    FILES wallpapers/spectrum.svg wallpapers/iris.svg wallpapers/dunes.svg wallpapers/tide.svg wallpapers/moss.svg wallpapers/graphite.svg wallpapers/linen.svg wallpapers/alpine.png
 )
 
 add_library(PhosphorShellPicker::PhosphorShellPickerQml ALIAS PhosphorShellPickerQml)
@@ -136,7 +131,11 @@ target_include_directories(PhosphorShellPickerQml
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/PhosphorShellPicker
+        # Qt 6.10+ qmltyperegistrar emits basename #includes in the generated
+        # *_qmltyperegistrations.cpp; the header subdirectory must be on the
+        # path. Unity builds masked this by batching the generated TU with
+        # sources that already include the headers.
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/PhosphorShellPicker>
 )
 
 target_link_libraries(PhosphorShellPickerQml

@@ -1978,6 +1978,17 @@ public:
     QString shaderProfileTreeJson() const;
     void setShaderProfileTreeJson(const QString& json);
 
+    // Per-event animation TIMING tree, persisted as one nested JSON entry
+    // under Animations/MotionProfileTree. The timing sibling of
+    // shaderProfileTree above; carried as a raw map because parsing a
+    // PhosphorAnimation::ProfileTree needs a CurveRegistry the config layer
+    // does not own. The JSON-string facade backs the Q_PROPERTY.
+    QVariantMap motionProfileTree() const override;
+    void setMotionProfileTree(const QVariantMap& tree) override;
+    QVariantMap committedMotionProfileTree() const override;
+    QString motionProfileTreeJson() const override;
+    void setMotionProfileTreeJson(const QString& json) override;
+
     // Per-surface pack chains and parameters. The Decorations group stores user
     // edits; runtime seeds are read-side defaults. JSON backs Q_PROPERTY tracking.
     PhosphorSurfaceShaders::DecorationProfileTree decorationSeedTree() const override;
@@ -2509,6 +2520,16 @@ public:
         return m_announcingDecorationSeedChange;
     }
 
+    /// True while reloadPreservingLocalEdits() (or a composite setter's
+    /// clean-backend refresh, which runs the same body) is announcing values
+    /// adopted from disk. Like a palette change they are not user edits, so
+    /// SettingsController::onSettingsPropertyChanged() must not mark a page
+    /// dirty for them.
+    bool isAnnouncingReload() const
+    {
+        return m_announcingReload;
+    }
+
 Q_SIGNALS:
     /// configUnreadable() flipped. Emitted from every path that reads or
     /// writes config.json (the reload body, which the composite setters'
@@ -2912,6 +2933,15 @@ private:
 
     PhosphorSurfaceShaders::DecorationProfileTree m_decorationSeeds = ConfigDefaults::decorationProfileTree();
     bool m_announcingDecorationSeedChange = false;
+
+    // Which id-less Workspaces.Named entry of the baseline each id the
+    // settings page stamped replaced: stamped id → that entry's name.
+    // Recorded by setWorkspacesNamedEntries, which still sees the list from
+    // before the stamp, so a rename written together with the stamp cannot
+    // hide the pairing. Re-homed onto disk's names by every preserving
+    // reload's merge (reapplyLocalEdits), and cleared by a full reload and a
+    // successful save, after which no stamp is unsaved.
+    QHash<QString, QString> m_namedEntryStampOrigins;
 
     // Raised (RAII, via QScopedValueRollback) around eventFilter()'s
     // palette-change NOTIFY fan-out; surfaced through

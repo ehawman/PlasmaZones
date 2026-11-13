@@ -125,7 +125,24 @@ public:
 
     State state() const noexcept;
     const SurfaceConfig& config() const noexcept;
-    /// Update the live keyboard policy and retain it across reattachment.
+    /**
+     * @brief Change the surface's keyboard interactivity.
+     *
+     * On an attached surface it takes effect live, through the transport
+     * handle, which commits it. Called before the first attach, it sets the
+     * policy the surface attaches with. config().effectiveKeyboard() reports
+     * the last value set either way. An out-of-range value, or a call on a
+     * Failed surface, warns and is ignored.
+     *
+     * Two compositor behaviours to design around, both seen under KWin:
+     * - Exclusive requested before the first presented frame reaches the
+     *   compositor with the first buffer, where focus-stealing prevention may
+     *   refuse a new surface the focus. A consumer that needs the grab sets
+     *   it after the first frame (ShellHost defers its grab the same way).
+     * - Dropping to None does not hand focus back: KWin keeps a surface active
+     *   until it is destroyed or another window is activated, so a consumer
+     *   that needs focus back hides or destroys the surface.
+     */
     void setKeyboardInteractivity(KeyboardInteractivity keyboard);
 
     /**

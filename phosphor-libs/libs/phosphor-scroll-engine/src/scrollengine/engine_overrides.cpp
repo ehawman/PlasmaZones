@@ -8,7 +8,6 @@
 // handling.
 
 #include <PhosphorScrollEngine/ScrollEngine.h>
-#include <PhosphorEngine/IWindowTrackingService.h>
 
 // Complete type needed for the qobject_cast in effectiveFocusNewWindows.
 // ScrollEngine.h includes it already (for the kDragScroll* defaults), but it
@@ -18,7 +17,13 @@
 #include <PhosphorScrollEngine/IScrollSettings.h>
 
 #include "enginelimits.h"
+// Both of these are used below and reach this file only through a sibling
+// translation unit under a UNITY build, so their absence breaks a non-unity
+// configure (a packager build, or -DCMAKE_UNITY_BUILD=OFF) while the default
+// build stays green.
 #include "scrollenginelogging.h"
+
+#include <PhosphorEngine/IWindowTrackingService.h>
 
 #include <QList>
 #include <QMetaType>

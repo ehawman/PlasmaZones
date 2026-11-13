@@ -32,6 +32,14 @@ using PhosphorSurfaceShaders::DecorationProfileTree;
 
 namespace {
 
+/// A decoration preset id is a UUID or a pack-declared preset name. Bounded on
+/// the way in like its two siblings (`kMaxOverlayPresetIdChars` on the overlay
+/// page, `MaxShaderPresetIdLength` in the rules vocabulary). The schema
+/// sanitizer bounds it again on the read path, and an id naming no preset
+/// resolves to the layer's own parameters, so dropping one degrades rather than
+/// breaks.
+constexpr int kMaxChainPresetIdChars = 1024;
+
 /// True when the read-side seed overlay would inject an override at @p path
 /// were @p tree to carry none there — the path has a runtime default AND nothing
 /// on its walk-up vetoes the seed. This, not "the chain is engaged and empty",

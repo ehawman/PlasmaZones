@@ -67,13 +67,22 @@
 # (any value) keeps them, which is the only way to probe session restore:
 # daemon.sh restarts the daemon but not the effect, so a login-shaped restore
 # needs a full nested restart with the session.json the daemon reads still on
-# disk. No PZ_NESTED_FORCE is needed after a clean exit: kwin unlinks its
-# wayland socket and dbus-run-session removes its bus socket, so neither
-# live-session guard fires. FORCE also skips the liveness probe, so use it
-# only if a guard refuses a session you know has been stopped. Services the
-# nested bus activated are stopped when the compositor exits, and again at
-# the next launch for a session that died before it could (see
-# sweep-activated.sh below).
+# disk. Stopping the compositor normally needs no PZ_NESTED_FORCE afterwards.
+# Neither live-session guard below tests for a file: the wayland guard asks
+# whether a process still holds the lock on the socket's ".lock" file, which
+# a compositor releases however it exits, and the bus guard asks whether the
+# previous bus address still has a BOUND listener, so a socket file a killed
+# bus leaves behind (Ctrl+C takes dbus-daemon down without unlinking it) does
+# not block the next launch either. One case does: a terminal hangup can leave
+# the session's dbus-daemon running with no session around it (it treats
+# SIGHUP as a config reload, while the launcher exits). The next launch then
+# reports the session as live; kill that dbus-daemon by pid (pgrep -a
+# dbus-daemon). FORCE skips the bus guard only, so use it only if that guard
+# refuses a session you know has been stopped. The wayland guard applies even
+# under FORCE, because a socket a live compositor still holds the lock on
+# cannot be taken over. Services the nested bus activated are stopped when the
+# compositor exits, and again at the next launch for a session that died
+# before it could (see sweep-activated.sh below).
 #
 # PZ_NESTED_SOCKET (default pznested, or pznested-<session> with
 # PZ_NESTED_SESSION set) names the wayland socket. Two nested sessions cannot
@@ -96,8 +105,10 @@
 #   - A stock session bus D-Bus-activates the INSTALLED daemon the moment
 #     the effect connects, which then answers with the HOST's screens. This
 #     script shadows the service file so activation starts the build-tree
-#     daemon in-session instead; daemon.sh still evicts whoever holds the
-#     name, so the run has one daemon with a known pid and log.
+#     daemon in-session instead, logging to daemon.log and recording its pid
+#     in daemon.pid. daemon.sh still evicts whoever holds the name, and holds
+#     activation off while it does, so the run has one daemon with a known pid
+#     and log.
 #   - CaptureScreen includes effects on KWin 6.7; CaptureWindow uses a
 #     direct item-rendering path. capture-output.py uses CaptureScreen.
 #     Use dump-windows.sh for committed geometry because screenshot pixels
@@ -151,19 +162,19 @@ case "$SCALE" in
         ;;
 esac
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-# ONE fallback for a missing XDG_RUNTIME_DIR, resolved once. The state dir and
-# the wayland socket both live under it, and giving them different fallbacks
-# (/tmp for one, /run/user/UID for the other) splits the session in half on
-# exactly the systems where the variable is absent: the socket lands somewhere
-# unwritable while env.sh reports success from /tmp.
-RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/pz-nested-$(id -u)}"
-mkdir -p "$RUNTIME_DIR"
-NEST="${PZ_NESTED_DIR:-$RUNTIME_DIR/pz-nested${PZ_NESTED_SESSION:+-$PZ_NESTED_SESSION}}"
+# RUNTIME_DIR and the default NEST, resolved the one way every sibling script
+# resolves them.
+. "$REPO/scripts/nested-kwin/nest-dir.sh"
 
-# PZ_NESTED_DIR is used below in cleanup and in generated service files. Do
-# all validation and canonicalization before deriving HOME_N or touching any
-# state. Lexical depth alone accepts /tmp/.., and a symlinked ancestor can
-# make an apparently deep path resolve to a dangerous root.
+# Validate and canonicalise PZ_NESTED_DIR before deriving HOME_N or touching
+# any state: it is deleted under, and it is written into generated files.
+#
+# The character class matters as much as the location. This path is written
+# unquoted into the generated D-Bus service file's Exec= line, which is parsed
+# as a command line and cannot express a path containing whitespace, and it is
+# interpolated into the activation heredoc and the `bash -c` text below, where a
+# quote or a dollar sign would either break the shim or run as shell. A
+# scratch directory has no business carrying any of that.
 case "$NEST" in
     /*) ;;
     *)
@@ -177,6 +188,9 @@ case "$NEST" in
         exit 1
         ;;
 esac
+# Lexical checks alone accept /tmp/.., and a symlinked ancestor can make an
+# apparently deep path resolve somewhere else entirely, so the checks below
+# run on the canonical path.
 NEST=$(realpath -m -- "$NEST") || {
     echo "refusing: could not canonicalize PZ_NESTED_DIR '$NEST'" >&2
     exit 1
@@ -186,17 +200,40 @@ case "$NEST" in
         echo "refusing: canonical PZ_NESTED_DIR contains unsupported characters: '$NEST'" >&2
         exit 1
         ;;
-    /|/home|/root|/usr|/var|/tmp)
-        echo "refusing: PZ_NESTED_DIR resolves to an unsafe scratch root '$NEST'" >&2
-        exit 1
-        ;;
     /*/*) ;;
     *)
         echo "refusing: PZ_NESTED_DIR must resolve at least two components below '/', got '$NEST'" >&2
         exit 1
         ;;
 esac
+# The directories a wrong value would actually take out are deeper than any
+# fixed list could name: the home directory (/home/<user>, or /var/home/<user>
+# on an ostree system), the runtime dir itself, and this repository. Refuse the
+# state dir being any of them or an ancestor of any of them, compared on
+# canonical paths.
+for protected in "${HOME:-}" "$RUNTIME_DIR" "$REPO"; do
+    [ -n "$protected" ] || continue
+    protected=$(realpath -m -- "$protected") || continue
+    case "$protected/" in
+        "$NEST"/*)
+            echo "refusing: PZ_NESTED_DIR '$NEST' is or contains '$protected'" >&2
+            exit 1
+            ;;
+    esac
+done
 
+# The build tree, validated here with the rest of the inputs so a typo refuses
+# BEFORE the previous session's state and evidence are reset below.
+#
+# PZ_NESTED_BUILD is a configure dir RELATIVE to the repository, and REPO is
+# where this checkout lives. BUILD gets the same character class as
+# PZ_NESTED_DIR. REPO is a path someone already has, so it is refused only for
+# what actually breaks: it reaches the activation shim inside a double-quoted
+# string (a quote, dollar sign, backtick, backslash or newline would end it or
+# run as shell) and PATH and QT_PLUGIN_PATH (a colon would split it).
+# XDG_DATA_DIRS carries $NEST/repo-data, whose symlinks point into REPO, not
+# REPO itself. env.sh carries it single-quoted by shell_quote, and it never
+# reaches the service file's Exec= line, so a space or a '+' is fine.
 BUILD="${PZ_NESTED_BUILD:-build}"
 case "$BUILD" in
     '' | /* | *[!A-Za-z0-9._/-]*)
@@ -252,9 +289,9 @@ HOME_N="$NEST/home"
 # Socket name, so two worktrees can each run a nested session at once (kwin
 # takes a lockfile named after it, and a second session on the same name dies
 # with "could not add wayland socket"). Pair a distinct PZ_NESTED_SOCKET with
-# a distinct PZ_NESTED_DIR — the state dir holds the env.sh every follow-up
-# script sources, so sharing one across two sessions points them both at
-# whichever started last.
+# a distinct PZ_NESTED_DIR, or set PZ_NESTED_SESSION — the state dir holds the
+# env.sh every follow-up script sources, so sharing one across two sessions
+# points them both at whichever started last.
 PZ_NESTED_SOCKET="${PZ_NESTED_SOCKET:-pznested${PZ_NESTED_SESSION:+-$PZ_NESTED_SESSION}}"
 # Validated like the numeric arguments above, and for a sharper reason: this
 # one is interpolated into the `bash -c` command text and into env.sh below, so a
@@ -318,9 +355,81 @@ if [ -n "$OLDADDR" ] && [ -z "${PZ_NESTED_FORCE:-}" ] && bus_is_live "$OLDADDR";
     exit 1
 fi
 
-rm -rf "$HOME_N"
-# Stale control files must not survive into the new run: a daemon.sh run
-# against a previous session's env.sh would target a dead bus.
+# The state dir has to be ours and private BEFORE anything is written into it,
+# above all the sweep script below, which is written and then executed. mkdir
+# -p accepts an existing directory whatever its owner, and `cat >` follows a
+# planted symlink, so a directory another user created first (or a symlink in
+# its place) would have this script overwrite and run a file it does not
+# control.
+mkdir -p "$NEST"
+if [ -L "$NEST" ] || [ ! -O "$NEST" ]; then
+    echo "refusing: $NEST is not a directory owned by you" >&2
+    exit 1
+fi
+# env.sh carries the session bus address; keep the tree private even when
+# PZ_NESTED_DIR points somewhere world-traversable.
+chmod 700 "$NEST"
+
+# Services the session bus activated outlive it. dbus-run-session stops the
+# bus, but some activated services (xdg-desktop-portal-kde, ksecretd and
+# kactivitymanagerd, observed) do not exit when their bus goes away. They keep
+# writing into the nested XDG homes, so the next launch's `rm -rf` of $HOME_N
+# fails with "Directory not empty": the home is renamed aside and the
+# surviving service goes on writing into a stale-home.* that the quiet cleanup
+# below cannot clear either.
+#
+# The sweep is identity-gated on DBUS_STARTER_ADDRESS, which dbus-daemon puts
+# in the environment of every service IT activated and which those services'
+# descendants inherit; nothing else carries it: not the harness, not the shell
+# or daemon it starts, and never a terminal the user sourced env.sh into (a
+# shell's `export` does not rewrite its /proc/<pid>/environ). The address
+# embeds the bus's unique guid, so a match is this session's bus and no other.
+# The session runs it when the compositor exits (see the bash -c below); the
+# launch-time call here is the backstop for a session that never got to, such
+# as one killed with SIGKILL.
+cat > "$NEST/sweep-activated.sh" <<'SWEEP'
+#!/usr/bin/env bash
+# Generated by run-nested.sh. Stops the services one nested bus activated.
+# Usage: bash sweep-activated.sh <full DBUS_SESSION_BUS_ADDRESS of that bus>
+addr="${1:-}"
+[ -n "$addr" ] || exit 0
+# One process per pid: grep reads the NUL-separated environ records itself.
+# A zombie's environ fails to open with ESRCH; -s keeps that quiet.
+activated_by_bus() {
+    [ -O "/proc/$1" ] && grep -qszFx -- "DBUS_STARTER_ADDRESS=$addr" "/proc/$1/environ"
+}
+targets=()
+for d in /proc/[0-9]*; do
+    p="${d#/proc/}"
+    activated_by_bus "$p" || continue
+    targets+=("$p")
+done
+[ "${#targets[@]}" -gt 0 ] || exit 0
+kill -TERM "${targets[@]}" 2>/dev/null || true
+alive=()
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    alive=()
+    for p in "${targets[@]}"; do
+        [ -d "/proc/$p" ] && alive+=("$p")
+    done
+    [ "${#alive[@]}" -gt 0 ] || exit 0
+    sleep 0.2
+done
+# Re-check the identity before SIGKILL: a pid recycled during the wait is not
+# the service it was.
+for p in "${alive[@]}"; do
+    activated_by_bus "$p" && kill -KILL "$p" 2>/dev/null || true
+done
+SWEEP
+if [ -n "$OLDADDR" ]; then
+    # Through bash rather than by its execute bit: a state dir on a noexec
+    # mount must not abort the launch here.
+    bash "$NEST/sweep-activated.sh" "$OLDADDR"
+fi
+
+# The previous session's daemon goes BEFORE its state home is reset, for the
+# same reason as the sweep: a daemon still writing into the home makes the
+# wipe below fail.
 #
 # The kill is identity-gated on the bus address, not on comm alone: comm only
 # proves the pid is A plasmazonesd, and after a pid recycle that can be the
@@ -345,66 +454,6 @@ if [ -f "$NEST/daemon.pid" ]; then
         done
         [ -d "/proc/$OLDPID" ] && kill -9 "$OLDPID" 2>/dev/null || true
     fi
-fi
-rm -f "$NEST/env.sh" "$NEST/daemon.pid" "$NEST/daemon.log"
-mkdir -p "$HOME_N/config" "$HOME_N/data" "$HOME_N/cache" "$HOME_N/state"
-# Seed the repository's data packs into the isolated user data home. Without
-# this, the branch binaries still run but registry-backed packs fall through
-# to /usr/share; newly added packs (for example surface/top-rail) then appear
-# as missing in Settings and the nested run is testing the installed data.
-if [ -d "$REPO/data" ]; then
-    mkdir -p "$HOME_N/data/plasmazones"
-    cp -a "$REPO/data/." "$HOME_N/data/plasmazones/"
-fi
-# env.sh carries the session bus address; keep the tree private even when
-# PZ_NESTED_DIR points somewhere world-traversable.
-chmod 700 "$NEST"
-
-# Services the session bus activated outlive it. dbus-run-session stops the
-# bus, but some activated services (xdg-desktop-portal-kde, ksecretd and
-# kactivitymanagerd, observed) do not exit when their bus goes away. They keep
-# writing into the nested XDG homes, so the next launch's `rm -rf` of $HOME_N
-# fails with "Directory not empty" and the launcher refuses to start.
-#
-# The sweep is identity-gated on DBUS_STARTER_ADDRESS, which dbus-daemon puts
-# in the environment of every service IT activated and nothing else carries:
-# not the harness, not the shell or daemon it starts, and never a terminal the
-# user sourced env.sh into (a shell's `export` does not rewrite its
-# /proc/<pid>/environ). The address embeds the bus's unique guid, so a match is
-# this session's bus and no other. The session runs it when the compositor
-# exits (see the sh -c below); the launch-time call here is the backstop for a
-# session that never got to, such as one killed with SIGKILL.
-mkdir -p "$NEST"
-cat > "$NEST/sweep-activated.sh" <<'SWEEP'
-#!/usr/bin/env bash
-# Generated by run-nested.sh. Stops the services one nested bus activated.
-# Usage: sweep-activated.sh <full DBUS_SESSION_BUS_ADDRESS of that bus>
-addr="${1:-}"
-[ -n "$addr" ] || exit 0
-targets=()
-for d in /proc/[0-9]*; do
-    [ -O "$d" ] || continue
-    # Redirect stderr before the input redirect: a zombie's environ fails to
-    # open with ESRCH, and bash reports a failed redirect itself, left to right.
-    tr '\0' '\n' 2>/dev/null < "$d/environ" | grep -Fqx "DBUS_STARTER_ADDRESS=$addr" || continue
-    targets+=("${d#/proc/}")
-done
-[ "${#targets[@]}" -gt 0 ] || exit 0
-kill -TERM "${targets[@]}" 2>/dev/null || true
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-    alive=()
-    for p in "${targets[@]}"; do
-        [ -d "/proc/$p" ] && alive+=("$p")
-    done
-    [ "${#alive[@]}" -gt 0 ] || exit 0
-    sleep 0.2
-done
-kill -KILL "${alive[@]}" 2>/dev/null || true
-SWEEP
-chmod +x "$NEST/sweep-activated.sh"
-if [ -f "$NEST/env.sh" ]; then
-    OLDADDR=$(sed -n "s/^export DBUS_SESSION_BUS_ADDRESS='\(.*\)'\$/\1/p" "$NEST/env.sh" 2>/dev/null | head -n1)
-    "$NEST/sweep-activated.sh" "$OLDADDR"
 fi
 
 # PZ_NESTED_KEEP_STATE keeps the previous run's XDG homes. Any non-empty
@@ -536,11 +585,17 @@ export XDG_DATA_HOME="$HOME_N/data"
 export XDG_CACHE_HOME="$HOME_N/cache"
 export XDG_STATE_HOME="$HOME_N/state"
 export QT_QPA_PLATFORM=wayland
+# A nested client has to die with the nested compositor. With reconnection
+# allowed (a host environment that exports this keeps it on), a client whose
+# compositor went away waits for it instead, and a daemon or service from the
+# last session keeps running into the next one's wipe.
+unset QT_WAYLAND_RECONNECT
 # Put the worktree's executable directory first. The daemon launches the
 # settings app and editor by name (and D-Bus activation inherits this
 # environment), so leaving PATH untouched makes those actions silently start
-# the installed system binaries while the shell/effect themselves use the
-# build tree. Keep the host PATH after it for non-PlasmaZones helpers.
+# the installed system binaries while the daemon and effect themselves run
+# from the build tree. Keep the host PATH after it for non-PlasmaZones
+# helpers.
 export PATH="$REPO/$BUILD/bin:${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}"
 # build/bin carries the KWin effect (kwin/effects/plugins/...);
 # build/plugins carries the layer-shell QPA integration
@@ -719,21 +774,7 @@ exec dbus-run-session -- bash -c "
   set -e
   {
     echo \"export DBUS_SESSION_BUS_ADDRESS='\$DBUS_SESSION_BUS_ADDRESS'\"
-    echo \"export WAYLAND_DISPLAY='$PZ_NESTED_SOCKET'\"
-    echo \"export XDG_CONFIG_HOME='$XDG_CONFIG_HOME'\"
-    echo \"export XDG_DATA_HOME='$XDG_DATA_HOME'\"
-    echo \"export XDG_CACHE_HOME='$XDG_CACHE_HOME'\"
-    echo \"export XDG_STATE_HOME='$XDG_STATE_HOME'\"
-    echo \"export XDG_DATA_DIRS='$XDG_DATA_DIRS'\"
-    echo \"export QT_QPA_PLATFORM=wayland\"
-    echo \"export PATH='$PATH'\"
-    echo \"export QT_PLUGIN_PATH='$QT_PLUGIN_PATH'\"
-    echo \"export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1\"
-    echo \"export QT_LOGGING_RULES='$QT_LOGGING_RULES'\"
-    echo \"export QT_FORCE_STDERR_LOGGING=1\"
-    echo \"export PZ_NESTED_DIR='$NEST'\"
-    echo \"export PZ_NESTED_REPO='$REPO'\"
-    echo \"export PZ_NESTED_BUILD='$BUILD'\"
+    cat '$NEST/env.sh.static'
   } > '$NEST/env.sh.tmp'
   mv '$NEST/env.sh.tmp' '$NEST/env.sh'
   # Services this bus activates inherit dbus-daemon's environment, which is
@@ -752,13 +793,34 @@ exec dbus-run-session -- bash -c "
   # word splitting.
   #
   # kwin_wayland runs as a child rather than an exec so this shell is still
-  # here when it exits, with the bus still up (dbus-run-session waits for this
-  # shell), to stop what the bus activated. The trap keeps a Ctrl+C or a hangup
-  # from ending this shell before the sweep: a trapped signal waits for the
-  # foreground command, and kwin itself gets the default disposition back.
+  # here when it exits, to stop what the bus activated. The sweep matches
+  # processes on the bus address in their environment, not through the bus, so
+  # it still works when the bus is already gone: on Ctrl+C, a hangup or a TERM
+  # to the process group, dbus-run-session exits at once instead of waiting
+  # for this shell. The trap keeps those signals from ending this shell before
+  # the sweep: a trapped signal waits for the foreground command, and kwin
+  # itself gets the default disposition back.
+  #
+  # The copy into compositor.log is a process substitution rather than a
+  # pipeline so kwin stays this shell's own foreground command and its exit
+  # status is the one reported. The reader ignores INT, TERM and HUP, the same
+  # three signals the trap above holds off: each reaches the whole process
+  # group, and a reader that died on one would lose everything kwin logs while
+  # it shuts down (kwin ignores SIGPIPE, so it would not die with it, only go
+  # unrecorded). An ignored disposition survives the exec into tee, which ends
+  # on its own when kwin and its children close the pipe. Its copy goes to
+  # this shell's stderr, the channel kwin's own diagnostics used before the
+  # copy existed.
   trap : INT TERM HUP
   status=0
-  kwin_wayland $BACKEND_FLAGS$EXTRA_FLAGS --socket '$PZ_NESTED_SOCKET' --no-lockscreen --no-global-shortcuts --no-kactivities || status=\$?
-  '$NEST/sweep-activated.sh' \"\$DBUS_SESSION_BUS_ADDRESS\" || true
+  run_kwin() {
+    kwin_wayland $BACKEND_FLAGS$EXTRA_FLAGS --socket '$PZ_NESTED_SOCKET' --no-lockscreen --no-global-shortcuts --no-kactivities
+  }
+  if [ '$COMPOSITOR_TEE' = 1 ]; then
+    run_kwin > >(trap '' INT TERM HUP; exec tee -a '$NEST/compositor.log' >&2) 2>&1 || status=\$?
+  else
+    run_kwin || status=\$?
+  fi
+  bash '$NEST/sweep-activated.sh' \"\$DBUS_SESSION_BUS_ADDRESS\" || true
   exit \$status
 "

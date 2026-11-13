@@ -821,25 +821,23 @@ Item {
                 // outer-only gate then lights the WHOLE canvas — the cyan
                 // slab bug). Intermediate stages are hidden from the direct
                 // draw by the next stage's hideSource capture instead; only
-                // the last stage actually reaches the screen.
-                visible: root.decorationActive
-                // SurfaceShaderItem is a custom render node, so ancestor
-                // opacity is not part of its own QQuickItem::opacity(). Feed
-                // the content host's transition opacity into every stage;
-                // the generated surface entry point applies it to the final
-                // premultiplied color.
-                opacity: root.contentItem ? root.contentItem.opacity : 1.0
-                // Shifted back by the SAME outerPad the capture inset above, so
-                // the anchor content lands exactly over the anchor again while
-                // the padded band surrounds it evenly. The two offsets are one
-                // pair: the capture's -outerPad origin puts the content
-                // outerPad into the texture, and this -outerPad puts that
-                // texture back on position. Drop either and the decorated
-                // surface draws outerPad off from the card it decorates.
-                x: anchorOrigin.x - root.outerPad
-                y: anchorOrigin.y - root.outerPad
-                width: (root.shaderAnchorItem ? root.shaderAnchorItem.width : 0) + root.outerPad * 2
-                height: (root.shaderAnchorItem ? root.shaderAnchorItem.height : 0) + root.outerPad * 2
+                // the last stage actually reaches the screen. With a failed
+                // stage (decorationDrawing false) none of them draws and the
+                // card shows itself.
+                visible: root.decorationDrawing
+                // The host's fade, on the LAST stage only. Every earlier stage
+                // is captured into the next one's input, so a factor there
+                // would compound once per stage and also thin the input a halo
+                // pack gates on. Item opacity is left alone: a hide-source
+                // capture (the next stage's tap, SurfaceAnimator's leg capture)
+                // drops a captured stage's own opacity, and the ancestors'
+                // opacity already lands once: the render node folds it in, or
+                // with layeredStages the layer's composite does.
+                surfaceOpacity: stage.isLast ? root.surfaceOpacity : 1.0
+                x: root._stageRect.x
+                y: root._stageRect.y
+                width: root._stageRect.width
+                height: root._stageRect.height
 
                 // Stage 0 samples the card snapshot; stage k samples stage k-1's
                 // output tap. itemAt is NOT notifiable, so the binding reads
