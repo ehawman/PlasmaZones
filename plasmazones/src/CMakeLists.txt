@@ -153,11 +153,13 @@ set(plasmazones_core_SRCS
     dbus/dbushelpers.cpp
     runtime/common/lookups.cpp
     runtime/common/lookups.h
-    dbus/layoutadaptor/layoutadaptor.cpp
-    dbus/layoutadaptor/assignment.cpp
-    dbus/layoutadaptor/assignment_batch.cpp
-    dbus/layoutadaptor/editor.cpp
-    dbus/layoutadaptor/layoutadaptor.h
+    dbus/layoutadaptor.cpp
+    dbus/layoutadaptor.h
+    runtime/services/layoutservice/layoutservice.cpp
+    runtime/services/layoutservice/assignment.cpp
+    runtime/services/layoutservice/assignment_batch.cpp
+    runtime/services/layoutservice/editor.cpp
+    runtime/services/layoutservice/layoutservice.h
     dbus/settingsadaptor.cpp
     dbus/settingsadaptor.h
     runtime/services/settingsservice/settingsservice.cpp
@@ -370,7 +372,7 @@ target_link_libraries(plasmazones_core
 )
 
 # PhosphorShortcuts: plasmazones_core uses ONLY the Integration::IAdhocRegistrar header
-# (consumed by WindowDragAdaptor); the daemon links the shared library
+# (consumed by DragResolver); the daemon links the shared library
 # binary (see target_link_libraries(plasmazonesd ...) below). Wire the
 # headers via PRIVATE include — consumer-time only — so the header path
 # is available when plasmazones_core's own translation units compile
