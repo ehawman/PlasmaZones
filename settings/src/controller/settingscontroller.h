@@ -1159,8 +1159,9 @@ private:
     ConfigPage* m_animationsSetsPage = nullptr;
     ConfigPage* m_animationsShadersPage = nullptr;
     /// The animation event pages and Animations > Presets, by page id
-    /// (animationControllerPageIds()): ConfigPages with no settings and the parts
-    /// `shaders` (m_animationsPage) and `presets` (m_animationPresets).
+    /// (animationControllerPageIds()): ConfigPages with the parts `shaders`
+    /// (m_animationsPage) and `presets` (m_animationPresets). Only Windows has
+    /// settings (animationsWindowsPageEntries()).
     QHash<QString, ConfigPage*> m_animationControllerPages;
     ConfigPage* m_decorationSetsPage = nullptr;
     ConfigPage* m_decorationShadersPage = nullptr;

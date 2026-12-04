@@ -22,17 +22,18 @@ include_directories(
 # Compiles the page-topology and page-keys TUs directly (SettingsController
 # lives in the settings executable, not a library) and only ever calls their
 # static accessors, so no moc/vtable for the class itself is needed. The
-# page-keys TU reads the workspace types, and the test walks the PhosphorConfig
-# schema, so both libraries are named rather than reached through
-# plasmazones_core's PUBLIC link.
+# page-keys TU reads the workspace types and the animation page scope, and the
+# test walks the PhosphorConfig schema, so those libraries are named rather
+# than reached through plasmazones_core's PUBLIC link.
 add_executable(test_page_owned_config_keys
     test_page_owned_config_keys.cpp
     ${PROJECT_SOURCE_DIR}/settings/src/controller/settingscontroller_pagetopology.cpp
     ${PROJECT_SOURCE_DIR}/settings/src/controller/settingscontroller_pagekeys.cpp
     ${PROJECT_SOURCE_DIR}/settings/src/pages/pagedata.cpp
+    ${PROJECT_SOURCE_DIR}/settings/src/pages/animationpagescope.cpp
 )
 target_link_libraries(test_page_owned_config_keys PRIVATE Qt6::Test Qt6::Core Qt6::Gui plasmazones_core
-    PhosphorControl::PhosphorControl PhosphorRules::PhosphorRules
+    PhosphorAnimation::PhosphorAnimation PhosphorControl::PhosphorControl PhosphorRules::PhosphorRules
     PhosphorWorkspaces::PhosphorWorkspaces PhosphorConfig::PhosphorConfig)
 add_test(NAME test_page_owned_config_keys COMMAND test_page_owned_config_keys)
 
@@ -43,9 +44,10 @@ add_executable(test_animation_controller_pages
     ${PROJECT_SOURCE_DIR}/settings/src/controller/settingscontroller_pagetopology.cpp
     ${PROJECT_SOURCE_DIR}/settings/src/controller/settingscontroller_pagekeys.cpp
     ${PROJECT_SOURCE_DIR}/settings/src/pages/pagedata.cpp
+    ${PROJECT_SOURCE_DIR}/settings/src/pages/animationpagescope.cpp
 )
 target_link_libraries(test_animation_controller_pages PRIVATE Qt6::Test Qt6::Core Qt6::Gui plasmazones_core
-    PhosphorControl::PhosphorControl PhosphorRules::PhosphorRules
+    PhosphorAnimation::PhosphorAnimation PhosphorControl::PhosphorControl PhosphorRules::PhosphorRules
     PhosphorWorkspaces::PhosphorWorkspaces PhosphorConfig::PhosphorConfig)
 target_compile_definitions(test_animation_controller_pages PRIVATE "P_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}\"")
 add_test(NAME test_animation_controller_pages COMMAND test_animation_controller_pages)
@@ -106,7 +108,8 @@ foreach(_pz_page_test test_editor_config_page test_scrolling_tabs_config_page te
                      test_zone_selector_config_pages test_scrolling_columns_config_page
                      test_tiling_algorithm_config_page test_window_appearance_config_page
                      test_overlays_appearance_config_page test_shader_domain_config_pages
-                     test_workspaces_config_pages test_animations_general_config_page)
+                     test_workspaces_config_pages test_animations_general_config_page
+                     test_animations_windows_config_page)
     add_executable(${_pz_page_test} pages/${_pz_page_test}.cpp ${_pz_config_page_srcs})
     target_link_libraries(${_pz_page_test} PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml plasmazones_core
         PhosphorControl::PhosphorControl)
