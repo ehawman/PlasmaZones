@@ -148,6 +148,7 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
                 // windowDeleted sweep.
                 if (window && !window->isDeleted()) {
                     m_shaderManager.m_preMaximizeFrame.insert(window, window->frameGeometry());
+                    capturePreResize(window);
                 }
             });
 
@@ -1059,14 +1060,11 @@ void PlasmaZonesEffect::beginMaximizeShaderMorph(KWin::EffectWindow* window, con
         // fromGeometry, maintained at every writer (see window_geometry_apply.cpp's
         // sticky retarget arm for the synthetic-path counterpart).
         st->fromIsSynthetic = false;
-        // Old-content cross-fade: same guard as the move-start hookup. The
-        // raw capture happens on the first paint (post-jump, so it degrades
-        // to the live content for undecorated windows), but decorated
-        // windows seed from the frozen pre-jump composite — see
-        // captureOldWindowSnapshot.
-        if (st->cached->iOldWindowLoc >= 0) {
-            st->needsSnapshot = true;
-        }
+        // Old-content cross-fade. The snapshot is from the about-to-change
+        // edge, before the jump. Without one, the first paint captures: post-
+        // jump, so an undecorated window gives its live content, and a decorated
+        // one its frozen pre-jump composite (captureOldWindowSnapshot).
+        requestOldContent(*st, window);
     }
 }
 

@@ -1118,6 +1118,9 @@ void PlasmaZonesEffect::connectWindowAndScreenSignals()
         // pending entry (a stale entry at a reused address would fire a
         // bogus morph on the new window's first resize).
         m_shaderManager.m_preMaximizeFrame.remove(w);
+        if (m_preResizeSnapshots.contains(w) && ensureGlContextCurrent()) {
+            m_preResizeSnapshots.erase(w);
+        }
         m_shaderManager.m_pendingMaximizeMorph.remove(w);
         m_shaderManager.m_monocleEchoOwed.remove(w);
         // Drop the queued-expiry guard for this raw pointer. KWin reuses

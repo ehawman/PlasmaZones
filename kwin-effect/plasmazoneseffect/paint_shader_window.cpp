@@ -912,6 +912,10 @@ PlasmaZonesEffect::ShaderBranchOutcome PlasmaZonesEffect::paintShaderTransitionW
             // lifecycle transitions (window.move at every drag start).
             // Always push: the shared program otherwise carries the flag
             // from whichever transition ran last.
+            if (cached->iOldAnchorRectInTextureLoc >= 0) {
+                shader->setUniform(cached->iOldAnchorRectInTextureLoc,
+                                   transition.oldSnapshot ? transition.oldAnchorRect : QVector4D());
+            }
             if (cached->iHasOldWindowLoc >= 0) {
                 shader->setUniform(cached->iHasOldWindowLoc, transition.oldSnapshot ? 1 : 0);
             }
