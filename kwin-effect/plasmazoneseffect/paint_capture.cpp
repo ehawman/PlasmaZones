@@ -491,6 +491,69 @@ void PlasmaZonesEffect::captureOldWindowSnapshot(ShaderTransition& transition, K
     transition.needsSnapshot = false;
 }
 
+void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window)
+{
+    if (!window || window->isDeleted() || window->isMinimized() || m_capturingSnapshot
+        || !m_geometryPackSamplesOldWindow.value_or(true) || !m_windowAnimator->isEnabled()) {
+        return;
+    }
+    const qint64 now = ShaderInternal::shaderClockNowMs();
+    // One change can ask two times, for example a restore and then a placement.
+    // The first snapshot is the one from before the change.
+    constexpr qint64 SameChangeMs = 100;
+    if (const auto it = m_preResizeSnapshots.find(window);
+        it != m_preResizeSnapshots.end() && now - it->second.takenAtMs < SameChangeMs) {
+        return;
+    }
+    const QRectF rect = surfaceWindowRect(window);
+    const QRectF frame = window->frameGeometry();
+    if (rect.isEmpty() || frame.isEmpty() || !ensureGlContextCurrent()) {
+        return;
+    }
+    // Drop the snapshots whose leg did not come.
+    constexpr qint64 UnusedMs = 5000;
+    std::erase_if(m_preResizeSnapshots, [now](const auto& entry) {
+        return now - entry.second.takenAtMs > UnusedMs;
+    });
+    // The capture runs on a leg of its own, so the snapshot of a leg that is
+    // running stays. The window is still at its old frame, so the decorated
+    // composite, when there is one, maps onto the snapshot as it is.
+    ShaderTransition scratch;
+    scratch.fromGeometry = frame;
+    captureOldWindowSnapshot(scratch, window);
+    if (!scratch.oldSnapshot) {
+        return;
+    }
+    PreResizeSnapshot snapshot;
+    snapshot.texture = std::move(scratch.oldSnapshot);
+    snapshot.frameSize = frame.size();
+    snapshot.anchorRect = ShaderInternal::computeTextureSubRect(frame, rect);
+    snapshot.takenAtMs = now;
+    m_preResizeSnapshots.insert_or_assign(window, std::move(snapshot));
+}
+
+void PlasmaZonesEffect::requestOldContent(ShaderTransition& transition, KWin::EffectWindow* window)
+{
+    const bool wanted = transition.cached && transition.cached->iOldWindowLoc >= 0;
+    m_geometryPackSamplesOldWindow = wanted;
+    const auto it = m_preResizeSnapshots.find(window);
+    if (it != m_preResizeSnapshots.end() && ensureGlContextCurrent()) {
+        PreResizeSnapshot snapshot = std::move(it->second);
+        m_preResizeSnapshots.erase(it);
+        // A leg that replaces a running one departs from the rect that the other
+        // one drew, which is not the size of this snapshot.
+        const QSizeF off = snapshot.frameSize - transition.fromGeometry.size();
+        const bool sameSize = qAbs(off.width()) < 2.0 && qAbs(off.height()) < 2.0;
+        if (wanted && sameSize && !transition.oldSnapshot) {
+            transition.oldSnapshot = std::move(snapshot.texture);
+            transition.oldAnchorRect = snapshot.anchorRect;
+        }
+    }
+    if (wanted && !transition.oldSnapshot) {
+        transition.needsSnapshot = true;
+    }
+}
+
 void PlasmaZonesEffect::seedTabSwapSnapshot(ShaderTransition& transition, KWin::EffectWindow* src,
                                             KWin::EffectWindow* window)
 {

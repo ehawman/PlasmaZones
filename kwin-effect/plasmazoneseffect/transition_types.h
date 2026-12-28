@@ -152,6 +152,9 @@ struct CachedShader
     /// surfaceColor() for its "old" side instead of sampling the raw window
     /// through the unit-0 alias).
     int iHasOldWindowLoc = -1;
+    /// `iOldAnchorRectInTexture` — the frame's sub-rect in uOldWindow. See
+    /// ShaderTransition::oldAnchorRect.
+    int iOldAnchorRectInTextureLoc = -1;
     /// Audio-spectrum uniforms (opt-in module
     /// `packs/animation/shared/audio.glsl` + metadata `"audio": true`).
     /// -1 when the pack doesn't include the module — paintWindow then skips
@@ -413,8 +416,9 @@ struct ShaderTransition
     /// held-move capture (window_connections, both sites), and the tab-swap
     /// SEED FALLBACK (paint_capture, which pairs it with `snapshotSource`).
     /// The first paint of an armed leg captures into `oldSnapshot` and clears
-    /// this; for a morph that capture runs before the moveResize configure
-    /// round-trips, so it holds the OLD frame.
+    /// this. A geometry leg arms it only without a snapshot from before the
+    /// resize (requestOldContent), because a client that already drew its new
+    /// size gives a first-paint capture of that size.
     bool needsSnapshot = false;
     /// Capture the old-content snapshot from a DIFFERENT window than the one
     /// this transition runs on. Null for every ordinary leg, where the old
@@ -575,6 +579,11 @@ struct ShaderTransition
     /// was not requested or failed — paintWindow then binds a transparent
     /// fallback (or the shader falls back to a non-cross-fade morph).
     std::unique_ptr<KWin::GLTexture> oldSnapshot;
+    /// The frame's sub-rect in oldSnapshot, for a snapshot from before the resize
+    /// (capturePreResize), which has the canvas of the old size. Zero for a
+    /// snapshot from the first paint, which shares the live canvas: the pack then
+    /// uses iAnchorRectInTexture.
+    QVector4D oldAnchorRect;
 };
 
 /// Where a parked scrolling tile really belongs on the strip.

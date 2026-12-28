@@ -284,6 +284,24 @@ protected:
     //    parked, at first paint, when seedTabSwapSnapshot found no usable
     //    composite at install time.
     void captureOldWindowSnapshot(ShaderTransition& transition, KWin::EffectWindow* window);
+    /// A snapshot of a window from just before a maximize, a restore or a placement
+    /// resizes it. The first-paint capture above can come too late: a client that
+    /// already drew its new size gives a snapshot of that size.
+    struct PreResizeSnapshot
+    {
+        std::unique_ptr<KWin::GLTexture> texture;
+        QSizeF frameSize;
+        QVector4D anchorRect;
+        qint64 takenAtMs = 0;
+    };
+    std::unordered_map<KWin::EffectWindow*, PreResizeSnapshot> m_preResizeSnapshots;
+    /// Whether the last geometry leg had a pack that samples uOldWindow. Empty
+    /// before the first leg. When it did not, capturePreResize does nothing.
+    std::optional<bool> m_geometryPackSamplesOldWindow;
+    void capturePreResize(KWin::EffectWindow* window);
+    /// Gives a fresh geometry leg its old content: the snapshot from before the
+    /// resize when there is one, else a request for the first-paint capture.
+    void requestOldContent(ShaderTransition& transition, KWin::EffectWindow* window);
     /// Install-time snapshot for the scrolling tab swap: blits the outgoing
     /// tab's decorated composite while it is still the PRE-SWITCH fold (the
     /// lazy first-paint capture reads a park-poisoned re-fold instead — see

@@ -513,6 +513,8 @@ PlasmaZonesEffect::compileOrLoadAnimationShader(const QString& effectId,
             shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kUSurfaceLayer);
         cached.iHasSurfaceLayerLoc =
             shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kIHasSurfaceLayer);
+        cached.iOldAnchorRectInTextureLoc =
+            shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kIOldAnchorRectInTexture);
         cached.iHasOldWindowLoc =
             shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kIHasOldWindow);
         // Audio spectrum (opt-in audio.glsl module; -1 for non-audio packs).

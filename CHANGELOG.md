@@ -154,6 +154,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A wrong value in `layout-settings.json` or `quicklayouts.json` keeps the value from before**, or the default when the
   daemon starts. The entry stays in the file. Before, a hidden layout could come back, and a quick layout slot could
   become empty.
+- **A cross-fade shows the window as it was before a maximize, a restore or a snap**. Before, a quick application could
+  draw its new size first, and the animation then started from that picture, stretched to the old size.
 - **A window keeps its zone when KWin is slow at the start of the daemon** and you removed a desktop while PlasmaZones
   did not run. Before, the daemon could place the windows before it knew the desktops, and a window lost its zone or got
   it on another desktop. Now the daemon opens its sockets only when it knows them. When KWin does not tell them at all,

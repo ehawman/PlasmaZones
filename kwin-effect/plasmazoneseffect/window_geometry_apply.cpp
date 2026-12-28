@@ -709,6 +709,9 @@ void PlasmaZonesEffect::applyWindowGeometry(KWin::EffectWindow* window, const QR
                 m_daemonGate.animatedApplyCommit = prevCommit;
             });
             const QSize committedBefore = trueOldFrame.toRect().size();
+            if (targetFrame.toRect().size() != committedBefore) {
+                capturePreResize(window);
+            }
             const bool leavingPark = leavesScrollPark(window, geo);
             if (targetFrame.toRect().size() == commandedRectOf(window).size()) {
                 moveCarryingStaleAck(window, kw, targetFrame, commandStamp, m_daemonGate.commandStamps);
@@ -999,8 +1002,9 @@ void PlasmaZonesEffect::applyWindowGeometry(KWin::EffectWindow* window, const QR
                     // vertex-only and samples no old frame, so an ungated request paid a full-window drawWindow
                     // re-entry plus an RGBA8 allocation on every snap, tile and reflow to fill a texture nothing would
                     // ever read. A cross-fade pack keeps its snapshot by declaring the uniform.
-                    if (mt->cached->iOldWindowLoc >= 0 && !mt->oldSnapshot) {
-                        mt->needsSnapshot = true;
+                    // requestOldContent tests the uniform, and takes the snapshot from before the resize.
+                    if (!mt->oldSnapshot) {
+                        requestOldContent(*mt, window);
                     }
                 }
             }
