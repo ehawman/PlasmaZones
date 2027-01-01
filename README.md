@@ -3,7 +3,7 @@
 An unofficial preview of Laser Finger, a window effect by Evan Hawman. When you click a window that is partly covered, a
 laser from your cursor cuts the window in front, and the piece falls away. It also plays when a window opens, closes,
 minimizes, or comes back. When you drag a window, it lifts off the screen and drops sparks, then slams down where you
-let go.
+let go. A window that you maximize slams down too.
 
 ![Laser Finger](https://raw.githubusercontent.com/ehawman/PlasmaZones/issue-media/focus-packs/laser-finger.webp)
 
@@ -53,16 +53,18 @@ features added. It is not from the PlasmaZones team, so please do not send them 
 2. Under **Animations**, open the **Windows** page.
 3. On the **All Windows** card, set the shader pack to **Laser Finger** and the duration to about **1200 ms**.
 4. On the **Focused** card, set **Focused animation** to **On the part that was covered**.
-5. Under **Animations**, in **Motion**, open the **Window Dragging** page, and set the shader pack on the **Dragged** card to **Laser Finger**. Dragging has
-   a setting of its own.
-6. Save.
+5. Under **Animations**, in **Motion**, open the **Window Motion** page, and set the shader pack on the **All Windows**
+   card to **Laser Finger**. This is for maximize, restore, and zones.
+6. In **Motion**, open the **Window Dragging** page, and set the shader pack on the **Dragged** card to **Laser Finger**.
+   Dragging has a setting of its own.
+7. Save.
 
 To try it, put one window partly over another, then click the one behind. Then minimize it and bring it back. Then drag
 it by its title bar and let go.
 
 ## Undo it
 
-To only turn the effect off, remove the shader pack from the **All Windows** and **Dragged** cards.
+To only turn the effect off, remove the shader pack from the two **All Windows** cards and the **Dragged** card.
 
 To go back to the normal PlasmaZones, install it from the AUR, then log out and back in:
 
