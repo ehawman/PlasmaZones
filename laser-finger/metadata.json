@@ -1,0 +1,67 @@
+{
+    "id": "laser-finger",
+    "name": "Laser Finger",
+    "description": "A beam cuts the covering window where it hangs over an edge of this window, or cuts a hole in it. The piece falls away, and the molten edge cools. Inspired by the novel The Forever War by Joe Haldeman.",
+    "author": "Evan Hawman",
+    "version": "0.10",
+    "category": "Physics",
+    "appliesTo": [
+        "appearance",
+        "geometry",
+        "move"
+    ],
+    "fragmentShader": "effect.frag",
+    "parameters": [
+        {
+            "id": "speed",
+            "name": "Speed",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.5,
+            "max": 2.0,
+            "step": 0.01,
+            "description": "How fast the beam cuts and the pieces fall"
+        },
+        {
+            "id": "heat",
+            "name": "Heat",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.3,
+            "max": 1.6,
+            "step": 0.01,
+            "description": "How brightly the cut edges glow"
+        },
+        {
+            "id": "glow",
+            "name": "Glow While Falling",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01,
+            "description": "How brightly the edges glow as the pieces fall, where 0 lets them cool down"
+        },
+        {
+            "id": "sparks",
+            "name": "Sparks",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01,
+            "description": "Brightness of the sparks, where 0 turns them off"
+        },
+        {
+            "id": "beam",
+            "name": "Show Beam",
+            "type": "float",
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01,
+            "description": "Brightness of the red beam, where 0 hides it"
+        }
+    ],
+    "fboExtent": "surface"
+}

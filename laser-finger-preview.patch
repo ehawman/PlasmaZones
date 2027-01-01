@@ -1,0 +1,1781 @@
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/daemon_apply.cpp b/kwin-effect/plasmazoneseffect/daemon_apply.cpp
+--- a/kwin-effect/plasmazoneseffect/daemon_apply.cpp
++++ b/kwin-effect/plasmazoneseffect/daemon_apply.cpp
+@@ -1352,7 +1352,15 @@
+     // was noise: silently drop the reverse leg instead of superseding it
+     // with a full un-minimize replay, which with an icon pack made every
+     // tiled window pour out of its taskbar icon on every notification.
+-    if (minimized) {
++    // An application that starts minimized opens its window and minimizes it a few
++    // milliseconds later. Nobody saw that window, so there is nothing to animate away.
++    const QVariant openedMs = w->property("_plasmazones_opened_ms");
++    if (minimized && openedMs.isValid()
++        && ShaderInternal::shaderClockNowMs() - openedMs.toLongLong() < 150) {
++        if (m_shaderManager.findTransition(w)) {
++            endShaderTransition(w);
++        }
++    } else if (minimized) {
+         // Stamp only a leg that is provably OURS, identified by generation.
+         // tryBeginShaderForEvent can install nothing (no pack assigned,
+         // null-shader sentinel, animation filter), and stamping blindly
+@@ -1367,6 +1375,7 @@
+         tryBeginShaderForEvent(w, PhosphorAnimation::ProfilePaths::WindowMinimize, animationDurationMs(),
+                                /*reverse=*/true, /*holdCloseGrab=*/false, /*holdAddedGrab=*/false,
+                                /*animateMinimized=*/true);
++        requestBackdropPicture(w);
+         if (const auto* post = m_shaderManager.findTransition(w); post && post->reverse) {
+             const auto stampIt = m_minimizeShaderStamp.constFind(w);
+             const bool freshInstall = post->generation != preGeneration;
+@@ -1401,6 +1410,7 @@
+         } else {
+             tryBeginShaderForEvent(w, PhosphorAnimation::ProfilePaths::WindowMinimize, animationDurationMs(),
+                                    /*reverse=*/false);
++            requestBackdropPicture(w);
+         }
+     }
+ 
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/decoration_render.cpp b/kwin-effect/plasmazoneseffect/decoration_render.cpp
+--- a/kwin-effect/plasmazoneseffect/decoration_render.cpp
++++ b/kwin-effect/plasmazoneseffect/decoration_render.cpp
+@@ -682,6 +682,7 @@
+     // KWin's default shader, which samples unit 0 alone.
+     bool reboundLayerUnit = false;
+     bool reboundSnapshotUnit = false;
++    bool reboundCoverUnit = false;
+     const ShaderTransition* const st = m_capturingSnapshot ? nullptr : m_shaderManager.findTransition(w);
+     if (st && st->cached) {
+         // Frozen read, as above. `wid` is not in scope here: that branch is the
+@@ -723,6 +724,13 @@
+             glActiveTexture(GL_TEXTURE0);
+             reboundSnapshotUnit = true;
+         }
++        // The picture of the covering windows: the same clobber, the same rebind.
++        if (st->coverPicture && st->cached->uCoverPictureLoc >= 0) {
++            glActiveTexture(GL_TEXTURE0 + ShaderInternal::kCoverPictureUnit);
++            st->coverPicture->bind();
++            glActiveTexture(GL_TEXTURE0);
++            reboundCoverUnit = true;
++        }
+     }
+     // Result carried to the end rather than returned here: the texture-unbind
+     // hygiene below is what keeps a stray bind out of the next window's draw,
+@@ -749,11 +757,15 @@
+         glActiveTexture(GL_TEXTURE0 + ShaderInternal::kOldSnapshotUnit);
+         glBindTexture(GL_TEXTURE_2D, 0);
+     }
++    if (reboundCoverUnit) {
++        glActiveTexture(GL_TEXTURE0 + ShaderInternal::kCoverPictureUnit);
++        glBindTexture(GL_TEXTURE_2D, 0);
++    }
+     if (reboundLayerUnit) {
+         glActiveTexture(GL_TEXTURE0 + ShaderInternal::kSurfaceLayerUnit);
+         glBindTexture(GL_TEXTURE_2D, 0);
+     }
+-    if (boundChannels > 0 || reboundLayerUnit || reboundSnapshotUnit) {
++    if (boundChannels > 0 || reboundLayerUnit || reboundSnapshotUnit || reboundCoverUnit) {
+         glActiveTexture(GL_TEXTURE0);
+     }
+     // The draw failed, so the band recorded above was never painted. Put the
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp b/kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp
+--- a/kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp
++++ b/kwin-effect/plasmazoneseffect/lifecycle_wiring.cpp
+@@ -1115,6 +1115,9 @@
+         // pending entry (a stale entry at a reused address would fire a
+         // bogus morph on the new window's first resize).
+         m_shaderManager.m_preMaximizeFrame.remove(w);
++        if (m_preResize.contains(w) && ensureGlContextCurrent()) {
++            m_preResize.erase(w);
++        }
+         m_shaderManager.m_pendingMaximizeMorph.remove(w);
+         m_shaderManager.m_monocleEchoOwed.remove(w);
+         // Drop the queued-expiry guard for this raw pointer. KWin reuses
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/paint_capture.cpp b/kwin-effect/plasmazoneseffect/paint_capture.cpp
+--- a/kwin-effect/plasmazoneseffect/paint_capture.cpp
++++ b/kwin-effect/plasmazoneseffect/paint_capture.cpp
+@@ -4,6 +4,7 @@
+ #include "plasmazoneseffect.h"
+ #include "kwincompat.h"
+ #include "compositor/compositorclock.h"
++#include "desktopvisibility.h"
+ #include "shader_internal.h"
+ #include "surface_fold.h"
+ #include "shader_resolve.h"
+@@ -22,6 +23,7 @@
+ #include <scene/item.h>
+ #include <scene/windowitem.h>
+ 
++#include <algorithm>
+ #include <QDate>
+ #include <QDateTime>
+ #include <QPointer>
+@@ -32,6 +34,7 @@
+ 
+ #include <chrono>
+ #include <type_traits>
++#include <utility>
+ #include <epoxy/gl.h>
+ 
+ #include "compositor/windowanimator.h"
+@@ -491,6 +494,310 @@
+     transition.needsSnapshot = false;
+ }
+ 
++void PlasmaZonesEffect::captureCoverPicture(ShaderTransition& transition, KWin::EffectWindow* window)
++{
++    // Drawn again for every frame: what lies behind can move (an animated wallpaper, a
++    // video), and a still picture of it shows an edge around the leg and a jump at its end.
++    // Whatever goes wrong below, the leg plays on without a picture.
++    const QList<QPointer<KWin::EffectWindow>> covers = transition.coverWindows;
++    const bool first = !std::exchange(transition.coverPictureTaken, true);
++    // A client may still be at its old size when a resize leg paints first.
++    const QRectF frame = transition.toGeometry.isValid() ? transition.toGeometry : QRectF(window->frameGeometry());
++    const auto [scale, textureSize] = snapshotExtentFor(frame, window->screen());
++    if (first) {
++        transition.underRects.clear();
++    }
++    if (first && transition.cached && transition.cached->iUnderCountLoc >= 0 && !transition.coverMask && !transition.reverse
++        && !transition.toGeometry.isValid()) {
++        // Bottom to top in the list. One that hides behind another is not cut.
++        QList<QRectF> seen;
++        for (auto it = covers.crbegin(); it != covers.crend() && seen.size() < RaiseDecisions::MaxRevealCovers; ++it) {
++            const KWin::EffectWindow* const under = it->data();
++            if (!under || under->isDeleted() || !(under->isNormalWindow() || under->isDialog())) {
++                continue;
++            }
++            const QRectF rect = under->frameGeometry();
++            const QRectF part = rect & frame;
++            const bool hidden = std::any_of(seen.cbegin(), seen.cend(), [&part](const QRectF& above) {
++                return above.contains(part);
++            });
++            if (!hidden && part.width() >= 8.0 && part.height() >= 8.0) {
++                seen.append(rect);
++            }
++        }
++        transition.underRects = RaiseDecisions::revealRects(frame, seen);
++        qCDebug(lcEffect) << "windows under:" << transition.underRects.size();
++    }
++    if (covers.isEmpty() || textureSize.isEmpty()) {
++        return;
++    }
++    const ShaderInternal::ScopedGlState glStateGuard;
++    std::unique_ptr<KWin::GLTexture> tex = std::move(transition.coverPicture);
++    if (!tex || tex->size() != textureSize) {
++        tex = KWin::GLTexture::allocate(GL_RGBA8, textureSize);
++        if (!tex) {
++            return;
++        }
++        tex->setFilter(GL_LINEAR);
++        tex->setWrapMode(snapshotWrapMode());
++    }
++    KWin::GLFramebuffer fbo(tex.get());
++    if (!fbo.valid()) {
++        return;
++    }
++    glDisable(GL_SCISSOR_TEST);
++    KWin::GLFramebuffer::pushFramebuffer(&fbo);
++    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
++    glClear(GL_COLOR_BUFFER_BIT);
++    KWin::GLFramebuffer::popFramebuffer();
++
++    bool any = false;
++    for (const QPointer<KWin::EffectWindow>& cover : covers) {
++        if (!cover || cover->isDeleted()) {
++            continue;
++        }
++        KWin::EffectWindow* const src = cover.data();
++        // Draw the plain window, then put its own shader back: the same steps as
++        // the foreign source in captureOldWindowSnapshot, for the same reasons.
++        const ShaderTransition* const srcSt = m_shaderManager.findTransition(src);
++        KWin::GLShader* srcShader = srcSt && srcSt->cached ? srcSt->cached->shader.get() : nullptr;
++        qreal opacity = src->opacity();
++        if (const auto decoIt = m_windowDecorations.constFind(getWindowId(src));
++            decoIt != m_windowDecorations.constEnd()) {
++            opacity = qBound(0.0, decoIt->foldedOpacity, 1.0);
++            if (!srcShader && decoIt->shaderApplied) {
++                srcShader = surfacePresentShader();
++            }
++        }
++        setShader(src, nullptr);
++        {
++            m_capturingSnapshot = true;
++            const auto resetCapture = qScopeGuard([this] {
++                m_capturingSnapshot = false;
++            });
++            KWin::RenderTarget renderTarget(&fbo);
++            KWin::RenderViewport viewport(frame, scale, renderTarget, QPoint());
++            KWin::GLFramebuffer::pushFramebuffer(&fbo);
++            const auto popCaptureTarget = qScopeGuard([] {
++                KWin::GLFramebuffer::popFramebuffer();
++            });
++            KWin::ItemEffect keepRenderable(src->windowItem());
++            KWin::WindowPaintData data;
++            data.setOpacity(opacity);
++            any |= KWinCompat::drawWindowChecked(renderTarget, viewport, src,
++                                                 PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT,
++                                                 KWin::Region::infinite(), data);
++        }
++        setShader(src, srcShader);
++    }
++    if (any) {
++        transition.coverPicture = std::move(tex);
++    }
++    if (!first) {
++        return;
++    }
++    qCDebug(lcEffect) << "cover picture:" << covers.size() << "covers, drawn" << any << "size" << textureSize;
++}
++
++void PlasmaZonesEffect::requestBackdropPicture(KWin::EffectWindow* window)
++{
++    ShaderTransition* const leg = window ? m_shaderManager.findTransition(window) : nullptr;
++    if (!leg || !leg->cached || leg->cached->uCoverPictureLoc < 0 || leg->coverMask || leg->heldMove || leg->tabSwap) {
++        return;
++    }
++    leg->coverWindows.clear();
++    leg->coverPicture.reset();
++    leg->coverPictureTaken = false;
++    // KWin reports that a window comes back before it raises it. Here it may still be far
++    // down, under windows that are on the screen, so the first paint looks again. A window
++    // that leaves is different: others can be raised by then.
++    leg->backdropAtPaint = !leg->reverse && !leg->toGeometry.isValid();
++    if (!leg->backdropAtPaint) {
++        collectBackdropWindows(*leg, window);
++    }
++}
++
++void PlasmaZonesEffect::collectBackdropWindows(ShaderTransition& transition, KWin::EffectWindow* window)
++{
++    // A window that opens or comes back was not on the screen, so the picture also holds the
++    // windows that are still above it: KWin can raise it later than this. If it stays below
++    // them, they are drawn over the picture anyway. Panels and the like always are.
++    const bool comes = std::exchange(transition.backdropAtPaint, false);
++    bool above = false;
++    transition.coverWindows.clear();
++    const QRectF frame = transition.toGeometry.isValid() ? transition.toGeometry : QRectF(window->frameGeometry());
++    const auto stack = KWin::effects->stackingOrder();
++    for (KWin::EffectWindow* w : stack) {
++        if (w == window) {
++            if (!comes) {
++                break;
++            }
++            above = true;
++            continue;
++        }
++        if (w && above && (w->keepAbove() || !(w->isNormalWindow() || w->isDialog()))) {
++            continue;
++        }
++        if (w && !w->isDeleted() && !w->isMinimized() && !w->isHidden() && isOnOwnOutputCurrentDesktop(w)
++            && w->isOnCurrentActivity() && w->frameGeometry().intersects(frame)) {
++            transition.coverWindows.append(w);
++        }
++    }
++}
++
++void PlasmaZonesEffect::layCoversOnPreResize(KWin::EffectWindow* window, const ShaderTransition& raise)
++{
++    const auto it = m_preResize.find(window);
++    // Late in the raise the covers are mostly gone from the screen.
++    const qint64 age = ShaderInternal::shaderClockNowMs() - raise.startTimeMs;
++    if (it == m_preResize.end() || !raise.coverPicture || age * 3 > raise.durationMs || !ensureGlContextCurrent()) {
++        return;
++    }
++    const PreResizePicture& old = it->second;
++    const QSizeF size = old.frame.size();
++    const ShaderInternal::ScopedGlState glStateGuard;
++    KWin::GLFramebuffer from(raise.coverPicture.get());
++    KWin::GLFramebuffer to(old.texture.get());
++    if (!from.valid() || !to.valid() || size.isEmpty()) {
++        return;
++    }
++    glDisable(GL_SCISSOR_TEST);
++    KWin::GLFramebuffer::pushFramebuffer(&to);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, from.handle());
++    const QSizeF a = raise.coverPicture->size();
++    const QSizeF b = old.texture->size();
++    const QVector4D in = old.frameInTexture;
++    for (const QRectF& rect : raise.coverRects) {
++        const QRectF part = rect & QRectF(QPointF(0, 0), size);
++        if (part.isEmpty()) {
++            continue;
++        }
++        // Both pictures are bottom up.
++        const auto x = [&](qreal at, bool dst) {
++            const qreal u = at / size.width();
++            return GLint(std::lround((dst ? in.x() + u * in.z() : u) * (dst ? b : a).width()));
++        };
++        const auto y = [&](qreal at, bool dst) {
++            const qreal v = at / size.height();
++            return GLint(std::lround((1.0 - (dst ? in.y() + v * in.w() : v)) * (dst ? b : a).height()));
++        };
++        glBlitFramebuffer(x(part.left(), false), y(part.bottom(), false), x(part.right(), false), y(part.top(), false),
++                          x(part.left(), true), y(part.bottom(), true), x(part.right(), true), y(part.top(), true),
++                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
++    }
++    KWin::GLFramebuffer::popFramebuffer();
++}
++
++void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window)
++{
++    if (!window || window->isDeleted() || window->isMinimized() || m_capturingSnapshot
++        || (m_preResizeKnown && !m_preResizeWanted) || !m_windowAnimator->isEnabled()) {
++        return;
++    }
++    const qint64 now = ShaderInternal::shaderClockNowMs();
++    // Two requests in a row for one change (un-maximize, then snap): the first
++    // picture is the one from before.
++    if (const auto it = m_preResize.find(window); it != m_preResize.end() && now - it->second.takenAtMs < 100) {
++        return;
++    }
++    if (!ensureGlContextCurrent()) {
++        return;
++    }
++    // Pictures whose leg never came.
++    std::erase_if(m_preResize, [now](const auto& entry) {
++        return now - entry.second.takenAtMs > 5000;
++    });
++    // The same draw as captureOldWindowSnapshot, into a transition that is thrown
++    // away. A running leg's own snapshot stays untouched.
++    const QRectF rect = surfaceWindowRect(window);
++    const QRectF frame = window->frameGeometry();
++    if (rect.isEmpty() || frame.isEmpty()) {
++        return;
++    }
++    ShaderTransition scratch;
++    scratch.fromGeometry = frame; // still the old frame, so a decorated composite maps 1:1
++    captureOldWindowSnapshot(scratch, window);
++    if (!scratch.oldSnapshot) {
++        return;
++    }
++    PreResizePicture picture;
++    picture.texture = std::move(scratch.oldSnapshot);
++    picture.frame = frame;
++    picture.frameInTexture = ShaderInternal::computeTextureSubRect(frame, rect);
++    picture.takenAtMs = now;
++    m_preResize.insert_or_assign(window, std::move(picture));
++}
++
++bool PlasmaZonesEffect::takePreResize(ShaderTransition& transition, KWin::EffectWindow* window)
++{
++    const bool wanted = transition.cached && transition.cached->iOldFrameRectLoc >= 0;
++    m_preResizeKnown = true;
++    m_preResizeWanted = m_preResizeWanted || wanted;
++    const auto it = m_preResize.find(window);
++    if (it == m_preResize.end()) {
++        return wanted;
++    }
++    if (!ensureGlContextCurrent()) {
++        return wanted;
++    }
++    PreResizePicture picture = std::move(it->second);
++    m_preResize.erase(it);
++    // A leg that departs from somewhere else (it replaces one that was still
++    // running) has no use for it.
++    const QSizeF off = picture.frame.size() - transition.fromGeometry.size();
++    if (wanted && !transition.oldSnapshot && qAbs(off.width()) < 2.0 && qAbs(off.height()) < 2.0) {
++        transition.oldSnapshot = std::move(picture.texture);
++        transition.oldFrameRect = picture.frameInTexture;
++    }
++    return wanted;
++}
++
++QList<QRect> PlasmaZonesEffect::legRepaintRects(KWin::EffectWindow* window, const ShaderTransition& transition) const
++{
++    QList<QRect> out;
++    if (!window || !KWin::effects || !transition.surfaceExtent) {
++        return out;
++    }
++    if (transition.gridSubdivisions <= 0) {
++        // No grid: apply() draws one quad on the whole of each other output that the
++        // window is on, or was on when the pack shows its old place. A column of a
++        // scrolling strip shows on the output of its strip only.
++        const KWin::LogicalOutput* const own = window->screen();
++        if (!own || scrollManagedOutputFor(window) || m_scrollCorpseFreeze.contains(window)) {
++            return out;
++        }
++        const QRect frame = window->frameGeometry().toRect();
++        const bool drawsOldPlace = transition.cached && transition.cached->iFromRectLoc >= 0
++            && transition.fromGeometry.isValid() && transition.toGeometry.isValid();
++        const QRect oldFrame = drawsOldPlace ? transition.fromGeometry.toRect() : QRect();
++        for (const KWin::LogicalOutput* output : KWin::effects->screens()) {
++            const QRect area = output->geometry();
++            if (output != own && (area.intersects(frame) || area.intersects(oldFrame))) {
++                out.append(area);
++            }
++        }
++        return out;
++    }
++    QRectF reach = QRectF(window->expandedGeometry()) | QRectF(window->frameGeometry());
++    if (transition.fromGeometry.isValid()) {
++        reach |= transition.fromGeometry;
++    }
++    if (transition.toGeometry.isValid()) {
++        reach |= transition.toGeometry;
++    }
++    // A pack may move the grid's corners outward a little, for a glow or a spill.
++    constexpr qreal kGridOutset = 100.0;
++    const QRect all = reach.adjusted(-kGridOutset, -kGridOutset, kGridOutset, kGridOutset).toAlignedRect();
++    const KWin::LogicalOutput* const own = window->screen();
++    for (const KWin::LogicalOutput* output : KWin::effects->screens()) {
++        const QRect part = QRect(output->geometry()) & all;
++        if (output != own && !part.isEmpty()) {
++            out.append(part);
++        }
++    }
++    return out;
++}
++
+ void PlasmaZonesEffect::seedTabSwapSnapshot(ShaderTransition& transition, KWin::EffectWindow* src,
+                                             KWin::EffectWindow* window)
+ {
+@@ -1018,11 +1325,6 @@
+         return;
+     }
+ 
+-    const double ox = qLeft + (outputGeo.x() - textureGeo.x());
+-    const double oy = qTop + (outputGeo.y() - textureGeo.y());
+-    const double ow = outputGeo.width();
+-    const double oh = outputGeo.height();
+-
+     // Texcoord handedness: replicate it from the quad KWin handed us
+     // rather than hardcoding. KWin's WindowQuad texcoord Y convention is
+     // not part of the public contract; assuming it (texcoord.y = 1 at
+@@ -1062,13 +1364,32 @@
+     // contract expects, so vTexCoord lands 0..1 over the output. The
+     // window content stays in uTexture0 (the window-sized redirect FBO);
+     // surface-extent shaders place it via iAnchorPosInFbo / anchorRemap.
+-    KWin::WindowQuad surfaceQuad;
+-    surfaceQuad[0] = KWin::WindowVertex(ox, oy, uAtLeft, vAtTop);
+-    surfaceQuad[1] = KWin::WindowVertex(ox + ow, oy, uAtRight, vAtTop);
+-    surfaceQuad[2] = KWin::WindowVertex(ox + ow, oy + oh, uAtRight, vAtBottom);
+-    surfaceQuad[3] = KWin::WindowVertex(ox, oy + oh, uAtLeft, vAtBottom);
++    //
++    // The part of the window on another output gets its own quad there. Its
++    // texcoords continue past 0..1, so iResolution keeps the size of the own output.
++    const auto appendSurfaceQuad = [&](const QRect& area) {
++        const QVector4D span = ShaderInternal::computeTextureSubRect(QRectF(area), QRectF(outputGeo));
++        const double left = qLeft + (area.x() - textureGeo.x());
++        const double top = qTop + (area.y() - textureGeo.y());
++        const double right = left + area.width();
++        const double bottom = top + area.height();
++        const double u0 = uAtLeft + (uAtRight - uAtLeft) * span.x();
++        const double u1 = uAtLeft + (uAtRight - uAtLeft) * (span.x() + span.z());
++        const double v0 = vAtTop + (vAtBottom - vAtTop) * span.y();
++        const double v1 = vAtTop + (vAtBottom - vAtTop) * (span.y() + span.w());
++        KWin::WindowQuad quad;
++        quad[0] = KWin::WindowVertex(left, top, u0, v0);
++        quad[1] = KWin::WindowVertex(right, top, u1, v0);
++        quad[2] = KWin::WindowVertex(right, bottom, u1, v1);
++        quad[3] = KWin::WindowVertex(left, bottom, u0, v1);
++        quads.append(quad);
++    };
+     quads.clear();
+-    quads.append(surfaceQuad);
++    appendSurfaceQuad(outputGeo);
++    const QList<QRect> otherAreas = legRepaintRects(window, *st);
++    for (const QRect& area : otherAreas) {
++        appendSurfaceQuad(area);
++    }
+ }
+ 
+ // Drive @p windows through this effect's OWN paintWindow with the direct-capture
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/paint_internal.h b/kwin-effect/plasmazoneseffect/paint_internal.h
+--- a/kwin-effect/plasmazoneseffect/paint_internal.h
++++ b/kwin-effect/plasmazoneseffect/paint_internal.h
+@@ -112,7 +112,9 @@
+     // this and are untouched. Runs BEFORE the caller's reverse flip, which is
+     // correct — the stamp only exists on the held-move path, and window.move
+     // installs with reverse == false.
+-    if (active && st.releaseStartMs >= 0) {
++    // A pack that reads iDrag plays its landing by that clock, and can still play the raise
++    // that began the drag, which must not run backward.
++    if (active && st.releaseStartMs >= 0 && !(st.cached && st.cached->iDragLoc >= 0)) {
+         const qreal down = qreal(nowMs - st.releaseStartMs) / qreal(st.durationMs);
+         // Route through the ONE clamp policy, not a bare qBound. A held-move leg
+         // whose grab was SHORTER than the nominal duration takes the eased branch
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/paint_pipeline.cpp b/kwin-effect/plasmazoneseffect/paint_pipeline.cpp
+--- a/kwin-effect/plasmazoneseffect/paint_pipeline.cpp
++++ b/kwin-effect/plasmazoneseffect/paint_pipeline.cpp
+@@ -439,6 +439,14 @@
+                         touchesThisOutput = true;
+                         break;
+                     }
++                    // A leg that draws the window at its old place can draw on an
++                    // output that the window has left.
++                    for (const QRect& rect : legRepaintRects(tw, transition)) {
++                        touchesThisOutput = touchesThisOutput || QRectF(rect).intersects(outputGeo);
++                    }
++                    if (touchesThisOutput) {
++                        break;
++                    }
+                 }
+             }
+         }
+@@ -818,6 +826,12 @@
+                 // lattice repainting after the duration timer stands down.
+                 if (timeBasedActive || animatorActive || heldActive) {
+                     damageOutputOnce(w->screen());
++                    // A window-grid quad is drawn on every output it reaches, not
++                    // only on the window's own. Undamaged, those pixels stay in
++                    // some of the other output's buffers and blink.
++                    for (const QRect& rect : legRepaintRects(w, transition)) {
++                        KWin::effects->addRepaint(KWin::Rect(rect));
++                    }
+                 }
+             } else if (timeBasedActive || heldActive) {
+                 // Damage the whole output every frame an anchor-extent
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/paint_shader_window.cpp b/kwin-effect/plasmazoneseffect/paint_shader_window.cpp
+--- a/kwin-effect/plasmazoneseffect/paint_shader_window.cpp
++++ b/kwin-effect/plasmazoneseffect/paint_shader_window.cpp
+@@ -98,6 +98,17 @@
+             return ShaderBranchOutcome::Handled;
+         }
+     }
++    // The covering windows. No frame is skipped: the draw below uses the picture.
++    if (transition.backdropAtPaint) {
++        collectBackdropWindows(transition, w);
++    }
++    // A drag can go on for long after the raise that began it, and needs no picture then.
++    if (transition.heldMove && ShaderInternal::shaderClockNowMs() - transition.startTimeMs > transition.durationMs) {
++        transition.coverWindows.clear();
++    }
++    if (!transition.coverWindows.isEmpty()) {
++        captureCoverPicture(transition, w);
++    }
+     // Two progress sources, picked by the transition's mode (see
+     // ShaderTransition's docstring). Lifecycle events started via
+     // tryBeginShaderForEvent set durationMs > 0 and drive progress from
+@@ -107,6 +118,7 @@
+     // animation.
+     qreal progress = 0.0;
+     bool active = false;
++    qreal legMs = transition.durationMs;
+     if (transition.durationMs > 0) {
+         // Shared with the backdrop capture (see timeDrivenProgress). This is
+         // the site that OWNS the stateful curve's single per-frame step.
+@@ -123,6 +135,7 @@
+             // divergence the unclamped policy exists to prevent, and this was
+             // the majority event class.
+             progress = ShaderInternal::clampProgressForCurve(anim->state().value, anim->spec().profile.curve.get());
++            legMs = anim->spec().profile.effectiveDuration();
+             active = true;
+         }
+     }
+@@ -317,6 +330,37 @@
+                                              static_cast<float>(qMax(expandedGeo.height(), 1.0) * texScale), 0.0f,
+                                              0.0f));
+             }
++            if (cached->iLegSecondsLoc >= 0) {
++                shader->setUniform(cached->iLegSecondsLoc, static_cast<float>(legMs / 1000.0));
++            }
++            if (cached->iDragLoc >= 0) {
++                const QRectF frame = w->frameGeometry();
++                QVector4D drag(-1.0f, -1.0f, 0.5f, 0.5f);
++                if (transition.heldMove && transition.liftStartMs >= 0) {
++                    if (!transition.dropped) {
++                        transition.dropFrom = transition.dropTo = frame;
++                    }
++                    drag = QVector4D(static_cast<float>(qMax<qint64>(nowMs - transition.liftStartMs, 0) / 1000.0),
++                                     transition.releaseStartMs >= 0
++                                         ? static_cast<float>(qMax<qint64>(nowMs - transition.releaseStartMs, 0) / 1000.0)
++                                         : (transition.dropped ? 0.0f : -1.0f),
++                                     static_cast<float>(transition.dragGrip.x()),
++                                     static_cast<float>(transition.dragGrip.y()));
++                }
++                shader->setUniform(cached->iDragLoc, drag);
++                const auto putRect = [&](int loc, const QRectF& r) {
++                    if (loc >= 0) {
++                        shader->setUniform(loc, QVector4D(r.x() - frame.x(), r.y() - frame.y(), r.width(), r.height()));
++                    }
++                };
++                putRect(cached->iDropFromLoc, transition.dropFrom);
++                putRect(cached->iDropToLoc, transition.dropTo);
++                if (cached->iDragBeganLoc >= 0) {
++                    shader->setUniform(cached->iDragBeganLoc,
++                                       static_cast<float>(qMax<qint64>(transition.liftStartMs - transition.startTimeMs, 0)
++                                                          / 1000.0));
++                }
++            }
+             if (cached->iTimeDeltaLoc >= 0) {
+                 shader->setUniform(cached->iTimeDeltaLoc, iTimeDelta);
+             }
+@@ -469,6 +513,13 @@
+                     iMouseValue.setW(localY / static_cast<float>(geo.height()));
+                 shader->setUniform(cached->iMouseLoc, iMouseValue);
+             }
++            // The same position without the sentinel, for a pack that asks for it.
++            if (cached->iCursorInFrameLoc >= 0) {
++                const QPointF at = m_shaderManager.m_cachedCursorGlobal - geo.topLeft();
++                shader->setUniform(cached->iCursorInFrameLoc,
++                                   QVector2D(static_cast<float>(at.x() / qMax(geo.width(), 1.0)),
++                                             static_cast<float>(at.y() / qMax(geo.height(), 1.0))));
++            }
+             if (cached->iIsReversedLoc >= 0) {
+                 shader->setUniform(cached->iIsReversedLoc, transition.reverse ? 1 : 0);
+             }
+@@ -579,7 +630,7 @@
+                 // and surfaceColor() is an identity passthrough.
+                 shader->setUniform(cached->iAnchorRectInTextureLoc, anchorRectInTexture);
+             }
+-            if (cached->pzCoverCountLoc >= 0) {
++            if (cached->pzCoverCountLoc >= 0 || cached->iCoverCountLoc >= 0) {
+                 // Reveal mask. Pushed on EVERY draw, 0 included: the program
+                 // is shared by every window on this pack, so a count left over
+                 // from a Revealed leg would mask the next window too. The
+@@ -587,6 +638,7 @@
+                 // pixel space of the rect vTexCoord spans (textureGeo, Y-down,
+                 // logical px) at the frame's place now, so the mask moves
+                 // with the window.
++                const bool packHandlesCovers = cached->iCoverCountLoc >= 0;
+                 int coverCount = 0;
+                 if (transition.coverMask && !textureGeo.isEmpty()) {
+                     for (const QRectF& rect : std::as_const(transition.coverRects)) {
+@@ -594,9 +646,11 @@
+                             break;
+                         }
+                         const QRectF local = RaiseDecisions::revealRectInTexture(rect, geo, textureGeo);
+-                        if (cached->pzCoverRectLoc[coverCount] >= 0) {
++                        const int rectLoc = packHandlesCovers ? cached->iCoverRectLoc[coverCount]
++                                                              : cached->pzCoverRectLoc[coverCount];
++                        if (rectLoc >= 0) {
+                             shader->setUniform(
+-                                cached->pzCoverRectLoc[coverCount],
++                                rectLoc,
+                                 QVector4D(static_cast<float>(local.left()), static_cast<float>(local.top()),
+                                           static_cast<float>(local.right()), static_cast<float>(local.bottom())));
+                         }
+@@ -612,7 +666,29 @@
+                                            static_cast<float>(RaiseDecisions::RevealFeatherPx));
+                     }
+                 }
+-                shader->setUniform(cached->pzCoverCountLoc, coverCount);
++                if (cached->pzCoverCountLoc >= 0) {
++                    shader->setUniform(cached->pzCoverCountLoc, packHandlesCovers ? 0 : coverCount);
++                }
++                if (packHandlesCovers) {
++                    shader->setUniform(cached->iCoverCountLoc, coverCount);
++                }
++            }
++            if (cached->iUnderCountLoc >= 0) {
++                // On every draw, 0 included, for the same reason as the covers above.
++                int underCount = 0;
++                if (!textureGeo.isEmpty()) {
++                    for (const QRectF& rect : std::as_const(transition.underRects)) {
++                        const QRectF local = RaiseDecisions::revealRectInTexture(rect, geo, textureGeo);
++                        if (cached->iUnderRectLoc[underCount] >= 0) {
++                            shader->setUniform(
++                                cached->iUnderRectLoc[underCount],
++                                QVector4D(static_cast<float>(local.left()), static_cast<float>(local.top()),
++                                          static_cast<float>(local.right()), static_cast<float>(local.bottom())));
++                        }
++                        ++underCount;
++                    }
++                }
++                shader->setUniform(cached->iUnderCountLoc, underCount);
+             }
+             for (int slot = 0; slot < PhosphorAnimationShaders::AnimationShaderContract::kMaxCustomParams; ++slot) {
+                 const int loc = cached->customParamsLoc[slot];
+@@ -912,9 +988,26 @@
+             // lifecycle transitions (window.move at every drag start).
+             // Always push: the shared program otherwise carries the flag
+             // from whichever transition ran last.
++            if (cached->iOldFrameRectLoc >= 0) {
++                shader->setUniform(cached->iOldFrameRectLoc,
++                                   transition.oldSnapshot ? transition.oldFrameRect : QVector4D());
++            }
+             if (cached->iHasOldWindowLoc >= 0) {
+                 shader->setUniform(cached->iHasOldWindowLoc, transition.oldSnapshot ? 1 : 0);
+             }
++            // The covering windows. Both pushed every frame, because the program
++            // is shared: see uOldWindow above.
++            if (cached->uCoverPictureLoc >= 0) {
++                shader->setUniform(cached->uCoverPictureLoc,
++                                   transition.coverPicture ? ShaderInternal::kCoverPictureUnit : 0);
++                if (transition.coverPicture) {
++                    glActiveTexture(GL_TEXTURE0 + ShaderInternal::kCoverPictureUnit);
++                    transition.coverPicture->bind();
++                }
++            }
++            if (cached->iHasCoverPictureLoc >= 0) {
++                shader->setUniform(cached->iHasCoverPictureLoc, transition.coverPicture ? 1 : 0);
++            }
+             // Surface-layer stack (uSurfaceLayer). When renderSurfaceChain
+             // composited the window's layers (border / rounded corners, ...)
+             // into an FBO, bind it to a dedicated unit just past the
+@@ -1067,6 +1160,10 @@
+             glActiveTexture(GL_TEXTURE0 + kOldSnapshotUnit);
+             glBindTexture(GL_TEXTURE_2D, 0);
+         }
++        if (cached->uCoverPictureLoc >= 0 && transition.coverPicture) {
++            glActiveTexture(GL_TEXTURE0 + ShaderInternal::kCoverPictureUnit);
++            glBindTexture(GL_TEXTURE_2D, 0);
++        }
+         // Same hygiene for the surface-layer unit (uSurfaceLayer), bound one
+         // unit past the old-snapshot slot — don't leave the layered surface
+         // dangling on its unit for the next effect in the chain. Match the
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/plasmazoneseffect.h b/kwin-effect/plasmazoneseffect/plasmazoneseffect.h
+--- a/kwin-effect/plasmazoneseffect/plasmazoneseffect.h
++++ b/kwin-effect/plasmazoneseffect/plasmazoneseffect.h
+@@ -279,6 +279,41 @@
+     //    parked, at first paint, when seedTabSwapSnapshot found no usable
+     //    composite at install time.
+     void captureOldWindowSnapshot(ShaderTransition& transition, KWin::EffectWindow* window);
++    /// Draws transition.coverWindows into transition.coverPicture, over the frame
++    /// of @p window. Call it inside a paint pass, on the first frame of the leg.
++    void captureCoverPicture(ShaderTransition& transition, KWin::EffectWindow* window);
++    /// Asks for the same picture on a leg that no window covers (open, close, minimize,
++    /// maximize, snap): everything that lies under @p window, the desktop included. So
++    /// the pack has what was on the screen there before. Does nothing for a pack that
++    /// reads no cover picture, or while a covered raise runs. Call it after the install.
++    void requestBackdropPicture(KWin::EffectWindow* window);
++    /// Fills transition.coverWindows with the windows that lie under @p window right now.
++    void collectBackdropWindows(ShaderTransition& transition, KWin::EffectWindow* window);
++    /// A click on the maximize button of a covered window raises it first. The covers
++    /// were still on the screen then, so they belong in the picture of the old window.
++    void layCoversOnPreResize(KWin::EffectWindow* window, const ShaderTransition& raise);
++    /// A picture of a window from just before the effect or KWin resizes it, for the
++    /// packs that declare iOldFrameRect (CachedShader::iOldFrameRectLoc). The
++    /// first-paint capture above comes too late for them: a client that has already
++    /// committed its new size is captured at that size.
++    struct PreResizePicture
++    {
++        std::unique_ptr<KWin::GLTexture> texture;
++        QRectF frame;
++        QVector4D frameInTexture;
++        qint64 takenAtMs = 0;
++    };
++    std::unordered_map<KWin::EffectWindow*, PreResizePicture> m_preResize;
++    /// Whether a placement leg has run yet, and whether any of them wanted a picture.
++    /// Nothing is captured once a leg has run and none did.
++    bool m_preResizeKnown = false;
++    bool m_preResizeWanted = false;
++    void capturePreResize(KWin::EffectWindow* window);
++    /// Moves the picture into @p transition. True when the pack handles the old
++    /// picture itself, with or without one, so no first-paint capture is due.
++    bool takePreResize(ShaderTransition& transition, KWin::EffectWindow* window);
++    /// The parts of the other outputs that a window-grid leg draws on.
++    QList<QRect> legRepaintRects(KWin::EffectWindow* window, const ShaderTransition& transition) const;
+     /// Install-time snapshot for the scrolling tab swap: blits the outgoing
+     /// tab's decorated composite while it is still the PRE-SWITCH fold (the
+     /// lazy first-paint capture reads a park-poisoned re-fold instead — see
+@@ -930,7 +965,7 @@
+     /// ends a restore (m_raiseRestored) and the surfaces notifyWindowActivated
+     /// keeps the focus leg off. In the Revealed mode it gives the leg the
+     /// covers for the reveal mask.
+-    void playFocusRaise(KWin::EffectWindow* raised, const QList<QRectF>& covers);
++    void playFocusRaise(KWin::EffectWindow* raised, const RaiseDecisions::FocusRaise& raise);
+     /// The exact id, else the same instance under another app prefix, else
+     /// the one live window of the id's app when exactly one exists.
+     KWin::EffectWindow* findWindowById(const QString& windowId) const;
+@@ -3454,6 +3489,11 @@
+     // End a running placement leg (not a held move or open leg; a maximize
+     // leg only with @p endMaximizeLeg); returns the rect it drew, or invalid.
+     QRectF endRunningPlacementLeg(KWin::EffectWindow* w, bool endMaximizeLeg);
++    // The drag of a window (window.movement.move), and for a pack that reads iDrag also its
++    // landing. heldDropTakes: such a pack shows this placement, so no other leg starts.
++    void beginHeldMove(KWin::EffectWindow* window);
++    void landHeldMove(KWin::EffectWindow* window);
++    bool heldDropTakes(KWin::EffectWindow* window, const QRectF& target);
+     /// Evict least-recently-used cached textures back under the soft bound, never
+     /// touching one a live transition still points at. @p pending is the transition
+     /// currently being BUILT, which is not in shaderTransitions() yet and would
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/raisedecisions.h b/kwin-effect/plasmazoneseffect/raisedecisions.h
+--- a/kwin-effect/plasmazoneseffect/raisedecisions.h
++++ b/kwin-effect/plasmazoneseffect/raisedecisions.h
+@@ -157,42 +157,55 @@
+     return overlap.width() > MinCoverPx && overlap.height() > MinCoverPx;
+ }
+ 
+-/// The frames of the windows that @p key came up through: each window that
++/// The windows that @p key came up through, with their frames: each window that
+ /// was above it in @p before, is below it in @p after and covers it. Whole
+ /// frames, not their overlaps with the raised window, because the Revealed
+ /// mask measures the distance to their edges, and an edge beyond the raised
+ /// window's border must not read as one inside it. Ordered by overlap area,
+ /// largest first, so a mask that takes only a few keeps the ones that hid the
+ /// most. Empty when nothing that covers @p key changed sides.
+-inline QList<QRectF> coverFramesOfRaise(WindowKey key, const QList<WindowKey>& before,
+-                                        const QList<StackedWindow>& after)
++inline QList<StackedWindow> coversOfRaise(WindowKey key, const QList<WindowKey>& before,
++                                          const QList<StackedWindow>& after)
+ {
+-    QList<QRectF> frames;
++    QList<StackedWindow> found;
+     const qsizetype was = before.indexOf(key);
+     if (was < 0) {
+-        return frames;
++        return found;
+     }
+     const qsizetype is = indexOfKey(after, key);
+     if (is < 0) {
+-        return frames;
++        return found;
+     }
+     const QRectF& frame = after.at(is).frame;
+-    QList<std::pair<qreal, QRectF>> overlaps;
++    QList<std::pair<qreal, StackedWindow>> overlaps;
+     for (qsizetype i = was + 1; i < before.size(); ++i) {
+         const WindowKey above = before.at(i);
+         for (qsizetype j = 0; j < is; ++j) {
+             if (after.at(j).key == above && covers(frame, after.at(j).frame)) {
+                 const QRectF overlap = frame.intersected(after.at(j).frame);
+-                overlaps.append({overlap.width() * overlap.height(), after.at(j).frame});
++                overlaps.append({overlap.width() * overlap.height(), after.at(j)});
+             }
+         }
+     }
+     std::stable_sort(overlaps.begin(), overlaps.end(), [](const auto& a, const auto& b) {
+         return a.first > b.first;
+     });
+-    frames.reserve(overlaps.size());
++    found.reserve(overlaps.size());
+     for (const auto& entry : std::as_const(overlaps)) {
+-        frames.append(entry.second);
++        found.append(entry.second);
++    }
++    return found;
++}
++
++/// Only the frames of coversOfRaise, in the same order.
++inline QList<QRectF> coverFramesOfRaise(WindowKey key, const QList<WindowKey>& before,
++                                        const QList<StackedWindow>& after)
++{
++    const QList<StackedWindow> found = coversOfRaise(key, before, after);
++    QList<QRectF> frames;
++    frames.reserve(found.size());
++    for (const StackedWindow& w : found) {
++        frames.append(w.frame);
+     }
+     return frames;
+ }
+@@ -246,13 +259,26 @@
+ }
+ 
+ /// A decision to play the Focused animation: the window that got the focus,
+-/// and the frames of the windows it came up through (coverFramesOfRaise).
++/// and the windows it came up through (coversOfRaise). covers and coverKeys have
++/// the same order.
+ struct FocusRaise
+ {
+     WindowKey key = 0;
+     QList<QRectF> covers;
++    QList<WindowKey> coverKeys;
+ };
+ 
++inline FocusRaise focusRaiseOf(WindowKey key, const QList<StackedWindow>& found)
++{
++    FocusRaise raise;
++    raise.key = key;
++    for (const StackedWindow& w : found) {
++        raise.covers.append(w.frame);
++        raise.coverKeys.append(w.key);
++    }
++    return raise;
++}
++
+ /// The most covers that the reveal mask takes. A raise uncovers more than
+ /// this only rarely, and coverFramesOfRaise puts the largest first, so the
+ /// dropped ones hid the least. The GLSL block of the mask
+@@ -425,11 +451,11 @@
+         m_focused = 0;
+         m_focusedBefore.clear();
+         if (m_recentAt && nowMs - *m_recentAt <= RaiseThenFocusMs) {
+-            QList<QRectF> frames = coverFramesOfRaise(key, m_recentBefore, m_stack);
+-            if (!frames.isEmpty()) {
++            const QList<StackedWindow> found = coversOfRaise(key, m_recentBefore, m_stack);
++            if (!found.isEmpty()) {
+                 m_recentBefore.clear();
+                 m_recentAt.reset();
+-                return FocusRaise{key, std::move(frames)};
++                return focusRaiseOf(key, found);
+             }
+         }
+         m_focused = key;
+@@ -450,8 +476,8 @@
+         if (m_focused == 0) {
+             return std::nullopt;
+         }
+-        QList<QRectF> frames = coverFramesOfRaise(m_focused, m_focusedBefore, m_stack);
+-        if (frames.isEmpty()) {
++        const QList<StackedWindow> found = coversOfRaise(m_focused, m_focusedBefore, m_stack);
++        if (found.isEmpty()) {
+             // Keep only the windows that are still above the waiting one. A
+             // window that went below it here, or that was not above it
+             // before, cannot count as a cover when a drag makes it overlap.
+@@ -465,7 +491,7 @@
+         // a second time.
+         m_recentBefore.clear();
+         m_recentAt.reset();
+-        return FocusRaise{key, std::move(frames)};
++        return focusRaiseOf(key, found);
+     }
+ 
+ private:
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/revealmask.h b/kwin-effect/plasmazoneseffect/revealmask.h
+--- a/kwin-effect/plasmazoneseffect/revealmask.h
++++ b/kwin-effect/plasmazoneseffect/revealmask.h
+@@ -14,6 +14,148 @@
+ /// test_reveal_mask_glsl compile the same text that the effect splices.
+ namespace PlasmaZones::RevealMask {
+ 
++/// PHOSPHOR_DECLARE_COVERS, for a pack that handles the covers itself. The pack
++/// writes the macro once at file scope, behind `#ifdef PHOSPHOR_DECLARE_COVERS`,
++/// and gets:
++/// - iCoverCount: how many covers there are, 0 when the leg plays on the whole
++///   window.
++/// - iCoverRects: their rects, in the same space as pzCoverRects.
++/// - coverTouchesPolygon(v, n): whether a cover overlaps any part of the polygon
++///   with the first n of the 12 corners v, in the same space, in order around
++///   the outline. Any simple polygon works, also a concave one. A pack that is
++///   built from tiles can so animate each covered tile whole.
++///
++/// When a pack reads iCoverCount, the effect fills these and leaves pzCoverCount
++/// at 0, so the pack's output stands unmasked. This also works for a
++/// surface-extent pack, which the mask cannot serve. It is a macro, so that a
++/// pack that does not use it declares nothing and keeps the mask.
++/// The macro is one line, because GLSL 1.40 has no line continuation.
++inline const QString& packCoversGlsl()
++{
++    static const QString block =
++        QStringLiteral(
++            "#define PHOSPHOR_DECLARE_COVERS "
++            "uniform int iCoverCount; "
++            "uniform vec4 iCoverRects[%1]; "
++            "bool coverTouchesPolygon(vec2 v[12], int n) { "
++            "    for (int i = 0; i < %1; ++i) { "
++            "        if (i >= iCoverCount) break; "
++            "        vec4 r = iCoverRects[i]; "
++            "        vec2 m = vec2(0.5 * (r.x + r.z), 0.5 * (r.y + r.w)); "
++            "        bool inside = false; "
++            "        int b = n - 1; "
++            "        for (int a = 0; a < n; ++a) { "
++            "            vec2 p = v[b]; "
++            "            vec2 q = v[a]; "
++            "            b = a; "
++            "            float t0 = 0.0; "
++            "            float t1 = 1.0; "
++            "            float dx = q.x - p.x; "
++            "            float dy = q.y - p.y; "
++            "            if (abs(dx) < 1.0e-6) { "
++            "                if (p.x < r.x || p.x > r.z) t1 = -1.0; "
++            "            } else { "
++            "                t0 = max(t0, min((r.x - p.x) / dx, (r.z - p.x) / dx)); "
++            "                t1 = min(t1, max((r.x - p.x) / dx, (r.z - p.x) / dx)); "
++            "            } "
++            "            if (abs(dy) < 1.0e-6) { "
++            "                if (p.y < r.y || p.y > r.w) t1 = -1.0; "
++            "            } else { "
++            "                t0 = max(t0, min((r.y - p.y) / dy, (r.w - p.y) / dy)); "
++            "                t1 = min(t1, max((r.y - p.y) / dy, (r.w - p.y) / dy)); "
++            "            } "
++            "            if (t0 < t1) return true; "
++            "            if ((p.y > m.y) != (q.y > m.y) && m.x < dx * (m.y - p.y) / dy + p.x) inside = !inside; "
++            "        } "
++            "        if (inside) return true; "
++            "    } "
++            "    return false; "
++            "}\n")
++            .arg(RaiseDecisions::MaxRevealCovers);
++    return block;
++}
++
++/// PHOSPHOR_DECLARE_COVER_PICTURE, for a pack that draws the covering windows
++/// itself, for example to break them into pieces. Written once at file scope,
++/// behind `#ifdef PHOSPHOR_DECLARE_COVER_PICTURE`, it gives:
++/// - iHasCoverPicture: 1 when there is a picture, else 0.
++/// - coverColor(at): the covering windows at @c at, which is 0..1 over the FRAME
++///   of the raised window, Y-down (anchorRemap(uv)). Premultiplied. Transparent
++///   where no cover was, outside 0..1, and when there is no picture.
++/// On a leg without covers (iCoverCount 0: open, close, minimize, maximize, snap) the
++/// picture holds everything under the window instead, the desktop included.
++/// The picture is taken once, at the first frame of the leg
++/// (PlasmaZonesEffect::captureCoverPicture). One line, as the macro above.
++inline const QString& packCoverPictureGlsl()
++{
++    static const QString block = QStringLiteral(
++        "#define PHOSPHOR_DECLARE_COVER_PICTURE "
++        "uniform sampler2D uCoverPicture; "
++        "uniform int iHasCoverPicture; "
++        "vec4 coverColor(vec2 at) { "
++        "    if (iHasCoverPicture == 0 || any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) "
++        "        return vec4(0.0); "
++        "    return texture(uCoverPicture, vec2(at.x, 1.0 - at.y)); "
++        "}\n");
++    return block;
++}
++
++/// PHOSPHOR_DECLARE_CURSOR, for a pack that aims at the real cursor. iMouse is -1 while
++/// the cursor is outside the frame, so a pack cannot follow it there. Written once at
++/// file scope, behind `#ifdef PHOSPHOR_DECLARE_CURSOR`, it gives iCursorInFrame: the
++/// live cursor in units of the frame (0..1 inside it, Y-down), below 0 or above 1
++/// outside it. The mapping is that of iMouse.zw.
++inline const QString& packCursorGlsl()
++{
++    static const QString block = QStringLiteral("#define PHOSPHOR_DECLARE_CURSOR uniform vec2 iCursorInFrame;\n");
++    return block;
++}
++
++/// PHOSPHOR_DECLARE_UNDER, for a pack that brings a window back through the windows that
++/// are there (open, restore from minimize). Written once at file scope, behind
++/// `#ifdef PHOSPHOR_DECLARE_UNDER`, it gives iUnderCount and iUnderRects: the application
++/// windows under this one that could be seen in its frame, topmost first, in the same
++/// space as iCoverRects. The desktop and panels do not count. 0 on every other leg, and
++/// for a pack that reads no cover picture.
++inline const QString& packUnderGlsl()
++{
++    static const QString block =
++        QStringLiteral("#define PHOSPHOR_DECLARE_UNDER uniform int iUnderCount; uniform vec4 iUnderRects[%1];\n")
++            .arg(RaiseDecisions::MaxRevealCovers);
++    return block;
++}
++
++/// PHOSPHOR_DECLARE_LEG_SECONDS, for a pack that moves at a real speed and not at a share
++/// of the animation. Written once at file scope, behind `#ifdef`, it gives iLegSeconds:
++/// the length of this leg in seconds, 0 when it is not known.
++inline const QString& packLegSecondsGlsl()
++{
++    static const QString block =
++        QStringLiteral("#define PHOSPHOR_DECLARE_LEG_SECONDS uniform float iLegSeconds;\n");
++    return block;
++}
++
++/// PHOSPHOR_DECLARE_DRAG, for a pack that plays the drag of a window and its landing. Written
++/// once at file scope, behind `#ifdef`, it gives:
++/// - iDrag: x is the time since the window was picked up, in seconds, below 0 on a leg that
++///   is not a drag. y is the time since it started to land, 0 while it waits for its place, and
++///   below 0 before the drop. zw is the
++///   point of the frame that was grabbed (0..1).
++/// - iDropFrom and iDropTo: the frames that the window lands from and on, as x, y, width,
++///   height, with x and y from the corner of the live frame. Both are the live frame
++///   during the drag.
++/// - iDragBegan: how long this leg had played when the drag began, in seconds. Above 0 when
++///   the press raised the window, and the same pack still plays that. The pack plays it to
++///   its end, and then picks the window up. iCoverRects stay for the whole drag.
++/// Such a pack gets the placement that a drop causes as its landing, with no leg of its own.
++inline const QString& packDragGlsl()
++{
++    static const QString block = QStringLiteral(
++        "#define PHOSPHOR_DECLARE_DRAG uniform vec4 iDrag; uniform vec4 iDropFrom; uniform vec4 iDropTo; "
++        "uniform float iDragBegan;\n");
++    return block;
++}
++
+ /// The pzCover* uniforms and a PHOSPHOR_FINALIZE_COLOR redefinition. The effect
+ /// splices it right after its finalize block (ShaderInternal::
+ /// kwinFinalizeColorBlock), on the window-animation path only, because the
+@@ -72,7 +214,13 @@
+             "#define PHOSPHOR_FINALIZE_COLOR(c) phosphorFinalizeColor(pzCoverComposite((c), "
+             "pzCoverCount > 0 ? surfaceColor(vTexCoord) : vec4(0.0), vTexCoord))\n")
+             .arg(RaiseDecisions::MaxRevealCovers);
+-    return block;
++    // PHOSPHOR_FOLLOWS_OUTPUTS tells a pack that a window-grid leg repaints every
++    // output it reaches (legRepaintRects), and that iOldFrameRect is filled.
++    static const QString withPackCovers =
++        block + packCoversGlsl() + packCoverPictureGlsl() + packCursorGlsl() + packUnderGlsl() + packLegSecondsGlsl()
++            + packDragGlsl()
++        + QStringLiteral("#define PHOSPHOR_FOLLOWS_OUTPUTS 1\n");
++    return withPackCovers;
+ }
+ 
+ /// The name of the uniform of rect @p index, for a location lookup.
+@@ -81,4 +229,15 @@
+     return QByteArrayLiteral("pzCoverRects[") + QByteArray::number(index) + QByteArrayLiteral("]");
+ }
+ 
++/// The same for iCoverRects, which a pack that handles the covers itself reads.
++inline QByteArray packRectUniformName(int index)
++{
++    return QByteArrayLiteral("iCoverRects[") + QByteArray::number(index) + QByteArrayLiteral("]");
++}
++
++inline QByteArray underRectUniformName(int index)
++{
++    return QByteArrayLiteral("iUnderRects[") + QByteArray::number(index) + QByteArrayLiteral("]");
++}
++
+ } // namespace PlasmaZones::RevealMask
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/shader_config_dbus.cpp b/kwin-effect/plasmazoneseffect/shader_config_dbus.cpp
+--- a/kwin-effect/plasmazoneseffect/shader_config_dbus.cpp
++++ b/kwin-effect/plasmazoneseffect/shader_config_dbus.cpp
+@@ -328,6 +328,25 @@
+     return true;
+ }
+ 
++namespace {
++// True when less than a tenth of the window is on any screen. The rest of the screens count
++// too, so a window on another monitor, or across two, still animates.
++bool isOffEveryOutput(KWin::EffectWindow* window)
++{
++    const QRectF frame = window->frameGeometry();
++    if (frame.isEmpty()) {
++        return false;
++    }
++    qreal shown = 0.0;
++    const auto screens = KWin::effects->screens();
++    for (const auto* screen : screens) {
++        const QRectF part = frame.intersected(QRectF(screen->geometry()));
++        shown += part.width() * part.height();
++    }
++    return shown < 0.1 * frame.width() * frame.height();
++}
++} // namespace
++
+ void PlasmaZonesEffect::tryBeginShaderForEvent(KWin::EffectWindow* window, const QString& requestedPath, int durationMs,
+                                                bool reverse, bool holdCloseGrab, bool holdAddedGrab,
+                                                bool animateMinimized, bool* outOwnsResolvedLeg)
+@@ -404,6 +423,11 @@
+     // test_profiletree pins the set in both directions so an addition has to
+     // make the call rather than defaulting into either failure.
+     const bool windowlessLeg = !PhosphorAnimation::ProfilePaths::eventPathResolvesPerWindow(profilePath);
++    // A window that is off every screen has nothing to animate. A Steam notification slides
++    // below the screen before it closes, and a full-screen pack then aims at nothing.
++    if (!windowlessLeg && isOffEveryOutput(window)) {
++        return;
++    }
+     // Window-filtering gate. `shouldAnimateWindow` honors the user's
+     // Animations.WindowFiltering exclusions (transient / min-size /
+     // app / class) AND lets a Rule carrying any appearance/animation
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/shader_internal.h b/kwin-effect/plasmazoneseffect/shader_internal.h
+--- a/kwin-effect/plasmazoneseffect/shader_internal.h
++++ b/kwin-effect/plasmazoneseffect/shader_internal.h
+@@ -506,4 +506,10 @@
+               "none of the old-snapshot, surface layer or present units may collide with the audio unit — "
+               "a kMaxUserTextureSlots bump needs the audio/present unit map revisited");
+ 
++/// The picture of the covering windows (uCoverPicture), one past the last unit
++/// that the surface fold uses, so that no fold in the same frame rebinds it.
++inline constexpr int kCoverPictureUnit =
++    kSurfaceUserTextureBaseUnit + PhosphorAnimationShaders::AnimationShaderContract::kMaxUserTextureSlots;
++static_assert(kCoverPictureUnit < 16, "uCoverPicture must fit in the 16 per-stage units GL guarantees");
++
+ } // namespace PlasmaZones::ShaderInternal
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/shader_textures.cpp b/kwin-effect/plasmazoneseffect/shader_textures.cpp
+--- a/kwin-effect/plasmazoneseffect/shader_textures.cpp
++++ b/kwin-effect/plasmazoneseffect/shader_textures.cpp
+@@ -488,7 +488,16 @@
+         // and CachedShader keeps one location for each.
+         for (int i = 0; i < RaiseDecisions::MaxRevealCovers; ++i) {
+             cached.pzCoverRectLoc[i] = shader->uniformLocation(RevealMask::rectUniformName(i).constData());
++            cached.iCoverRectLoc[i] = shader->uniformLocation(RevealMask::packRectUniformName(i).constData());
++            cached.iUnderRectLoc[i] = shader->uniformLocation(RevealMask::underRectUniformName(i).constData());
+         }
++        cached.iCoverCountLoc = shader->uniformLocation("iCoverCount");
++        cached.iUnderCountLoc = shader->uniformLocation("iUnderCount");
++        cached.iLegSecondsLoc = shader->uniformLocation("iLegSeconds");
++        cached.iDragLoc = shader->uniformLocation("iDrag");
++        cached.iDropFromLoc = shader->uniformLocation("iDropFrom");
++        cached.iDropToLoc = shader->uniformLocation("iDropTo");
++        cached.iDragBeganLoc = shader->uniformLocation("iDragBegan");
+         cached.pzCoverSizeLoc = shader->uniformLocation("pzCoverSize");
+         cached.pzCoverFeatherLoc = shader->uniformLocation("pzCoverFeather");
+         // Geometry-morph uniforms (snap / maximize / layout-switch
+@@ -501,6 +510,10 @@
+         // phosphor-siphon). -1 for every pack that doesn't declare it —
+         // same pay-nothing guard.
+         cached.iIconRectLoc = shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kIIconRect);
++        cached.iOldFrameRectLoc = shader->uniformLocation("iOldFrameRect");
++        cached.uCoverPictureLoc = shader->uniformLocation("uCoverPicture");
++        cached.iHasCoverPictureLoc = shader->uniformLocation("iHasCoverPicture");
++        cached.iCursorInFrameLoc = shader->uniformLocation("iCursorInFrame");
+         cached.iOldWindowLoc = shader->uniformLocation(PhosphorAnimationShaders::AnimationShaderContract::kUOldWindow);
+         // Surface-layer-stack uniforms — every animation shader resolves these
+         // (declared in the shared header and read through surfaceColor()), so
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/shader_transitions.cpp b/kwin-effect/plasmazoneseffect/shader_transitions.cpp
+--- a/kwin-effect/plasmazoneseffect/shader_transitions.cpp
++++ b/kwin-effect/plasmazoneseffect/shader_transitions.cpp
+@@ -924,11 +924,13 @@
+     // handler has already erased our bookkeeping and the redirected FBO is
+     // gone — so skipping the repaint is correct.
+     QRect surfaceExtentRepaint;
++    QList<QRect> otherOutputRepaints;
+     if (!window->isDeleted()) {
+         if (st->surfaceExtent) {
+             if (const auto* output = window->screen()) {
+                 surfaceExtentRepaint = output->geometry();
+             }
++            otherOutputRepaints = legRepaintRects(window, *st);
+         }
+         // Border-vs-animation slot handover: if the window still has a border,
+         // the border shader — not "no shader" — is the correct resting state.
+@@ -1000,6 +1002,11 @@
+     if (!surfaceExtentRepaint.isEmpty() && KWin::effects) {
+         KWin::effects->addRepaint(KWin::Rect(surfaceExtentRepaint));
+     }
++    if (KWin::effects) {
++        for (const QRect& rect : std::as_const(otherOutputRepaints)) {
++            KWin::effects->addRepaint(KWin::Rect(rect));
++        }
++    }
+     if (releaseAddedGrab && !window->isDeleted()) {
+         // Clear WindowAddedGrabRole now that the open transition is
+         // done. Symmetric with the install-side setData; no refcount
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/transition_types.h b/kwin-effect/plasmazoneseffect/transition_types.h
+--- a/kwin-effect/plasmazoneseffect/transition_types.h
++++ b/kwin-effect/plasmazoneseffect/transition_types.h
+@@ -79,6 +79,20 @@
+     int pzCoverRectLoc[RaiseDecisions::MaxRevealCovers] = {-1, -1, -1, -1};
+     int pzCoverSizeLoc = -1;
+     int pzCoverFeatherLoc = -1;
++    /// Cover uniforms for a pack that handles the covers itself. -1 on every
++    /// pack that does not read them, which gets the mask instead.
++    int iCoverCountLoc = -1;
++    int iCoverRectLoc[RaiseDecisions::MaxRevealCovers] = {-1, -1, -1, -1};
++    /// The windows under one that opens or comes back (RevealMask::packUnderGlsl).
++    int iUnderCountLoc = -1;
++    /// The length of the leg (RevealMask::packLegSecondsGlsl).
++    int iLegSecondsLoc = -1;
++    /// The drag of a window and its landing (RevealMask::packDragGlsl).
++    int iDragLoc = -1;
++    int iDropFromLoc = -1;
++    int iDropToLoc = -1;
++    int iDragBeganLoc = -1;
++    int iUnderRectLoc[RaiseDecisions::MaxRevealCovers] = {-1, -1, -1, -1};
+     /// `iWindowOpacity` location — -1 when the shader never reads
+     /// `surfaceColor()` (so the GLSL linker dropped the uniform). paintWindow
+     /// pushes the rule-resolved opacity here every frame so a SetOpacity rule
+@@ -148,6 +162,20 @@
+     /// surfaceColor() for its "old" side instead of sampling the raw window
+     /// through the unit-0 alias).
+     int iHasOldWindowLoc = -1;
++    /// Uniform location for `iOldFrameRect`, which a pack declares behind
++    /// `#ifdef PHOSPHOR_FOLLOWS_OUTPUTS`. Such a pack gets uOldWindow as a picture
++    /// taken BEFORE the resize (capturePreResize), at its own size, and this is the
++    /// old frame's place in it (x, y, w, h, 0..1, Y-down). Zero when there is no
++    /// picture. The pack never triggers the first-paint capture, so no frame is
++    /// skipped for it.
++    int iOldFrameRectLoc = -1;
++    /// The picture of the covering windows, for a pack that uses
++    /// PHOSPHOR_DECLARE_COVER_PICTURE (RevealMask::packCoverPictureGlsl). -1 for
++    /// every other pack, and then nothing is captured.
++    int uCoverPictureLoc = -1;
++    int iHasCoverPictureLoc = -1;
++    /// The live cursor, also outside the frame (RevealMask::packCursorGlsl).
++    int iCursorInFrameLoc = -1;
+     /// Audio-spectrum uniforms (opt-in module
+     /// `packs/animation/shared/audio.glsl` + metadata `"audio": true`).
+     /// -1 when the pack doesn't include the module — paintWindow then skips
+@@ -443,6 +471,16 @@
+     /// never thins. See RevealMask::glsl.
+     bool coverMask = false;
+     QList<QRectF> coverRects;
++    /// The application windows that could be seen under this one when it opened or came
++    /// back, topmost first and relative to its frame. Set by captureCoverPicture.
++    QList<QRectF> underRects;
++    /// The covering windows, bottom to top. captureCoverPicture draws them again for
++    /// every frame. Filled only when the pack reads uCoverPicture.
++    QList<QPointer<KWin::EffectWindow>> coverWindows;
++    /// captureCoverPicture has run for this leg.
++    bool coverPictureTaken = false;
++    /// The first paint fills coverWindows (PlasmaZonesEffect::requestBackdropPicture).
++    bool backdropAtPaint = false;
+     /// This leg IS the scrolling tab swap (`scrolling.tabSwitch`).
+     ///
+     /// Load-bearing against the focus leg, which contends for the same
+@@ -490,6 +528,13 @@
+     /// Gate the drag-start and release handlers on THIS, not on `holdUntilRelease`
+     /// (which is precisely what gets wrongly set) and not on liveness.
+     bool heldMove = false;
++    /// For a pack that reads iDrag. The time that the window was picked up, where in its
++    /// frame (0..1), if it was let go, and the frames that it lands from and on.
++    qint64 liftStartMs = -1;
++    QPointF dragGrip{0.5, 0.5};
++    bool dropped = false;
++    QRectF dropFrom;
++    QRectF dropTo;
+     /// Held-move release leg (velocity/trail move packs, no lattice):
+     /// `shaderClockNowMs()` stamped by windowFinishUserMovedResized. The
+     /// hold flag stays SET through the release tail (it also drives the
+@@ -571,6 +616,11 @@
+     /// was not requested or failed — paintWindow then binds a transparent
+     /// fallback (or the shader falls back to a non-cross-fade morph).
+     std::unique_ptr<KWin::GLTexture> oldSnapshot;
++    /// See CachedShader::iOldFrameRectLoc. Set together with oldSnapshot.
++    QVector4D oldFrameRect;
++    /// The covering windows, over the frame of this window (captureCoverPicture).
++    /// Null when the pack does not read it, or when the capture failed.
++    std::unique_ptr<KWin::GLTexture> coverPicture;
+ };
+ 
+ /// Where a parked scrolling tile really belongs on the strip.
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/window_connections.cpp b/kwin-effect/plasmazoneseffect/window_connections.cpp
+--- a/kwin-effect/plasmazoneseffect/window_connections.cpp
++++ b/kwin-effect/plasmazoneseffect/window_connections.cpp
+@@ -148,6 +148,7 @@
+                 // windowDeleted sweep.
+                 if (window && !window->isDeleted()) {
+                     m_shaderManager.m_preMaximizeFrame.insert(window, window->frameGeometry());
++                    capturePreResize(window);
+                 }
+             });
+ 
+@@ -936,6 +937,11 @@
+     if (!window) {
+         return;
+     }
++    // A drop that maximizes the window is the landing of its drag.
++    if (const KWin::Window* const dropped = window->window();
++        dropped && heldDropTakes(window, QRectF(dropped->moveResizeGeometry()))) {
++        return;
++    }
+     // ALWAYS a forward leg. Geometry packs encode direction in the rects,
+     // not the timeline: the zone-snap path (window_geometry_apply.cpp) never reverses
+     // either — a shrink into a small zone is a forward morph with a small
+@@ -976,6 +982,13 @@
+         continuedLegSeed = live->legSeed;
+         endShaderTransition(window);
+     }
++    // The click on the maximize button raised the window, and its covered raise still runs.
++    // That leg is about the covers and the old size, so it must not go on, and with the
++    // same pack on both events it would keep this one from starting.
++    if (const ShaderTransition* raise = m_shaderManager.findTransition(window); raise && raise->coverMask) {
++        layCoversOnPreResize(window, *raise);
++        endShaderTransition(window);
++    }
+     const ShaderTransition* liveBefore = m_shaderManager.findTransition(window);
+     const quint64 generationBefore = liveBefore ? liveBefore->generation : 0;
+     bool ownsMaximizeLeg = false;
+@@ -1041,9 +1054,10 @@
+         // to the live content for undecorated windows), but decorated
+         // windows seed from the frozen pre-jump composite — see
+         // captureOldWindowSnapshot.
+-        if (st->cached->iOldWindowLoc >= 0) {
++        if (!takePreResize(*st, window) && st->cached->iOldWindowLoc >= 0) {
+             st->needsSnapshot = true;
+         }
++        requestBackdropPicture(window);
+     }
+ }
+ 
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/window_geometry_apply.cpp b/kwin-effect/plasmazoneseffect/window_geometry_apply.cpp
+--- a/kwin-effect/plasmazoneseffect/window_geometry_apply.cpp
++++ b/kwin-effect/plasmazoneseffect/window_geometry_apply.cpp
+@@ -705,6 +705,9 @@
+                 m_daemonGate.animatedApplyCommit = prevCommit;
+             });
+             const QSize committedBefore = trueOldFrame.toRect().size();
++            if (targetFrame.toRect().size() != committedBefore) {
++                capturePreResize(window);
++            }
+             const bool leavingPark = leavesScrollPark(window, geo);
+             if (targetFrame.toRect().size() == commandedRectOf(window).size()) {
+                 moveCarryingStaleAck(window, kw, targetFrame, commandStamp, m_daemonGate.commandStamps);
+@@ -717,6 +720,15 @@
+             }
+         }
+ 
++        // A pack that plays the drag of this window also plays its landing here.
++        if (heldDropTakes(window, targetFrame)) {
++            if (m_windowAnimator->hasAnimation(window)) {
++                m_windowAnimator->removeAnimation(window);
++            }
++            repaintSnapRegions(window, trueOldFrame, geo);
++            return;
++        }
++
+         // Per-window animation motion-cascade: rule → per-event motion node
+         // (incl. the `window.movement` "All") → global animator profile. A
+         // Timing Rule for this (windowClass, eventPath) wins; below it, the
+@@ -995,9 +1007,10 @@
+                     // vertex-only and samples no old frame, so an ungated request paid a full-window drawWindow
+                     // re-entry plus an RGBA8 allocation on every snap, tile and reflow to fill a texture nothing would
+                     // ever read. A cross-fade pack keeps its snapshot by declaring the uniform.
+-                    if (mt->cached->iOldWindowLoc >= 0 && !mt->oldSnapshot) {
++                    if (!mt->oldSnapshot && !takePreResize(*mt, window) && mt->cached->iOldWindowLoc >= 0) {
+                         mt->needsSnapshot = true;
+                     }
++                    requestBackdropPicture(window);
+                 }
+             }
+         } else {
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/window_lifecycle.cpp b/kwin-effect/plasmazoneseffect/window_lifecycle.cpp
+--- a/kwin-effect/plasmazoneseffect/window_lifecycle.cpp
++++ b/kwin-effect/plasmazoneseffect/window_lifecycle.cpp
+@@ -275,6 +275,9 @@
+     if (!w->isMinimized()) {
+         tryBeginShaderForEvent(w, PhosphorAnimation::ProfilePaths::WindowOpen, animationDurationMs(),
+                                /*reverse=*/false, /*holdCloseGrab=*/false, /*holdAddedGrab=*/true);
++        requestBackdropPicture(w);
++        // See slotWindowMinimizedChanged: an application that starts minimized.
++        w->setProperty("_plasmazones_opened_ms", ShaderInternal::shaderClockNowMs());
+     }
+ 
+     // Populate the daemon's WindowRegistry with this window's initial metadata.
+@@ -470,6 +473,7 @@
+     if (!parkedOffAllOutputs) {
+         tryBeginShaderForEvent(w, PhosphorAnimation::ProfilePaths::WindowClose, animationDurationMs(),
+                                /*reverse=*/true, /*holdCloseGrab=*/true);
++        requestBackdropPicture(w);
+         // Freeze the corpse's strip displacement BEFORE the removals below
+         // and before onWindowClosed's untrack funnel scrubs the tracked
+         // screen. The paint path cannot re-derive either term for a deleted
+@@ -786,14 +790,15 @@
+     // windowDeleted drops a dead window's key, so the key names a live window.
+     for (KWin::EffectWindow* w : now) {
+         if (RaiseDecisions::keyOf(w) == raise->key) {
+-            playFocusRaise(w, raise->covers);
++            playFocusRaise(w, *raise);
+             return;
+         }
+     }
+ }
+ 
+-void PlasmaZonesEffect::playFocusRaise(KWin::EffectWindow* raised, const QList<QRectF>& covers)
++void PlasmaZonesEffect::playFocusRaise(KWin::EffectWindow* raised, const RaiseDecisions::FocusRaise& raise)
+ {
++    const QList<QRectF>& covers = raise.covers;
+     // A fullscreen effect (Overview and the like) draws its own scene, and the
+     // raise it ends with is the window the user picked there. KWin's Slide
+     // Back skips the same case.
+@@ -838,8 +843,11 @@
+     ShaderTransition* const installed = m_shaderManager.findTransition(raised);
+     const bool freshLeg =
+         installed && installed->durationMs > 0 && !(priorGeneration && installed->generation == *priorGeneration);
+-    switch (
+-        RaiseDecisions::revealVerdict(m_focusedMode, freshLeg, installed && installed->surfaceExtent, covers.size())) {
++    // A pack that reads the covers itself does its own masking, so its extent
++    // does not matter.
++    const bool unmaskable =
++        installed && installed->surfaceExtent && !(installed->cached && installed->cached->iCoverCountLoc >= 0);
++    switch (RaiseDecisions::revealVerdict(m_focusedMode, freshLeg, unmaskable, covers.size())) {
+     case RaiseDecisions::RevealVerdict::WholeWindow:
+         return;
+     case RaiseDecisions::RevealVerdict::SurfaceExtent:
+@@ -853,6 +861,22 @@
+     // a retile).
+     installed->coverRects = RaiseDecisions::revealRects(raised->frameGeometry(), covers);
+     installed->coverMask = true;
++    // The covers still exist, now below this window, so the first paint of the
++    // leg can draw them. Bottom to top, and the same ones as in coverRects.
++    installed->coverWindows.clear();
++    installed->backdropAtPaint = false;
++    installed->coverPicture.reset();
++    installed->coverPictureTaken = false;
++    if (installed->cached && installed->cached->uCoverPictureLoc >= 0) {
++        const QList<RaiseDecisions::WindowKey> keys = raise.coverKeys.first(
++            std::min<qsizetype>(raise.coverKeys.size(), RaiseDecisions::MaxRevealCovers));
++        const auto stack = KWin::effects->stackingOrder();
++        for (KWin::EffectWindow* w : stack) {
++            if (w && keys.contains(RaiseDecisions::keyOf(w))) {
++                installed->coverWindows.append(w);
++            }
++        }
++    }
+     qCDebug(lcEffect) << "focused reveal:" << raised->windowClass() << "covers" << installed->coverRects.size();
+ }
+ 
+@@ -1094,7 +1118,7 @@
+         // its raise (FocusRaiseTracker::focused).
+         if (const std::optional<RaiseDecisions::FocusRaise> raise =
+                 m_raiseTracker.focused(RaiseDecisions::keyOf(w), raiseClockMs())) {
+-            playFocusRaise(w, raise->covers);
++            playFocusRaise(w, *raise);
+         }
+     } else if (focusChanged) {
+         const ShaderTransition* const live = m_shaderManager.findTransition(w);
+diff --color '--color=never' -ruN a/kwin-effect/plasmazoneseffect/window_moveresize_connections.cpp b/kwin-effect/plasmazoneseffect/window_moveresize_connections.cpp
+--- a/kwin-effect/plasmazoneseffect/window_moveresize_connections.cpp
++++ b/kwin-effect/plasmazoneseffect/window_moveresize_connections.cpp
+@@ -30,6 +30,15 @@
+ 
+ namespace GestureEndDecisions = PhosphorCompositor::GestureEndDecisions;
+ 
++namespace {
++/// How long a dropped window waits for the outcome of its drop before it lands.
++constexpr int kDropOutcomeMs = 250;
++/// The most that a landing takes.
++constexpr int kLandingMs = 1000;
++/// How long after its start a landing can still get another target.
++constexpr int kLandingRetargetMs = 110;
++}
++
+ void PlasmaZonesEffect::wireUserMoveResizeHandlers(KWin::EffectWindow* w)
+ {
+     // Detect drag start/end via KWin's per-window signals instead of polling.
+@@ -109,104 +118,7 @@
+         // tryBeginShaderForEvent silently no-ops if the user didn't assign a
+         // shader to the path.
+         if (window && !window->isUserResize()) {
+-            tryBeginShaderForEvent(window, PhosphorAnimation::ProfilePaths::WindowMove, animationDurationMs());
+-            // Genuine old-content capture for cross-fade legs: the drag
+-            // begins with the window ALIVE and its pre-drag content still
+-            // current, so a move pack that declares uOldWindow gets a real
+-            // decorated snapshot to fade FROM — matching the drag-snap morph
+-            // path — instead of leaning on the iHasOldWindow fallback (which
+-            // collapses the old side to the live content). The !oldSnapshot
+-            // guard preserves an existing capture on a retargeted transition,
+-            // mirroring window_geometry_apply; a failed capture clears needsSnapshot and
+-            // the shader-side fallback covers it.
+-            // `heldMove`, NOT liveness. window.movement.move is opt-in with no
+-            // default shader, so the stock config installs nothing here and
+-            // findTransition would hand back an unrelated leg — most reachably the
+-            // window.focus leg the click that began this drag installed moments ago.
+-            // Pinning THAT at progress 1, bumping its generation (killing its
+-            // teardown timer) and ramping it 1→0 on release plays the focus
+-            // animation backward after the drop; a maximize pack that declares
+-            // iFromRect would freeze the window at its pre-drag rect for the whole
+-            // drag. See ShaderTransition::heldMove.
+-            if (auto* st = m_shaderManager.findTransition(window); st && st->cached && st->heldMove) {
+-                if (st->cached->iOldWindowLoc >= 0 && !st->oldSnapshot) {
+-                    st->needsSnapshot = true;
+-                }
+-                // Anchor iFromRect at the grab frame for rect-driven packs.
+-                // Under the opt-in `move` class, only a pack declaring BOTH
+-                // move and geometry can reach this leg with iFromRect
+-                // declared (pure crossfade packs are refused by the
+-                // resolvedShaderAppliesToEvent gate, and wobble reads no
+-                // rects), but the anchor keeps such a hybrid correct:
+-                // unseeded, rect-driven packs derive their drawn rect from
+-                // iFromRect unconditionally, so the first `durationMs` of the
+-                // drag would play mix(0-rect, live, t) — the window sweeping
+-                // in from the screen origin. Seeded at the grab, the ramp is
+-                // a short catch-up ease toward the live frame and the pinned
+-                // tail (progress held at 1) draws the live rect exactly as
+-                // before. The !isValid guard preserves a retargeted
+-                // transition's original anchor.
+-                if (st->cached->iFromRectLoc >= 0 && !st->fromGeometry.isValid()) {
+-                    st->fromGeometry = window->frameGeometry();
+-                }
+-                // Re-grab during a release leg: resume from the current
+-                // (descending) progress rather than snapping back to pinned-1.
+-                // Freeze the accrued down-ramp and hand it to the decaying
+-                // re-grab offset, which paintWindow subtracts from the painted
+-                // progress and ramps to 0 over durationMs. startTimeMs is left
+-                // ALONE on purpose — rewinding it cannot reconstruct the
+-                // resumed value once iTime is curve-eased, and does nothing at
+-                // all for a stateful spring. See ShaderTransition::regrabStartMs.
+-                // A fresh grab (releaseStartMs still -1) skips this and keeps
+-                // its normal ramp.
+-                if (st->releaseStartMs >= 0 && st->durationMs > 0) {
+-                    const qint64 nowMs = ShaderInternal::shaderClockNowMs();
+-                    const qreal downP = qMax<qreal>(0.0, qreal(nowMs - st->releaseStartMs) / qreal(st->durationMs));
+-                    st->regrabDownOffset = qMin<qreal>(1.0, downP);
+-                    st->regrabStartMs = nowMs;
+-                    st->releaseStartMs = -1;
+-                }
+-                // HELD transition: the drag is open-ended, so the shader
+-                // stays active (progress clamped at 1) until the release
+-                // handler below schedules the settle-tail teardown; the
+-                // duration timer stands down for held transitions. The
+-                // grab origin anchors iMoveOffset, and the velocity spring
+-                // integrates from here (see the paint pipeline).
+-                st->holdUntilRelease = true;
+-                // Fresh epoch for the (re-)hold: a re-grab inside the prior
+-                // drag's settle window rides the same-effect short-circuit
+-                // (beginShaderTransition installs nothing new), so the prior
+-                // release's tail / safety-cap timer still carries this
+-                // transition's generation and would fire mid-drag, killing
+-                // the shader for the rest of the new drag. Bumping here
+-                // invalidates it. For a fresh install the bump is harmless:
+-                // the just-scheduled duration timer stands down on the hold
+-                // flag anyway, and every later consumer captures the live
+-                // generation at its own schedule time.
+-                st->generation = ++m_shaderManager.m_shaderTransitionGenerationCounter;
+-                st->grabOrigin = window->frameGeometry().topLeft();
+-                st->lastMovePos = st->grabOrigin;
+-                st->lastMoveSampleMs = -1;
+-                // Seed the generic soft-body lattice (iMoveMesh) so a
+-                // mesh-consuming pack (wobble, ...) gets neighbor-coupled
+-                // physics from the first frame. The grip is the node
+-                // nearest the cursor at grab; physics constants are the leg's
+-                // meshParams, KWin wobblywindows' default preset (pset[0])
+-                // unless the pack overrides them (beginShaderTransition). A
+-                // re-grab while the previous release is still ringing out
+-                // (this leg kept by the same-effect short-circuit) keeps the
+-                // deformation and moves only the grip; seeding it flat jumped
+-                // the sheet to a flat rect on the re-grab frame.
+-                if (st->cached->iMoveMeshLoc >= 0 && KWin::effects) {
+-                    if (st->meshSim.initialized && !st->meshSim.settled) {
+-                        ShaderInternal::regripMeshSim(st->meshSim, window->frameGeometry(), KWin::effects->cursorPos(),
+-                                                      st->meshParams);
+-                    } else {
+-                        ShaderInternal::initMeshSim(st->meshSim, window->frameGeometry(), KWin::effects->cursorPos(),
+-                                                    st->meshParams);
+-                    }
+-                }
+-            }
++            beginHeldMove(window);
+         }
+     });
+     // The one step handler: a resize of a column that the strip centers moves
+@@ -233,7 +145,20 @@
+             // flag the old drag-start bug wrongly set on an unrelated leg.
+             if (auto* st = m_shaderManager.findTransition(window); st && st->heldMove && st->holdUntilRelease) {
+                 QPointer<KWin::EffectWindow> safeWindow(window);
+-                if (st->meshSim.initialized) {
++                if (st->cached && st->cached->iDragLoc >= 0) {
++                    // The pack plays the landing too. It starts when the outcome of the
++                    // drop is known (drainMoveTail), so that it goes to the right place,
++                    // or without it when the answer takes too long.
++                    if (!st->dropped) {
++                        st->dropped = true;
++                        QTimer::singleShot(kDropOutcomeMs, this, [this, safeWindow, generation = st->generation]() {
++                            const auto* live = safeWindow ? m_shaderManager.findTransition(safeWindow) : nullptr;
++                            if (live && live->generation == generation) {
++                                landHeldMove(safeWindow);
++                            }
++                        });
++                    }
++                } else if (st->meshSim.initialized) {
+                     // Soft-body lattice: hand teardown to the settle gate.
+                     // Clearing holdUntilRelease drops the transition into
+                     // "active while the lattice still has energy" mode (see
+@@ -390,6 +315,152 @@
+     });
+ }
+ 
++void PlasmaZonesEffect::beginHeldMove(KWin::EffectWindow* window)
++{
++    tryBeginShaderForEvent(window, PhosphorAnimation::ProfilePaths::WindowMove, animationDurationMs());
++    // Genuine old-content capture for cross-fade legs: the drag
++    // begins with the window ALIVE and its pre-drag content still
++    // current, so a move pack that declares uOldWindow gets a real
++    // decorated snapshot to fade FROM — matching the drag-snap morph
++    // path — instead of leaning on the iHasOldWindow fallback (which
++    // collapses the old side to the live content). The !oldSnapshot
++    // guard preserves an existing capture on a retargeted transition,
++    // mirroring window_geometry_apply; a failed capture clears needsSnapshot and
++    // the shader-side fallback covers it.
++    // `heldMove`, NOT liveness. window.movement.move is opt-in with no
++    // default shader, so the stock config installs nothing here and
++    // findTransition would hand back an unrelated leg — most reachably the
++    // window.focus leg the click that began this drag installed moments ago.
++    // Pinning THAT at progress 1, bumping its generation (killing its
++    // teardown timer) and ramping it 1→0 on release plays the focus
++    // animation backward after the drop; a maximize pack that declares
++    // iFromRect would freeze the window at its pre-drag rect for the whole
++    // drag. See ShaderTransition::heldMove.
++    if (auto* st = m_shaderManager.findTransition(window); st && st->cached && st->heldMove) {
++        if (st->cached->iOldWindowLoc >= 0 && st->cached->iOldFrameRectLoc < 0 && !st->oldSnapshot) {
++            st->needsSnapshot = true;
++        }
++        // Anchor iFromRect at the grab frame for rect-driven packs.
++        // Under the opt-in `move` class, only a pack declaring BOTH
++        // move and geometry can reach this leg with iFromRect
++        // declared (pure crossfade packs are refused by the
++        // resolvedShaderAppliesToEvent gate, and wobble reads no
++        // rects), but the anchor keeps such a hybrid correct:
++        // unseeded, rect-driven packs derive their drawn rect from
++        // iFromRect unconditionally, so the first `durationMs` of the
++        // drag would play mix(0-rect, live, t) — the window sweeping
++        // in from the screen origin. Seeded at the grab, the ramp is
++        // a short catch-up ease toward the live frame and the pinned
++        // tail (progress held at 1) draws the live rect exactly as
++        // before. The !isValid guard preserves a retargeted
++        // transition's original anchor.
++        if (st->cached->iFromRectLoc >= 0 && !st->fromGeometry.isValid()) {
++            st->fromGeometry = window->frameGeometry();
++        }
++        // Re-grab during a release leg: resume from the current
++        // (descending) progress rather than snapping back to pinned-1.
++        // Freeze the accrued down-ramp and hand it to the decaying
++        // re-grab offset, which paintWindow subtracts from the painted
++        // progress and ramps to 0 over durationMs. startTimeMs is left
++        // ALONE on purpose — rewinding it cannot reconstruct the
++        // resumed value once iTime is curve-eased, and does nothing at
++        // all for a stateful spring. See ShaderTransition::regrabStartMs.
++        // A fresh grab (releaseStartMs still -1) skips this and keeps
++        // its normal ramp.
++        if (st->releaseStartMs >= 0 && st->durationMs > 0) {
++            const qint64 nowMs = ShaderInternal::shaderClockNowMs();
++            const qreal downP = qMax<qreal>(0.0, qreal(nowMs - st->releaseStartMs) / qreal(st->durationMs));
++            st->regrabDownOffset = qMin<qreal>(1.0, downP);
++            st->regrabStartMs = nowMs;
++            st->releaseStartMs = -1;
++        }
++        // HELD transition: the drag is open-ended, so the shader
++        // stays active (progress clamped at 1) until the release
++        // handler below schedules the settle-tail teardown; the
++        // duration timer stands down for held transitions. The
++        // grab origin anchors iMoveOffset, and the velocity spring
++        // integrates from here (see the paint pipeline).
++        st->holdUntilRelease = true;
++        st->liftStartMs = ShaderInternal::shaderClockNowMs();
++        st->dropped = false;
++        {
++            const QRectF frame = window->frameGeometry();
++            const QPointF at = KWin::effects ? KWin::effects->cursorPos() : frame.center();
++            st->dragGrip = QPointF(qBound(0.0, (at.x() - frame.x()) / qMax(frame.width(), 1.0), 1.0),
++                                   qBound(0.0, (at.y() - frame.y()) / qMax(frame.height(), 1.0), 1.0));
++            st->dropFrom = st->dropTo = frame;
++        }
++        // Fresh epoch for the (re-)hold: a re-grab inside the prior
++        // drag's settle window rides the same-effect short-circuit
++        // (beginShaderTransition installs nothing new), so the prior
++        // release's tail / safety-cap timer still carries this
++        // transition's generation and would fire mid-drag, killing
++        // the shader for the rest of the new drag. Bumping here
++        // invalidates it. For a fresh install the bump is harmless:
++        // the just-scheduled duration timer stands down on the hold
++        // flag anyway, and every later consumer captures the live
++        // generation at its own schedule time.
++        st->generation = ++m_shaderManager.m_shaderTransitionGenerationCounter;
++        st->grabOrigin = window->frameGeometry().topLeft();
++        st->lastMovePos = st->grabOrigin;
++        st->lastMoveSampleMs = -1;
++        // Seed the generic soft-body lattice (iMoveMesh) so a
++        // mesh-consuming pack (wobble, ...) gets neighbor-coupled
++        // physics from the first frame. The grip is the node
++        // nearest the cursor at grab; physics constants are the leg's
++        // meshParams, KWin wobblywindows' default preset (pset[0])
++        // unless the pack overrides them (beginShaderTransition). A
++        // re-grab while the previous release is still ringing out
++        // (this leg kept by the same-effect short-circuit) keeps the
++        // deformation and moves only the grip; seeding it flat jumped
++        // the sheet to a flat rect on the re-grab frame.
++        if (st->cached->iMoveMeshLoc >= 0 && KWin::effects) {
++            if (st->meshSim.initialized && !st->meshSim.settled) {
++                ShaderInternal::regripMeshSim(st->meshSim, window->frameGeometry(), KWin::effects->cursorPos(),
++                                              st->meshParams);
++            } else {
++                ShaderInternal::initMeshSim(st->meshSim, window->frameGeometry(), KWin::effects->cursorPos(),
++                                            st->meshParams);
++            }
++        }
++    }
++}
++
++void PlasmaZonesEffect::landHeldMove(KWin::EffectWindow* window)
++{
++    ShaderTransition* const st = window ? m_shaderManager.findTransition(window) : nullptr;
++    if (!st || !st->heldMove || !st->dropped || st->releaseStartMs >= 0) {
++        return;
++    }
++    // What KWin was asked for, and not the frame: a client can take a while to answer.
++    const KWin::Window* const kw = window->window();
++    st->dropTo = kw ? QRectF(kw->moveResizeGeometry()) : QRectF(window->frameGeometry());
++    st->releaseStartMs = ShaderInternal::shaderClockNowMs();
++    QTimer::singleShot(
++        qMax(1, qMin(st->durationMs, kLandingMs)), this,
++        [this, safeWindow = QPointer<KWin::EffectWindow>(window), generation = st->generation]() {
++            const auto* live = safeWindow ? m_shaderManager.findTransition(safeWindow) : nullptr;
++            if (live && live->generation == generation && live->releaseStartMs >= 0) {
++                endShaderTransition(safeWindow);
++            }
++        });
++}
++
++bool PlasmaZonesEffect::heldDropTakes(KWin::EffectWindow* window, const QRectF& target)
++{
++    ShaderTransition* const st = window ? m_shaderManager.findTransition(window) : nullptr;
++    if (!st || !st->heldMove || !st->cached || st->cached->iDragLoc < 0) {
++        return false;
++    }
++    // Later than this, the window has landed, and the placement is a new event.
++    if (st->releaseStartMs >= 0 && ShaderInternal::shaderClockNowMs() - st->releaseStartMs > kLandingRetargetMs) {
++        endShaderTransition(window);
++        return false;
++    }
++    st->dropTo = target;
++    return true;
++}
++
+ void PlasmaZonesEffect::armResizeAckWatch(KWin::EffectWindow* w)
+ {
+     const QPointer<KWin::EffectWindow> safeW = w;
+@@ -438,6 +509,7 @@
+     if (!w || w->isDeleted()) {
+         return;
+     }
++    landHeldMove(w);
+     // A Monocle maximize KWin dropped for a move no drop answered (F775).
+     m_tilingHandler->settleMonocleUnmaximizeAfterGesture(w, /*outcomePlacedIt=*/false);
+     // The crossing arms wrote no stamp while the tail was held, so the stamp
