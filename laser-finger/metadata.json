@@ -3,7 +3,7 @@
     "name": "Laser Finger",
     "description": "A beam cuts the covering window where it hangs over an edge of this window, or cuts a hole in it. The piece falls away, and the molten edge cools. Inspired by the novel The Forever War by Joe Haldeman.",
     "author": "Evan Hawman",
-    "version": "0.10",
+    "version": "0.11",
     "category": "Physics",
     "appliesTo": [
         "appearance",

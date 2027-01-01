@@ -17,8 +17,9 @@
 //   - When this window opens or comes back below other windows, the beam cuts it free.
 //   - When a part of this window comes to the bare desktop, the window slams into place first,
 //     with hot edges. It does that behind the other windows, which do not move.
-//   - On a maximize, a restore or a snap, the beam cuts out what was on the screen, with
-//     the window in its old place.
+//   - On a restore, the beam cuts up the large window, and this one slams into place while
+//     the pieces fall. On a snap, the beam cuts out the window in its old place.
+//   - On a maximize, nothing is cut. The large window slams down on the small one.
 //
 // A piece falls in one of several ways, at random. It tips over, hangs on the last bit that
 // was cut, slides down the cut, or spins.
@@ -513,13 +514,20 @@ vec4 inFront(vec2 px, vec4 f, vec2 mid, float scale, float solid, float heat, fl
 
     // Sparks burst out from under all four edges.
     light = vec3(0.0);
-    if (force > 0.0 && after > 0.0 && after < 0.34 && outOf(px, f) >= 0.0) {
+    float beside = outOf(px, f);
+    if (force > 0.0 && after > 0.0 && after < 0.34 && beside > -260.0) {
         float around = 2.0 * (size.x + size.y);
         vec2 center = 0.5 * (f.xy + f.zw);
         for (int k = 0; k < 44; ++k) {
             float id = float(k);
             vec2 from = onEdge(f, (id + hash12(vec2(id, 4.0))) / 44.0 * around);
             vec2 away = normalize((from - center) / size) * mix(120.0, 330.0, hash12(vec2(id, 8.0)));
+            vec2 room = min(from, iResolution.xy - from);
+            bool inward = min(room.x, room.y) < 60.0; // at the edge of the screen, they fly in
+            if (inward != (beside < 0.0)) {
+                continue;
+            }
+            away *= inward ? -1.0 : 1.0;
             light += vec3(1.0, 0.68, 0.30) * 1.5 * force * p_sparks * spark(px, from, id, after / mix(0.16, 0.32, hash12(vec2(id, 6.0))), away);
         }
     }
@@ -529,21 +537,22 @@ vec4 inFront(vec2 px, vec4 f, vec2 mid, float scale, float solid, float heat, fl
 // This window comes from in front of the screen, and slams into place. x is 0 to 1 until the
 // hit, faster and faster, and after is the time since the hit, in parts of kSlam.
 const float kSlam = 0.85; // seconds
+const float kFly = 0.24; // seconds from the first sight of it to the hit
 vec4 slam(vec2 px, float x, float after, out vec3 light)
 {
     return inFront(px, vec4(frameLo(), frameHi()), 0.5 * (frameLo() + frameHi()), mix(1.95, 1.0, x * x * (0.25 + 0.75 * x)),
                    smoothstep(0.0, 0.62, x), 0.95 * exp(-after / 0.17), x < 1.0 ? -1.0 : after, 1.0, light);
 }
 
-// The same with no other window in the way, where nothing has to be cut.
-vec4 slams(vec2 px, float t)
+// The same where nothing has to be cut. below is what was there until the hit.
+vec4 slams(vec2 px, float t, vec4 below)
 {
     t = played(t, kSlam);
     const float hit = 0.32;
     vec3 light;
     vec4 c = slam(px, min(t / hit, 1.0), max(t - hit, 0.0), light);
     float solid = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
-    return vec4(clampLight(c.rgb + light), c.a + solid * (1.0 - c.a));
+    return over(vec4(clampLight(c.rgb + light), c.a + solid * (1.0 - c.a)), below * (1.0 - step(hit, t)));
 }
 
 // Where the window was some seconds ago, from where it is now.
@@ -635,8 +644,13 @@ vec4 pTransition(vec2 uv, float t)
     }
     bool framed = inFrame(px);
     if (kind == kAppears) {
-        return slams(px, t);
+        return slams(px, t, vec4(0.0));
     }
+    vec4 place = vec4(frameLo(), frameHi());
+    if (kind == kResizes && holds(place, oldRect())) { // it grows, as on a maximize
+        return slams(px, t, oldWinAt(px));
+    }
+    bool shrinks = kind == kResizes && holds(oldRect(), place); // as on a restore
     int covers = pieceCount(kind);
     findParts(kind, covers);
     int shown = 0; // pieces that can be seen
@@ -691,6 +705,7 @@ vec4 pTransition(vec2 uv, float t)
     float cutting = clamp(path / kBeam, 0.11, 0.42 + 0.14 * float(shown - 1));
     float falling = clamp(1.12 * sqrt(2.0 * deepest / kGravity), 0.34, 0.80);
     float need = max(landing + cutting + falling, lands ? 0.62 : 0.0);
+    need = shrinks ? max(need, cutting + kFly + 0.34) : need;
     if (drag) { // the window comes up when the pieces are gone
         float leg = iLegSeconds > 0.0 ? iLegSeconds : 1.0;
         float held = iDrag.x - max(kEnd * leg / max(leg * max(p_speed, 0.1) / need, 1.0) - iDragBegan, 0.0);
@@ -703,7 +718,7 @@ vec4 pTransition(vec2 uv, float t)
         return kind == kLeaves ? vec4(0.0) : window;
     }
     gStart = landing / need;
-    gHit = 0.24 / need;
+    gHit = kFly / need;
     gCut = (landing + cutting) / need;
     float all = gCut - gStart;
     float drop = clamp((t - gCut) / (kEnd - gCut), 0.0, 1.0); // of the last piece
@@ -715,6 +730,8 @@ vec4 pTransition(vec2 uv, float t)
     vec4 c = framed || open ? window : window * smoothstep(0.70, 1.0, t);
     if (kind == kLeaves) { // its shadow goes as it falls
         c = framed ? vec4(0.0) : window * (1.0 - smoothstep(0.0, 0.12, drop));
+    } else if (shrinks) { // it comes later, in front of the pieces
+        c = vec4(0.0);
     } else if (kind == kResizes && !framed) { // and so does that of the old one
         c = over(c, oldWinAt(px) * (1.0 - smoothstep(0.0, 0.12, drop)));
     }
@@ -901,6 +918,12 @@ vec4 pTransition(vec2 uv, float t)
             float born = (float(k) + hash12(vec2(id, 4.0))) / 20.0;
             light += vec3(1.0, 0.68, 0.30) * 1.4 * p_sparks * spark(px, cutPoint(cuts, n, born * len), id, (t - from0 - born * spent) / 0.17, vec2(0.0));
         }
+    }
+    if (shrinks && t > gCut) { // it slams in while the pieces fall
+        vec3 burst;
+        vec4 w = slam(px, min((t - gCut) * need / kFly, 1.0), max((t - gCut) * need - kFly, 0.0) / kSlam, burst);
+        c = over(w, c);
+        light = light * (1.0 - w.a) + burst;
     }
     // Where nothing is drawn yet, the light needs alpha of its own. A host can
     // drop color without alpha.
