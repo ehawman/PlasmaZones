@@ -489,6 +489,10 @@ void PlasmaZonesEffect::initTimers()
     m_animationRulesRefreshDebounce.setInterval(50);
     connect(&m_animationRulesRefreshDebounce, &QTimer::timeout, this, &PlasmaZonesEffect::loadRuleAnimationsFromDbus);
     connect(&m_animationRulesRefreshDebounce, &QTimer::timeout, this, &PlasmaZonesEffect::refreshRestoreCache);
+
+    m_preResizeSnapshotSweep.setSingleShot(true);
+    m_preResizeSnapshotSweep.setInterval(PreResizeSnapshotMaxAgeMs);
+    connect(&m_preResizeSnapshotSweep, &QTimer::timeout, this, &PlasmaZonesEffect::sweepPreResizeSnapshots);
 }
 
 void PlasmaZonesEffect::connectWindowAndScreenSignals()

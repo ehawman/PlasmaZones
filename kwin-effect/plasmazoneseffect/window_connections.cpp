@@ -141,14 +141,20 @@ void PlasmaZonesEffect::setupWindowConnections(KWin::EffectWindow* w)
     // before the edge we act on. Erased on windowDeleted alongside
     // m_lastFullyMaximized.
     connect(w, &KWin::EffectWindow::windowMaximizedStateAboutToChange, this,
-            [this](KWin::EffectWindow* window, bool, bool) {
+            [this](KWin::EffectWindow* window, bool horizontal, bool vertical) {
                 // isDeleted() as well as null: a departure rect captured for a
                 // corpse anchors nothing (no morph is owed for a window that is
                 // going away) and the entry would just wait for the
                 // windowDeleted sweep.
                 if (window && !window->isDeleted()) {
                     m_shaderManager.m_preMaximizeFrame.insert(window, window->frameGeometry());
-                    capturePreResize(window);
+                    // The morph plays only into and out of full maximize, on these two events.
+                    const bool toMaximized = horizontal && vertical;
+                    if (toMaximized != m_shaderManager.m_lastFullyMaximized.value(window, false)) {
+                        capturePreResize(window,
+                                         toMaximized ? PhosphorAnimation::ProfilePaths::WindowPlaceIn
+                                                     : PhosphorAnimation::ProfilePaths::WindowPlaceOut);
+                    }
                 }
             });
 

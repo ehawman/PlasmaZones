@@ -491,10 +491,59 @@ void PlasmaZonesEffect::captureOldWindowSnapshot(ShaderTransition& transition, K
     transition.needsSnapshot = false;
 }
 
-void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window)
+bool PlasmaZonesEffect::geometryPackSamplesOldWindow(KWin::EffectWindow* window, const QString& profilePath,
+                                                     const PhosphorRules::WindowQuery* query) const
+{
+    // The cascade of tryBeginShaderForEvent and applyWindowGeometry: rule, then tree. The result
+    // is for this window and this event. Two events, or two windows, can have different packs.
+    std::optional<PhosphorRules::WindowQuery> built;
+    if (!shouldAnimateWindow(window, &built)) {
+        return false;
+    }
+    const bool noRules = m_shaderManager.animationRuleSet().isEmpty();
+    if (!noRules && !query && !built) {
+        built = ruleQuery(window);
+    }
+    const PhosphorRules::WindowQuery none;
+    const PhosphorRules::WindowQuery& input = noRules ? none : (query ? *query : *built);
+    const QString effectId =
+        PlasmaZones::resolveAnimationShaderProfile(m_shaderManager.animationRuleEvaluator(),
+                                                   m_shaderManager.profileTree(), m_shaderManager.presetRegistry(),
+                                                   noRules ? QString() : getWindowId(window), input, profilePath)
+            .profile.effectiveEffectId();
+    // Empty is None, or the built-in default of a placement (window-morph), which has no old content.
+    if (effectId.isEmpty() || !resolvedShaderAppliesToEvent(effectId, profilePath)) {
+        return false;
+    }
+    const auto it = m_shaderManager.m_shaderCache.find(effectId);
+    if (it == m_shaderManager.m_shaderCache.end()) {
+        return true;
+    }
+    return it->second.shader && it->second.iFromRectLoc >= 0 && it->second.iOldWindowLoc >= 0;
+}
+
+void PlasmaZonesEffect::sweepPreResizeSnapshots()
+{
+    if (m_preResizeSnapshots.empty() || !ensureGlContextCurrent()) {
+        return;
+    }
+    const qint64 now = ShaderInternal::shaderClockNowMs();
+    const auto released = std::erase_if(m_preResizeSnapshots, [now](const auto& entry) {
+        return now - entry.second.takenAtMs >= PreResizeSnapshotMaxAgeMs;
+    });
+    if (released > 0) {
+        qCDebug(lcEffect) << "Released unused old content of windows:" << released;
+    }
+    if (!m_preResizeSnapshots.empty()) {
+        m_preResizeSnapshotSweep.start();
+    }
+}
+
+void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window, const QString& profilePath,
+                                         const PhosphorRules::WindowQuery* query)
 {
     if (!window || window->isDeleted() || window->isMinimized() || m_capturingSnapshot
-        || !m_geometryPackSamplesOldWindow.value_or(true) || !m_windowAnimator->isEnabled()) {
+        || !m_windowAnimator->isEnabled()) {
         return;
     }
     const qint64 now = ShaderInternal::shaderClockNowMs();
@@ -507,14 +556,10 @@ void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window)
     }
     const QRectF rect = surfaceWindowRect(window);
     const QRectF frame = window->frameGeometry();
-    if (rect.isEmpty() || frame.isEmpty() || !ensureGlContextCurrent()) {
+    if (rect.isEmpty() || frame.isEmpty() || !geometryPackSamplesOldWindow(window, profilePath, query)
+        || !ensureGlContextCurrent()) {
         return;
     }
-    // Drop the snapshots whose leg did not come.
-    constexpr qint64 UnusedMs = 5000;
-    std::erase_if(m_preResizeSnapshots, [now](const auto& entry) {
-        return now - entry.second.takenAtMs > UnusedMs;
-    });
     // The capture runs on a leg of its own, so the snapshot of a leg that is
     // running stays. The window is still at its old frame, so the decorated
     // composite, when there is one, maps onto the snapshot as it is.
@@ -530,28 +575,39 @@ void PlasmaZonesEffect::capturePreResize(KWin::EffectWindow* window)
     snapshot.anchorRect = ShaderInternal::computeTextureSubRect(frame, rect);
     snapshot.takenAtMs = now;
     m_preResizeSnapshots.insert_or_assign(window, std::move(snapshot));
+    if (!m_preResizeSnapshotSweep.isActive()) {
+        m_preResizeSnapshotSweep.start();
+    }
+    qCDebug(lcEffect) << "Captured the old content of" << getWindowId(window) << "before a resize for" << profilePath;
 }
 
 void PlasmaZonesEffect::requestOldContent(ShaderTransition& transition, KWin::EffectWindow* window)
 {
     const bool wanted = transition.cached && transition.cached->iOldWindowLoc >= 0;
-    m_geometryPackSamplesOldWindow = wanted;
     const auto it = m_preResizeSnapshots.find(window);
     if (it != m_preResizeSnapshots.end() && ensureGlContextCurrent()) {
         PreResizeSnapshot snapshot = std::move(it->second);
         m_preResizeSnapshots.erase(it);
+        // An old snapshot is from a change whose leg did not come, and the
+        // content can be different now.
+        const bool fresh = ShaderInternal::shaderClockNowMs() - snapshot.takenAtMs <= PreResizeSnapshotMaxAgeMs;
         // A leg that replaces a running one departs from the rect that the other
         // one drew, which is not the size of this snapshot.
         const QSizeF off = snapshot.frameSize - transition.fromGeometry.size();
         const bool sameSize = qAbs(off.width()) < 2.0 && qAbs(off.height()) < 2.0;
-        if (wanted && sameSize && !transition.oldSnapshot) {
+        if (wanted && fresh && sameSize && !transition.oldSnapshot) {
             transition.oldSnapshot = std::move(snapshot.texture);
             transition.oldAnchorRect = snapshot.anchorRect;
         }
     }
-    if (wanted && !transition.oldSnapshot) {
+    if (!wanted) {
+        return;
+    }
+    if (!transition.oldSnapshot) {
         transition.needsSnapshot = true;
     }
+    qCDebug(lcEffect) << "Old content of" << getWindowId(window)
+                      << "is from:" << (transition.needsSnapshot ? "first paint" : "before the resize");
 }
 
 void PlasmaZonesEffect::seedTabSwapSnapshot(ShaderTransition& transition, KWin::EffectWindow* src,
