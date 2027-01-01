@@ -229,6 +229,7 @@ fmaximize-daemon-restart-monocle fmaximize-daemon-restart.sh 1 - PZ_FOWN_MODE=mo
 fown-fullscreen-snap fown-fullscreen.sh 1 - PZ_FOWN_MODE=snap
 fown-fullscreen-tile fown-fullscreen.sh 1 - PZ_FOWN_MODE=tile
 fown-fullscreen-scroll fown-fullscreen.sh 1 - PZ_FOWN_MODE=scroll
+fold-content-per-event fold-content-per-event.sh 1 -
 fown-maximize-snap fown-maximize.sh 1 - PZ_FOWN_MODE=snap
 fown-maximize-tile fown-maximize.sh 1 - PZ_FOWN_MODE=tile
 fown-maximize-scroll fown-maximize.sh 1 - PZ_FOWN_MODE=scroll

@@ -710,7 +710,7 @@ void PlasmaZonesEffect::applyWindowGeometry(KWin::EffectWindow* window, const QR
             });
             const QSize committedBefore = trueOldFrame.toRect().size();
             if (targetFrame.toRect().size() != committedBefore) {
-                capturePreResize(window);
+                capturePreResize(window, profilePath, sharedQuery ? &*sharedQuery : nullptr);
             }
             const bool leavingPark = leavesScrollPark(window, geo);
             if (targetFrame.toRect().size() == commandedRectOf(window).size()) {

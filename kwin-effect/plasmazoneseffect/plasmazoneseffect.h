@@ -295,12 +295,22 @@ protected:
         qint64 takenAtMs = 0;
     };
     std::unordered_map<KWin::EffectWindow*, PreResizeSnapshot> m_preResizeSnapshots;
-    /// Whether the last geometry leg had a pack that samples uOldWindow. Empty
-    /// before the first leg. When it did not, capturePreResize does nothing.
-    std::optional<bool> m_geometryPackSamplesOldWindow;
-    void capturePreResize(KWin::EffectWindow* window);
+    /// How long a leg can use such a snapshot. Longer than the wait of a pending
+    /// maximize morph for its new size, which starts after the snapshot.
+    static constexpr qint64 PreResizeSnapshotMaxAgeMs = 2000;
+    /// Releases the snapshots whose leg did not come.
+    QTimer m_preResizeSnapshotSweep;
+    void sweepPreResizeSnapshots();
+    /// Takes the snapshot when the pack that @p window plays on @p profilePath
+    /// reads it. @p query is the rule query of the leg, when the caller has one.
+    void capturePreResize(KWin::EffectWindow* window, const QString& profilePath,
+                          const PhosphorRules::WindowQuery* query = nullptr);
+    /// Whether the pack that @p window plays on @p profilePath morphs the frame and
+    /// samples uOldWindow. True for a pack that is not compiled yet, which is not known.
+    bool geometryPackSamplesOldWindow(KWin::EffectWindow* window, const QString& profilePath,
+                                      const PhosphorRules::WindowQuery* query) const;
     /// Gives a fresh geometry leg its old content: the snapshot from before the
-    /// resize when there is one, else a request for the first-paint capture.
+    /// resize when there is a fresh one, else a request for the first-paint capture.
     void requestOldContent(ShaderTransition& transition, KWin::EffectWindow* window);
     /// Install-time snapshot for the scrolling tab swap: blits the outgoing
     /// tab's decorated composite while it is still the PRE-SWITCH fold (the
