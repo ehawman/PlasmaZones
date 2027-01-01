@@ -506,11 +506,13 @@ bool PlasmaZonesEffect::geometryPackSamplesOldWindow(KWin::EffectWindow* window,
     }
     const PhosphorRules::WindowQuery none;
     const PhosphorRules::WindowQuery& input = noRules ? none : (query ? *query : *built);
-    const QString effectId =
-        PlasmaZones::resolveAnimationShaderProfile(m_shaderManager.animationRuleEvaluator(),
-                                                   m_shaderManager.profileTree(), m_shaderManager.presetRegistry(),
-                                                   noRules ? QString() : getWindowId(window), input, profilePath)
-            .profile.effectiveEffectId();
+    // A query that is built here is from before the change, for example from before the maximize.
+    // An empty id keeps its result out of the cache of the rules, which the leg reads after it.
+    const QString cacheId = (noRules || !query) ? QString() : getWindowId(window);
+    const QString effectId = PlasmaZones::resolveAnimationShaderProfile(
+                                 m_shaderManager.animationRuleEvaluator(), m_shaderManager.profileTree(),
+                                 m_shaderManager.presetRegistry(), cacheId, input, profilePath)
+                                 .profile.effectiveEffectId();
     // Empty is None, or the built-in default of a placement (window-morph), which has no old content.
     if (effectId.isEmpty() || !resolvedShaderAppliesToEvent(effectId, profilePath)) {
         return false;
@@ -519,7 +521,10 @@ bool PlasmaZonesEffect::geometryPackSamplesOldWindow(KWin::EffectWindow* window,
     if (it == m_shaderManager.m_shaderCache.end()) {
         return true;
     }
-    return it->second.shader && it->second.iFromRectLoc >= 0 && it->second.iOldWindowLoc >= 0;
+    // Without iOldAnchorRectInTexture, a pack places the old content with the rect of the new canvas.
+    // That is wrong for a snapshot of the old size, so such a pack keeps the capture at the first paint.
+    return it->second.shader && it->second.iFromRectLoc >= 0 && it->second.iOldWindowLoc >= 0
+        && it->second.iOldAnchorRectInTextureLoc >= 0;
 }
 
 void PlasmaZonesEffect::sweepPreResizeSnapshots()
@@ -595,7 +600,9 @@ void PlasmaZonesEffect::requestOldContent(ShaderTransition& transition, KWin::Ef
         // one drew, which is not the size of this snapshot.
         const QSizeF off = snapshot.frameSize - transition.fromGeometry.size();
         const bool sameSize = qAbs(off.width()) < 2.0 && qAbs(off.height()) < 2.0;
-        if (wanted && fresh && sameSize && !transition.oldSnapshot) {
+        // A pack that was not compiled at the capture can turn out not to read the rect of the snapshot.
+        const bool placed = wanted && transition.cached->iOldAnchorRectInTextureLoc >= 0;
+        if (placed && fresh && sameSize && !transition.oldSnapshot) {
             transition.oldSnapshot = std::move(snapshot.texture);
             transition.oldAnchorRect = snapshot.anchorRect;
         }

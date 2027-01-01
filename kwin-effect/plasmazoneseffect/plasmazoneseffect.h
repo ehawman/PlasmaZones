@@ -306,7 +306,8 @@ protected:
     void capturePreResize(KWin::EffectWindow* window, const QString& profilePath,
                           const PhosphorRules::WindowQuery* query = nullptr);
     /// Whether the pack that @p window plays on @p profilePath morphs the frame and
-    /// samples uOldWindow. True for a pack that is not compiled yet, which is not known.
+    /// samples uOldWindow through iOldAnchorRectInTexture. True for a pack that is not
+    /// compiled yet, which is not known.
     bool geometryPackSamplesOldWindow(KWin::EffectWindow* window, const QString& profilePath,
                                       const PhosphorRules::WindowQuery* query) const;
     /// Gives a fresh geometry leg its old content: the snapshot from before the
