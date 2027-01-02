@@ -11,7 +11,7 @@ pkgname=plasmazones
 # pkgver/pkgrel are placeholders; CI rewrites them against the release tag
 # before publishing. See update-aur.sh in this directory.
 pkgver=3.7.0
-pkgrel=1.3
+pkgrel=1.4
 pkgdesc='Window snapping, tiling and scrolling for KDE Plasma (unofficial preview with Laser Finger)'
 arch=('x86_64')
 url='https://github.com/phosphorworks/PlasmaZones'

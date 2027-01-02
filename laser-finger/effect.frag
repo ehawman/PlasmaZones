@@ -17,8 +17,9 @@
 //   - When this window opens or comes back below other windows, the beam cuts it free.
 //   - When a part of this window comes to the bare desktop, the window slams into place first,
 //     with hot edges. It does that behind the other windows, which do not move.
-//   - On a restore, the beam cuts up the large window, and this one slams into place while
-//     the pieces fall. On a snap, the beam cuts out the window in its old place.
+//   - A menu, or another window that small, slams down on top of the windows below it.
+//   - On a restore, the beam cuts the large window in two, and this one slams into place while
+//     the halves fall. On a snap, the beam cuts out the window in its old place.
 //   - On a maximize, nothing is cut. The large window slams down on the small one.
 //
 // A piece falls in one of several ways, at random. It tips over, hangs on the last bit that
@@ -56,6 +57,9 @@ const vec4 iDrag = vec4(-1.0, -1.0, 0.5, 0.5);
 const vec4 iDropFrom = vec4(0.0);
 const vec4 iDropTo = vec4(0.0);
 const float iDragBegan = 0.0;
+#endif
+#ifdef PHOSPHOR_DECLARE_DRAG_TRAIL // the preview in the settings has no iMoveTrail
+PHOSPHOR_DECLARE_DRAG_TRAIL
 #endif
 
 // a over b, both premultiplied.
@@ -131,12 +135,38 @@ bool landsOnDesktop()
     return false;
 }
 
+// Whether this window is as small as a menu. Some apps, such as Steam, open their menus as
+// plain windows, so the size is all there is to go by. In the small preview of the settings,
+// every window is that small, and none of them is a menu.
+bool menuSized()
+{
+    vec2 s = frameSize();
+    return min(rectSize().x, rectSize().y) > 500.0 && s.x <= 400.0 && s.y <= 700.0 && s.x * s.y <= 120000.0;
+}
+
+// Whether the window grows over its old place, as on a maximize, or gets smaller within it,
+// as on a restore. findChange() sets them.
+bool gGrows = false;
+bool gShrinks = false;
+
 int kindOf()
 {
-    return iIsReversed == 1 ? kLeaves : (resizing() ? kResizes : (iCoverCount > 0 ? kCovers : (blocked() ? kUnders : kAppears)));
+    return iIsReversed == 1 ? kLeaves : (resizing() ? kResizes : (iCoverCount > 0 ? kCovers : (blocked() && !menuSized() ? kUnders : kAppears)));
 }
 
 bool holds(vec4 a, vec4 b) { return all(lessThanEqual(a.xy, b.xy + 8.0)) && all(greaterThanEqual(a.zw, b.zw - 8.0)); }
+
+// Whether r takes up the screen, but for the panels.
+bool fills(vec4 r) { return all(greaterThan(r.zw - r.xy, 0.85 * rectSize())); }
+
+// A window that hangs over a panel or an edge of the screen sticks out of its maximized
+// place, so that one does not have to hold all of it.
+void findChange(int kind)
+{
+    vec4 f = vec4(frameLo(), frameHi());
+    gGrows = kind == kResizes && (holds(f, oldRect()) || (fills(f) && !fills(oldRect())));
+    gShrinks = kind == kResizes && !gGrows && (holds(oldRect(), f) || (fills(oldRect()) && !fills(f)));
+}
 
 // The pieces of a resize: the larger place, and the other one too when it sticks out.
 int pieceCount(int kind)
@@ -148,7 +178,7 @@ int pieceCount(int kind)
         return min(iUnderCount, 4);
     }
     vec4 f = vec4(frameLo(), frameHi());
-    return kind == kResizes && !holds(f, oldRect()) && !holds(oldRect(), f) ? 2 : 1;
+    return kind == kResizes && !gGrows && !gShrinks ? 2 : 1;
 }
 
 vec4 pieceRect(int kind, int i)
@@ -160,7 +190,7 @@ vec4 pieceRect(int kind, int i)
         return iUnderRects[i];
     }
     vec4 f = vec4(frameLo(), frameHi());
-    return kind == kResizes && (i == 1 || !holds(f, oldRect())) && !(i == 0 && pieceCount(kind) == 2) ? oldRect() : f;
+    return gShrinks || (kind == kResizes && i == 1) ? oldRect() : f;
 }
 
 // What can be seen of each covering window, when the ones before it in the list are taken
@@ -247,6 +277,9 @@ vec4 pieceAt(int kind, vec2 p)
     if (kind == kLeaves) {
         return winAt(p);
     }
+    if (gShrinks) {
+        return oldWinAt(p);
+    }
     vec4 under = backdropAt(p);
     return kind == kResizes ? over(oldWinAt(p), under) : under;
 }
@@ -278,7 +311,7 @@ vec4 slice(vec4 r, int i)
 int cutsOf(int kind, int i, out vec4 cuts[4], out vec4 part, out bool halves)
 {
     vec4 r = pieceRect(kind, i);
-    if (kind == kLeaves) { // in two
+    if (kind == kLeaves || gShrinks) { // in two
         part = r;
         cuts = vec4[4](slice(r, i), vec4(0.0), vec4(0.0), vec4(0.0));
         halves = true;
@@ -495,6 +528,13 @@ vec2 onEdge(vec4 f, float s)
                                     : vec2(f.x, f.w - (s - 2.0 * size.x - size.y));
 }
 
+// How much of the screen a window takes up, 0 for a small one and 1 for a maximized one.
+float bigness(vec2 size)
+{
+    vec2 share = size / max(rectSize(), vec2(1.0));
+    return smoothstep(0.35, 0.80, max(share.x, share.y));
+}
+
 // This window at the place f, in front of the screen: larger by scale around mid. after is
 // the time since it hit the screen at that place, below 0 before that, and force is how hard
 // it hit. Its edge is hot, and cools after the hit. light gets the sparks.
@@ -502,7 +542,7 @@ vec4 inFront(vec2 px, vec4 f, vec2 mid, float scale, float solid, float heat, fl
 {
     vec2 size = f.zw - f.xy;
     float shake = after < 0.0 ? 0.0 : force * exp(-after / 0.055) * (1.0 - smoothstep(0.24, 0.34, after));
-    scale -= 0.022 * shake * cos(after * 42.0); // a short dent, and a shake that dies out
+    scale -= mix(0.022, 0.007, bigness(size)) * shake * cos(after * 42.0); // a short dent, and a shake that dies out
     vec2 jolt = 9.0 * shake * vec2(sin(after * 105.0), cos(after * 82.0)) * vec2(pick(1.0) < 0.5 ? -1.0 : 1.0, 1.0);
     vec2 at = mid + (px - mid - jolt) / scale;
     vec4 c = winAt(frameLo() + (at - f.xy) / size * (frameHi() - frameLo())) * solid;
@@ -540,8 +580,13 @@ const float kSlam = 0.85; // seconds
 const float kFly = 0.24; // seconds from the first sight of it to the hit
 vec4 slam(vec2 px, float x, float after, out vec3 light)
 {
-    return inFront(px, vec4(frameLo(), frameHi()), 0.5 * (frameLo() + frameHi()), mix(1.95, 1.0, x * x * (0.25 + 0.75 * x)),
-                   smoothstep(0.0, 0.62, x), 0.95 * exp(-after / 0.17), x < 1.0 ? -1.0 : after, 1.0, light);
+    // A large window comes from close by. From far away, its text would fill the screen. A
+    // window that changes its size was there before, so it does not fade in over itself.
+    bool same = gGrows || gShrinks;
+    float rise = mix(0.95, 0.05, bigness(frameSize()));
+    rise = same ? min(rise, 0.20) : rise;
+    return inFront(px, vec4(frameLo(), frameHi()), 0.5 * (frameLo() + frameHi()), 1.0 + rise * (1.0 - x * x * (0.25 + 0.75 * x)),
+                   smoothstep(0.0, same ? 0.14 : 0.62, x), 0.95 * exp(-after / 0.17), x < 1.0 ? -1.0 : after, 1.0, light);
 }
 
 // The same where nothing has to be cut. below is what was there until the hit.
@@ -562,6 +607,8 @@ vec2 movedSince(float ago)
     float k = ago / 0.015;
     int i = int(min(k, 14.0));
     return mix(iMoveTrail[i], iMoveTrail[i + 1], min(k - float(i), 1.0)) - iMoveVelocity * max(ago - 0.225, 0.0);
+#elif defined(PHOSPHOR_DECLARE_DRAG_TRAIL)
+    return dragMovedSince(ago);
 #else
     return vec2(0.0);
 #endif
@@ -646,11 +693,11 @@ vec4 pTransition(vec2 uv, float t)
     if (kind == kAppears) {
         return slams(px, t, vec4(0.0));
     }
-    vec4 place = vec4(frameLo(), frameHi());
-    if (kind == kResizes && holds(place, oldRect())) { // it grows, as on a maximize
+    findChange(kind);
+    if (gGrows) {
         return slams(px, t, oldWinAt(px));
     }
-    bool shrinks = kind == kResizes && holds(oldRect(), place); // as on a restore
+    bool shrinks = gShrinks;
     int covers = pieceCount(kind);
     findParts(kind, covers);
     int shown = 0; // pieces that can be seen
@@ -887,7 +934,7 @@ vec4 pTransition(vec2 uv, float t)
         float made = done - near.y / len;
         if (made > 0.0 && near.x < 60.0) {
             float heat = exp(-(made * spent + max(t - cutAt, 0.0)) / 0.22);
-            bool stays = !framed || drop <= 0.0; // on the cover, not on this window
+            bool stays = drop <= 0.0 || !(framed || shrinks); // on the cover, not on this window
             float line = smoothstep(2.2, 0.8, near.x) * (stays ? 1.0 : 0.0) * (1.0 - smoothstep(0.60, 0.85, t)) * (1.0 - hidden);
             c = over(vec4(0.0, 0.0, 0.0, 0.85 * line), c);
             float glow = exp(-near.x / 1.6) * (stays ? 1.0 : 0.25) + 0.45 * heat * exp(-near.x / 9.0);
